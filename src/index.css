@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --green-700: #237820;
+  --green-600: #2e9e2b;
+  --green-500: #3dc838;
+  --green-400: #7fd63b;
+  --lime-300: #dcfce7;
+  --ink-900: #10180c;
+  --ink-800: #1a2314;
+  --paper: #efece3;
+  --danger: #b42318;
+  --danger-bg: #fff1ee;
+  --done-bg: #f4f2ea;
+  --track-bg: #e3e0d5;
+  --shell-bg: #eef8ec;
+  --sidebar-gradient: linear-gradient(180deg, #0f3d22 0%, #14532d 35%, #1a6b35 72%, #22813b 100%);
+  --sidebar-active-bg: linear-gradient(135deg, #d4f7cf 0%, #a8ec9f 100%);
+  --table-head-bg: linear-gradient(180deg, #a3dc9b 0%, #c9edc3 50%, #eef9ec 100%);
+  --tab-active-bg: linear-gradient(135deg, #2e9e2b 0%, #248122 100%);
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--shell-bg);
+    color: var(--ink-900);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--shell-bg);
+    min-height: 100vh;
+  }
+
+  *:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2e9e2b;
+  }
+}
+
+.askeva-sidebar-bg {
+  background: var(--sidebar-gradient);
+}
+
+.askeva-sidebar-active {
+  background: var(--sidebar-active-bg);
+  color: var(--ink-900);
+}
+
+.askeva-table-head {
+  background: var(--table-head-bg);
+}
+
+.askeva-tab-active {
+  background: var(--tab-active-bg);
+  color: #ffffff;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-shimmer {
+  background: linear-gradient(90deg, #eef4ec 25%, #dcead9 50%, #eef4ec 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
+}
