@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { DollarSign, Download, Eye, FileText, Search, TrendingUp } from 'lucide-react'
-import { Badge, Button, Modal } from '@/components/ui'
+import { TaxInvoiceModal } from '@/components/common/TaxInvoiceModal'
+import { Badge, Button } from '@/components/ui'
 import { usePlatformStore } from '@/store/platformStore'
 import { useToastStore } from '@/store/toastStore'
 import { exportToCsv, formatINR } from '@/utils/formatters'
@@ -33,6 +34,13 @@ export default function PlatformFinancePage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return invoices.filter((inv) => {
+      if (
+        inv.status === 'Trial' ||
+        inv.cycle === '14-Day Trial' ||
+        String(inv.id || '').startsWith('TRIAL-')
+      ) {
+        return false
+      }
       if (statusFilter !== 'all' && inv.status !== statusFilter) return false
       if (!q) return true
       return (
@@ -149,7 +157,6 @@ export default function PlatformFinancePage() {
         >
           <option value="all">All Statuses</option>
           <option value="Paid">Paid</option>
-          <option value="Trial">Trial</option>
           <option value="Pending">Pending</option>
         </select>
       </div>
@@ -229,26 +236,17 @@ export default function PlatformFinancePage() {
         </div>
       </div>
 
-      {/* View Invoice Modal */}
-      <Modal
+      {/* View Tax Invoice Modal */}
+      <TaxInvoiceModal
         open={Boolean(viewInvoice)}
         onClose={() => setViewInvoice(null)}
-        title={viewInvoice ? `Invoice ${viewInvoice.id}` : ''}
-      >
-        {viewInvoice && (
-          <div className="space-y-3 text-xs">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-              <div className="flex justify-between"><span className="text-slate-500">Business:</span><strong>{viewInvoice.business}</strong></div>
-              <div className="flex justify-between"><span className="text-slate-500">Plan:</span><strong>{viewInvoice.plan} ({viewInvoice.cycle})</strong></div>
-              <div className="flex justify-between"><span className="text-slate-500">Amount:</span><strong>{formatINR(viewInvoice.amount)}</strong></div>
-              <div className="flex justify-between"><span className="text-slate-500">Payment Date:</span><strong>{viewInvoice.date}</strong></div>
-              <div className="flex justify-between"><span className="text-slate-500">Due Date:</span><strong>{viewInvoice.dueDate || '—'}</strong></div>
-              <div className="flex justify-between"><span className="text-slate-500">Transaction Ref:</span><strong className="font-mono">{viewInvoice.transactionRef || '—'}</strong></div>
-              <div className="flex justify-between"><span className="text-slate-500">Status:</span><Badge tone={viewInvoice.status === 'Paid' ? 'emerald' : 'sky'}>{viewInvoice.status}</Badge></div>
-            </div>
-          </div>
-        )}
-      </Modal>
+        invoice={viewInvoice}
+        tenant={
+          viewInvoice
+            ? tenants.find((t) => t.id === viewInvoice.tenantId || t.name === viewInvoice.business)
+            : null
+        }
+      />
     </div>
   )
 }

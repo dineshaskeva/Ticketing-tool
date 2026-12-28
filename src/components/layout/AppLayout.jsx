@@ -24,6 +24,7 @@ import {
   Menu,
   MessageSquareText,
   PanelLeft,
+  Plug,
   RefreshCw,
   Settings,
   ShieldCheck,
@@ -41,8 +42,9 @@ import { Avatar, Badge, Dropdown, Modal, PriorityBadge, SearchInput, SkeletonCar
 import { NotificationBell } from '@/components/layout/NotificationBell'
 import { usePermission } from '@/hooks/usePermission'
 import { hasFeatureEntitlement } from '@/services/entitlementService'
-import { DEMO_PERSONAS, getRoleLabel, isAgentRole, isInternalSupportRole, normalizeRole } from '@/services/permissions'
+import { DEMO_PERSONAS, getRoleLabel, isAgentRole, isInternalSupportRole, isStaffRole, normalizeRole } from '@/services/permissions'
 import { useAuthStore } from '@/store/authStore'
+import { useFinanceStore } from '@/store/financeStore'
 import { useNotificationStore } from '@/store/notificationStore'
 import { usePlatformStore } from '@/store/platformStore'
 import { useTicketStore } from '@/store/ticketStore'
@@ -69,7 +71,7 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
         groupLabel: 'Business Management',
         icon: Store,
         children: [
-          { to: '/superadmin/companies', label: 'Businesses & Tenants', icon: Store },
+          { to: '/superadmin/companies', label: 'Business Owners', icon: Store },
           { to: '/superadmin/owners', label: 'Business Owner Management', icon: UserCheck },
           { to: '/superadmin/leads', label: 'Leads Pipeline', icon: Target },
           { to: '/superadmin/usage', label: 'Usage Monitoring', icon: Activity },
@@ -102,6 +104,14 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
         icon: FileText,
         children: [
           { to: '/superadmin/audit', label: 'Audit Logs', icon: FileText },
+        ],
+      },
+      {
+        id: 'integrations',
+        groupLabel: 'Integrations',
+        icon: Plug,
+        children: [
+          { to: '/superadmin/integrations', label: 'Platform Integrations', icon: Plug },
         ],
       },
       {
@@ -142,6 +152,7 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
       { header: 'OPERATIONS & BILLING' },
       can('finance.company') && { to: '/owner/finance', label: 'Company Finance', icon: Wallet },
       { to: '/owner/settings', label: 'Ticket Settings', icon: SlidersHorizontal },
+      { to: '/owner/business-settings', label: 'Business Settings', icon: Settings },
       { to: '/owner/subscription', label: 'Subscription & Trial', icon: CreditCard },
       { header: 'SUPPORT & GOVERNANCE' },
       { to: '/owner/help', label: 'ASKEVA Support', icon: HelpCircle },
@@ -160,7 +171,6 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
           { to: '/manager', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/manager/tickets', label: 'Ticket Queue', icon: Ticket, badge: queueCount },
           hasFeature('Kanban Board') && { to: '/manager/kanban', label: 'Kanban', icon: Kanban },
-          { to: '/manager/escalations', label: 'Escalation & Dev Approvals', icon: CheckSquare, badge: approvalCount },
         ].filter(Boolean),
       },
       {
@@ -354,6 +364,8 @@ export function AppLayout() {
   const approvals = useTicketStore((s) => s.approvals)
   const companies = useUserStore((s) => s.companies)
   const setAvailability = useUserStore((s) => s.setAvailability)
+  const getTicketSettings = useFinanceStore((s) => s.getTicketSettings)
+  const ticketSettingsMap = useFinanceStore((s) => s.ticketSettings)
   const recordModuleAccess = usePlatformStore((s) => s.recordModuleAccess)
   const notifications = useNotificationStore((s) => s.notifications)
   const getNotifsForUser = useNotificationStore((s) => s.getForUser)
@@ -441,22 +453,12 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [expandedGroups, setExpandedGroups] = useState({
     platform_overview: true,
-    business_management: true,
-    billing_subscriptions: true,
-    platform_support: true,
-    governance: true,
-    settings: true,
+    owner_tickets: true,
     internal_dashboard: true,
-    internal_tickets: true,
-    internal_customers: true,
-    internal_products: true,
-    internal_team: true,
     mgr_ticket_ops: true,
-    mgr_team_insights: true,
-    mgr_config: true,
   })
   const toggleGroup = (groupId) =>
-    setExpandedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }))
+    setExpandedGroups((prev) => ({ [groupId]: !prev[groupId] }))
   const [globalSearch, setGlobalSearch] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
   const [slaAlertsOpen, setSlaAlertsOpen] = useState(false)
@@ -572,24 +574,55 @@ export function AppLayout() {
 
   const renderSidebarContent = (isMobile = false) => {
     const isIconOnly = !isMobile && collapsed
-    const isSuper = normalizeRole(currentUser?.role) === 'SUPER_ADMIN'
+    const canonical = normalizeRole(currentUser?.role)
+    const isSuper = canonical === 'SUPER_ADMIN'
+    const applyTenantBrand = isStaffRole(canonical) && currentUser?.companyId
+    const tSettings = applyTenantBrand ? getTicketSettings(currentUser.companyId) : null
+    const brandCfg = tSettings?.brandingSettings || {}
+    const sideCfg = tSettings?.sidebarSettings || {}
+    const logoSrc = applyTenantBrand && brandCfg.logoUrl ? brandCfg.logoUrl : '/askeva-logo.png'
+    const displayBrandName =
+      applyTenantBrand && brandCfg.crmDisplayName ? brandCfg.crmDisplayName : 'ASK EVA'
+    const displayTagline = applyTenantBrand
+      ? brandCfg.sidebarTagline || companyName
+      : isSuper
+      ? 'Ticketing Cloud'
+      : companyName
+    const customSidebarStyle =
+      applyTenantBrand && brandCfg.sidebarBgColor
+        ? {
+            background: brandCfg.sidebarBgColor,
+            color: sideCfg.textColor || brandCfg.sidebarTextColor || '#FFFFFF',
+          }
+        : undefined
+
+    void ticketSettingsMap
 
     return (
-      <div className="flex flex-col h-full askeva-sidebar-bg text-white border-r border-emerald-700/20">
+      <div
+        className="flex flex-col h-full askeva-sidebar-bg text-white border-r border-emerald-700/20"
+        style={customSidebarStyle}
+      >
         {/* Brand Header */}
         <div className="h-16 px-4 flex items-center justify-between border-b border-white/15 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <img
-              src="/askeva-logo.png"
-              alt="AskEva Logo"
-              className="w-9 h-9 rounded-xl object-cover shrink-0 shadow-sm border border-white/25"
-            />
+            {(!applyTenantBrand || sideCfg.showLogo !== false) && (
+              <img
+                src={logoSrc}
+                alt="Workspace Logo"
+                className="w-9 h-9 rounded-xl object-cover shrink-0 shadow-sm border border-white/25 bg-white/10"
+              />
+            )}
             {!isIconOnly && (
               <div className={cn('min-w-0', !isMobile && 'hidden lg:block')}>
-                <div className="text-sm font-bold tracking-tight text-white truncate">ASK EVA</div>
-                <div className="text-[11px] text-white/85 truncate">
-                  {isSuper ? 'Ticketing Cloud' : companyName}
-                </div>
+                {(!applyTenantBrand || sideCfg.showBusinessName !== false) && (
+                  <div className="text-sm font-bold tracking-tight truncate">
+                    {displayBrandName}
+                  </div>
+                )}
+                {(!applyTenantBrand || sideCfg.showTagline !== false) && (
+                  <div className="text-[11px] opacity-85 truncate">{displayTagline}</div>
+                )}
               </div>
             )}
           </div>
@@ -616,7 +649,7 @@ export function AppLayout() {
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Sidebar Navigation">
+        <nav className="askeva-sidebar-scroll flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Sidebar Navigation">
           {navItems.map((item, idx) => {
             if (item.children) {
               const GroupIcon = item.icon
@@ -637,7 +670,6 @@ export function AppLayout() {
                           key={child.to}
                           to={child.to}
                           end={child.end}
-                          title={child.label}
                           className={cn(
                             'relative flex items-center justify-center px-3 py-2 rounded-xl transition-colors',
                             isActive ? 'text-white font-semibold' : 'text-white/85 hover:text-white hover:bg-white/10'
@@ -687,7 +719,6 @@ export function AppLayout() {
                             to={child.to}
                             end={child.end}
                             onClick={() => isMobile && setMobileOpen(false)}
-                            title={child.label}
                             className={cn(
                               'relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-colors',
                               isActive
@@ -743,7 +774,6 @@ export function AppLayout() {
                 to={item.to}
                 end={item.end}
                 onClick={() => isMobile && setMobileOpen(false)}
-                title={item.label}
                 className={cn(
                   'relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-colors',
                   isActive
@@ -791,19 +821,22 @@ export function AppLayout() {
           <div className={cn('p-3.5 border-t border-white/15 space-y-2 shrink-0', !isMobile && 'hidden lg:block')}>
             <button
               type="button"
-              onClick={() => navigate('/portal')}
-              className="w-full py-2 px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Public Support Portal</span>
-            </button>
-            <button
-              type="button"
               onClick={() => usePlatformStore.getState().resetDemoData()}
               className="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Reset Demo Data</span>
+            </button>
+          </div>
+        ) : !isIconOnly && normalizeRole(currentUser?.role) === 'BUSINESS_OWNER' ? (
+          <div className={cn('p-3.5 border-t border-white/15 space-y-2 shrink-0', !isMobile && 'hidden lg:block')}>
+            <button
+              type="button"
+              onClick={() => navigate('/portal')}
+              className="w-full py-2 px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>Public Support Portal</span>
             </button>
           </div>
         ) : (

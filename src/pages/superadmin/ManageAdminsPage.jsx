@@ -77,11 +77,22 @@ export default function ManageAdminsPage() {
       const pendingReq = (subscriptionRequests || []).find(
         (r) => r.tenantId === owner.companyId && r.status === 'pending'
       )
+      const isPlanActive =
+        owner.status === 'active' &&
+        tenant?.status !== 'suspended' &&
+        !trial.isExpired &&
+        (!tenant?.renewalDate || new Date(tenant.renewalDate).getTime() >= Date.now())
+      const planStartDate =
+        tenant?.subscriptionStartedAt || tenant?.joinedAt || tenant?.createdAt
+      const planEndDate = tenant?.renewalDate || trial.trialEndsAt
       return {
         owner,
         tenant,
         plan,
         trial,
+        isPlanActive,
+        planStartDate,
+        planEndDate,
         agentCount,
         managerCount,
         maxAgents: plan?.maxAgents || tenant?.maxAgents || 15,
@@ -94,10 +105,8 @@ export default function ManageAdminsPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return rows.filter((r) => {
-      if (statusFilter === 'active' && r.owner.status !== 'active') return false
-      if (statusFilter === 'inactive' && r.owner.status !== 'inactive') return false
-      if (statusFilter === 'trial' && !r.trial.isTrial) return false
-      if (statusFilter === 'expired' && !r.trial.isExpired) return false
+      if (statusFilter === 'active' && !r.isPlanActive) return false
+      if (statusFilter === 'inactive' && r.isPlanActive) return false
       if (!q) return true
       return (
         r.owner.name.toLowerCase().includes(q) ||
@@ -171,11 +180,9 @@ export default function ManageAdminsPage() {
           }}
           className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
         >
-          <option value="all">All Accounts</option>
-          <option value="trial">In 14-Day Trial</option>
-          <option value="expired">Expired Trials</option>
-          <option value="active">Active Accounts</option>
-          <option value="inactive">Suspended Accounts</option>
+          <option value="all">All Plans</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
         </select>
       </div>
 
@@ -187,9 +194,9 @@ export default function ManageAdminsPage() {
               <tr className="askeva-table-head text-xs font-semibold text-slate-700 border-b border-slate-200">
                 <th className="py-3.5 px-4">Business Owner</th>
                 <th className="py-3.5 px-4">Organization &amp; Plan</th>
-                <th className="py-3.5 px-4">Trial / Sub Dates</th>
+                <th className="py-3.5 px-4">Plan Start &amp; End Date</th>
                 <th className="py-3.5 px-4">Team &amp; Module Usage</th>
-                <th className="py-3.5 px-4">Account Status</th>
+                <th className="py-3.5 px-4">Status</th>
                 <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -202,14 +209,19 @@ export default function ManageAdminsPage() {
                 </tr>
               ) : (
                 paged.map((row) => {
-                  const { owner, tenant, plan, trial, agentCount, managerCount, maxAgents, enabledModuleCount, pendingReq } = row
-                  const lifecycleLabel = trial.isExpired
-                    ? 'Expired'
-                    : trial.isTrial
-                    ? 'Trial'
-                    : tenant?.status === 'active'
-                    ? 'Active'
-                    : 'Suspended'
+                  const {
+                    owner,
+                    tenant,
+                    plan,
+                    isPlanActive,
+                    planStartDate,
+                    planEndDate,
+                    agentCount,
+                    managerCount,
+                    maxAgents,
+                    enabledModuleCount,
+                    pendingReq,
+                  } = row
 
                   return (
                     <tr key={owner.id} className="hover:bg-slate-50/70 transition-colors">
@@ -226,20 +238,11 @@ export default function ManageAdminsPage() {
                         <div className="font-semibold text-slate-900">{tenant?.name || '—'}</div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <Badge tone="emerald">{plan?.name || tenant?.plan || 'Growth'}</Badge>
-                          <Badge tone={trial.isExpired ? 'amber' : trial.isTrial ? 'sky' : 'emerald'}>
-                            {lifecycleLabel}
-                          </Badge>
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-slate-600 space-y-0.5 whitespace-nowrap">
-                        <div>
-                          Trial: {formatDate(tenant?.trialStartedAt || tenant?.joinedAt)} →{' '}
-                          {formatDate(trial.trialEndsAt)}
-                        </div>
-                        <div>
-                          Sub: {tenant?.subscriptionStartedAt ? formatDate(tenant.subscriptionStartedAt) : 'Trial'} · Due:{' '}
-                          {formatDate(tenant?.renewalDate)}
-                        </div>
+                        <div>Start: {formatDate(planStartDate)}</div>
+                        <div>End: {formatDate(planEndDate)}</div>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="font-medium text-slate-800">
@@ -250,8 +253,8 @@ export default function ManageAdminsPage() {
                         </div>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <Badge tone={owner.status === 'active' ? 'emerald' : 'rose'}>
-                          {owner.status === 'active' ? 'Active' : 'Suspended'}
+                        <Badge tone={isPlanActive ? 'emerald' : 'slate'}>
+                          {isPlanActive ? 'Active' : 'Inactive'}
                         </Badge>
                         {pendingReq && (
                           <div className="text-[10px] font-semibold text-amber-700 mt-1">

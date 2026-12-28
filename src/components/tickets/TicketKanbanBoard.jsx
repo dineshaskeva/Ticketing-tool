@@ -47,12 +47,6 @@ const COLUMNS = [
   { key: 'assigned', title: 'TO DO', statuses: ['assigned'], dotClass: 'bg-slate-900' },
   { key: 'in_progress', title: 'IN PROGRESS', statuses: ['in_progress'], dotClass: 'bg-emerald-500' },
   { key: 'on_hold', title: 'ON HOLD', statuses: ['on_hold'], dotClass: 'bg-amber-500' },
-  {
-    key: 'with_developer',
-    title: 'WITH DEVELOPER',
-    statuses: ['approval', 'jira_dev'],
-    dotClass: 'bg-purple-600',
-  },
   { key: 'resolved', title: 'REVIEW', statuses: ['resolved'], dotClass: 'bg-brand-600' },
   { key: 'closed', title: 'COMPLETE', statuses: ['closed'], dotClass: 'bg-emerald-700' },
 ]

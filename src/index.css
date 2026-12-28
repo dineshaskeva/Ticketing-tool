@@ -74,3 +74,21 @@
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite linear;
 }
+
+.askeva-sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+.askeva-sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.askeva-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.askeva-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
+}

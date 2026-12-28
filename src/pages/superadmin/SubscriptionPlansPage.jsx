@@ -1,8 +1,16 @@
 import { useState } from 'react'
-import { CheckCircle2, Edit3, Eye, Power, XCircle } from 'lucide-react'
+import { CheckCircle2, Edit3, GitBranch, Power, XCircle } from 'lucide-react'
 import { Badge, Button, ConfirmDialog, Input, Modal } from '@/components/ui'
-import { DEFAULT_TICKETING_MODULES, usePlatformStore } from '@/store/platformStore'
+import { DEFAULT_INTEGRATIONS, DEFAULT_TICKETING_MODULES, usePlatformStore } from '@/store/platformStore'
+import { cn } from '@/utils/cn'
 import { formatINR } from '@/utils/formatters'
+
+const EDIT_TABS = [
+  { key: 'basics', label: 'Basics & Pricing' },
+  { key: 'limits', label: 'Limits' },
+  { key: 'modules', label: 'Modules' },
+  { key: 'integrations', label: 'Integrations' },
+]
 
 export default function SubscriptionPlansPage() {
   const plans = usePlatformStore((s) => s.plans)
@@ -10,8 +18,9 @@ export default function SubscriptionPlansPage() {
   const updatePlan = usePlatformStore((s) => s.updatePlan)
   const togglePlanStatus = usePlatformStore((s) => s.togglePlanStatus)
 
-  const [viewPlan, setViewPlan] = useState(null)
+  const [planTreeOpen, setPlanTreeOpen] = useState(false)
   const [editingPlan, setEditingPlan] = useState(null)
+  const [editTab, setEditTab] = useState('basics')
   const [toggleTarget, setToggleTarget] = useState(null)
 
   const [editForm, setEditForm] = useState({
@@ -25,10 +34,14 @@ export default function SubscriptionPlansPage() {
     maxTicketsPerMonth: '',
     maxMessagesPerMonth: '',
     enabledModules: [],
+    enabledIntegrations: [],
   })
+
+  const integrationNames = DEFAULT_INTEGRATIONS.map((i) => i.name)
 
   const openEdit = (plan) => {
     setEditingPlan(plan)
+    setEditTab('basics')
     setEditForm({
       name: plan.name,
       tagline: plan.tagline || '',
@@ -40,6 +53,14 @@ export default function SubscriptionPlansPage() {
       maxTicketsPerMonth: String(plan.maxTicketsPerMonth || 0),
       maxMessagesPerMonth: String(plan.maxMessagesPerMonth || 0),
       enabledModules: plan.enabledModules || [],
+      enabledIntegrations:
+        Array.isArray(plan.enabledIntegrations)
+          ? plan.enabledIntegrations
+          : plan.id === 'plan-enterprise'
+          ? integrationNames
+          : plan.id === 'plan-growth'
+          ? ['Gmail', 'WhatsApp Business API', 'Website Lead Form', 'CSV / Excel Import', 'Razorpay']
+          : ['CSV / Excel Import', 'Razorpay'],
     })
   }
 
@@ -49,6 +70,15 @@ export default function SubscriptionPlansPage() {
       enabledModules: prev.enabledModules.includes(mod)
         ? prev.enabledModules.filter((m) => m !== mod)
         : [...prev.enabledModules, mod],
+    }))
+  }
+
+  const toggleIntegration = (name) => {
+    setEditForm((prev) => ({
+      ...prev,
+      enabledIntegrations: prev.enabledIntegrations.includes(name)
+        ? prev.enabledIntegrations.filter((m) => m !== name)
+        : [...prev.enabledIntegrations, name],
     }))
   }
 
@@ -66,6 +96,7 @@ export default function SubscriptionPlansPage() {
       maxTicketsPerMonth: Number(editForm.maxTicketsPerMonth) || 1,
       maxMessagesPerMonth: Number(editForm.maxMessagesPerMonth) || 1,
       enabledModules: editForm.enabledModules,
+      enabledIntegrations: editForm.enabledIntegrations,
     })
     setEditingPlan(null)
   }
@@ -84,7 +115,13 @@ export default function SubscriptionPlansPage() {
             Manage the 3 R&amp;D subscription tiers, quotas, feature entitlements, and plan status
           </p>
         </div>
-        <Badge tone="emerald">3-Plan R&amp;D Model Enforced</Badge>
+        <Button
+          variant="secondary"
+          leftIcon={<GitBranch className="w-4 h-4" />}
+          onClick={() => setPlanTreeOpen(true)}
+        >
+          Plan Tree
+        </Button>
       </div>
 
       {/* 3 Plan Cards */}
@@ -162,15 +199,6 @@ export default function SubscriptionPlansPage() {
                   variant="secondary"
                   size="sm"
                   className="flex-1"
-                  leftIcon={<Eye className="w-3.5 h-3.5" />}
-                  onClick={() => setViewPlan(plan)}
-                >
-                  View
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="flex-1"
                   leftIcon={<Edit3 className="w-3.5 h-3.5" />}
                   onClick={() => openEdit(plan)}
                 >
@@ -179,6 +207,7 @@ export default function SubscriptionPlansPage() {
                 <Button
                   variant={isActive ? 'danger' : 'primary'}
                   size="sm"
+                  className="flex-1"
                   leftIcon={<Power className="w-3.5 h-3.5" />}
                   onClick={() => setToggleTarget(plan)}
                 >
@@ -190,37 +219,77 @@ export default function SubscriptionPlansPage() {
         })}
       </div>
 
-      {/* View Plan Details Modal */}
+      {/* Plan Tree Modal */}
       <Modal
-        open={Boolean(viewPlan)}
-        onClose={() => setViewPlan(null)}
-        title={viewPlan ? `${viewPlan.name} Plan Details` : ''}
+        open={planTreeOpen}
+        onClose={() => setPlanTreeOpen(false)}
+        title="Subscription Plan Tree"
+        description="Tier-wise hierarchy of pricing, quotas, modules, and integrations across all 3 plans."
+        size="xl"
       >
-        {viewPlan && (
-          <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div>Monthly Price: <strong>{formatINR(viewPlan.monthlyPrice)}</strong></div>
-              <div>Annual Price: <strong>{formatINR(viewPlan.annualPrice)}</strong></div>
-              <div>Max Agents: <strong>{viewPlan.maxAgents}</strong></div>
-              <div>Max Departments: <strong>{viewPlan.maxDepartments}</strong></div>
-              <div>Max Queues: <strong>{viewPlan.maxQueues}</strong></div>
-              <div>Monthly Tickets: <strong>{viewPlan.maxTicketsPerMonth}</strong></div>
-              <div>Monthly Messages: <strong>{viewPlan.maxMessagesPerMonth}</strong></div>
-              <div>Status: <strong>{viewPlan.status === 'inactive' ? 'Inactive' : 'Active'}</strong></div>
-            </div>
-            <div>
-              <div className="font-semibold text-slate-800 mb-2">All Enabled Modules</div>
-              <div className="flex flex-wrap gap-1.5">
-                {(viewPlan.enabledModules || []).map((m) => (
-                  <Badge key={m} tone="emerald">{m}</Badge>
-                ))}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {plans.slice(0, 3).map((plan, idx) => {
+            const ints =
+              Array.isArray(plan.enabledIntegrations)
+                ? plan.enabledIntegrations
+                : plan.id === 'plan-enterprise'
+                ? integrationNames
+                : plan.id === 'plan-growth'
+                ? ['Gmail', 'WhatsApp Business API', 'Website Lead Form', 'CSV / Excel Import', 'Razorpay']
+                : ['CSV / Excel Import', 'Razorpay']
+
+            return (
+              <div key={plan.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-brand-700">
+                      Tier {idx + 1}
+                    </div>
+                    <div className="text-base font-bold text-slate-900">{plan.name}</div>
+                  </div>
+                  <Badge tone={plan.status === 'inactive' ? 'slate' : 'emerald'}>
+                    {formatINR(plan.monthlyPrice)}/mo
+                  </Badge>
+                </div>
+
+                <div className="text-xs space-y-1 bg-white rounded-lg p-2.5 border border-slate-200">
+                  <div>Agents: <strong>{plan.maxAgents}</strong> · Depts: <strong>{plan.maxDepartments}</strong></div>
+                  <div>Queues: <strong>{plan.maxQueues}</strong> · Tickets: <strong>{plan.maxTicketsPerMonth}/mo</strong></div>
+                  <div>Messages: <strong>{plan.maxMessagesPerMonth}/mo</strong></div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] font-bold text-slate-700 mb-1">
+                    Modules ({(plan.enabledModules || []).length})
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {(plan.enabledModules || []).map((m) => (
+                      <span key={m} className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-medium">
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] font-bold text-slate-700 mb-1">
+                    Integrations ({ints.length})
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {ints.map((intName) => (
+                      <span key={intName} className="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/70 text-[10px] font-medium">
+                        {intName}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        )}
+            )
+          })}
+        </div>
       </Modal>
 
-      {/* Edit Plan Modal */}
+      {/* Edit Plan Modal (4 Tabs: Basics & Pricing, Limits, Modules, Integrations) */}
       <Modal
         open={Boolean(editingPlan)}
         onClose={() => setEditingPlan(null)}
@@ -228,102 +297,151 @@ export default function SubscriptionPlansPage() {
         size="lg"
       >
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label="Plan Name"
-              value={editForm.name}
-              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-              required
-            />
-            <Input
-              label="Tagline"
-              value={editForm.tagline}
-              onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })}
-            />
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Input
-              label="Monthly (INR)"
-              type="number"
-              value={editForm.monthlyPrice}
-              onChange={(e) => setEditForm({ ...editForm, monthlyPrice: e.target.value })}
-              required
-            />
-            <Input
-              label="Annual (INR)"
-              type="number"
-              value={editForm.annualPrice}
-              onChange={(e) => setEditForm({ ...editForm, annualPrice: e.target.value })}
-              required
-            />
-            <Input
-              label="Max Agents"
-              type="number"
-              value={editForm.maxAgents}
-              onChange={(e) => setEditForm({ ...editForm, maxAgents: e.target.value })}
-              required
-            />
-            <Input
-              label="Max Depts"
-              type="number"
-              value={editForm.maxDepartments}
-              onChange={(e) => setEditForm({ ...editForm, maxDepartments: e.target.value })}
-              required
-            />
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <Input
-              label="Max Queues"
-              type="number"
-              value={editForm.maxQueues}
-              onChange={(e) => setEditForm({ ...editForm, maxQueues: e.target.value })}
-              required
-            />
-            <Input
-              label="Tickets / Month"
-              type="number"
-              value={editForm.maxTicketsPerMonth}
-              onChange={(e) => setEditForm({ ...editForm, maxTicketsPerMonth: e.target.value })}
-              required
-            />
-            <Input
-              label="Messages / Month"
-              type="number"
-              value={editForm.maxMessagesPerMonth}
-              onChange={(e) => setEditForm({ ...editForm, maxMessagesPerMonth: e.target.value })}
-              required
-            />
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+            {EDIT_TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setEditTab(t.key)}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer',
+                  editTab === t.key
+                    ? 'bg-brand-600 text-white border-brand-600'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300'
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
 
-          <div>
-            <div className="text-xs font-semibold text-slate-700 mb-2">Feature Entitlements</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-3 rounded-xl border border-slate-200 bg-slate-50">
-              {DEFAULT_TICKETING_MODULES.map((mod) => (
-                <label key={mod} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={editForm.enabledModules.includes(mod)}
-                    onChange={() => toggleModule(mod)}
-                    className="rounded border-slate-300 text-brand-600"
-                  />
-                  <span>{mod}</span>
-                </label>
-              ))}
+          {editTab === 'basics' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Plan Name"
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  required
+                />
+                <Input
+                  label="Tagline"
+                  value={editForm.tagline}
+                  onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Monthly Price (INR)"
+                  type="number"
+                  value={editForm.monthlyPrice}
+                  onChange={(e) => setEditForm({ ...editForm, monthlyPrice: e.target.value })}
+                  required
+                />
+                <Input
+                  label="Annual Price (INR)"
+                  type="number"
+                  value={editForm.annualPrice}
+                  onChange={(e) => setEditForm({ ...editForm, annualPrice: e.target.value })}
+                  required
+                />
+              </div>
             </div>
-          </div>
+          )}
+
+          {editTab === 'limits' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Max Agents"
+                type="number"
+                value={editForm.maxAgents}
+                onChange={(e) => setEditForm({ ...editForm, maxAgents: e.target.value })}
+                required
+              />
+              <Input
+                label="Max Departments"
+                type="number"
+                value={editForm.maxDepartments}
+                onChange={(e) => setEditForm({ ...editForm, maxDepartments: e.target.value })}
+                required
+              />
+              <Input
+                label="Max Queues"
+                type="number"
+                value={editForm.maxQueues}
+                onChange={(e) => setEditForm({ ...editForm, maxQueues: e.target.value })}
+                required
+              />
+              <Input
+                label="Tickets / Month"
+                type="number"
+                value={editForm.maxTicketsPerMonth}
+                onChange={(e) => setEditForm({ ...editForm, maxTicketsPerMonth: e.target.value })}
+                required
+              />
+              <Input
+                label="Messages / Month"
+                type="number"
+                value={editForm.maxMessagesPerMonth}
+                onChange={(e) => setEditForm({ ...editForm, maxMessagesPerMonth: e.target.value })}
+                required
+              />
+            </div>
+          )}
+
+          {editTab === 'modules' && (
+            <div>
+              <div className="text-xs font-semibold text-slate-700 mb-2">
+                Feature Entitlements ({editForm.enabledModules.length}/{DEFAULT_TICKETING_MODULES.length})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-3 rounded-xl border border-slate-200 bg-slate-50">
+                {DEFAULT_TICKETING_MODULES.map((mod) => (
+                  <label key={mod} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editForm.enabledModules.includes(mod)}
+                      onChange={() => toggleModule(mod)}
+                      className="rounded border-slate-300 text-brand-600"
+                    />
+                    <span>{mod}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {editTab === 'integrations' && (
+            <div>
+              <div className="text-xs font-semibold text-slate-700 mb-2">
+                Plan Integrations ({editForm.enabledIntegrations.length}/{integrationNames.length})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-3 rounded-xl border border-slate-200 bg-slate-50">
+                {integrationNames.map((intName) => (
+                  <label key={intName} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editForm.enabledIntegrations.includes(intName)}
+                      onChange={() => toggleIntegration(intName)}
+                      className="rounded border-slate-300 text-brand-600"
+                    />
+                    <span>{intName}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" type="button" onClick={() => setEditingPlan(null)}>
               Cancel
             </Button>
             <Button variant="primary" type="submit">
-              Save Plan
+              Save Plan Changes
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Activate / Deactivate Confirmation */}
       <ConfirmDialog
         open={Boolean(toggleTarget)}
         onClose={() => setToggleTarget(null)}
@@ -333,10 +451,10 @@ export default function SubscriptionPlansPage() {
         }}
         title={
           toggleTarget?.status === 'inactive'
-            ? `Activate ${toggleTarget?.name} Plan?`
-            : `Deactivate ${toggleTarget?.name} Plan?`
+            ? `Activate ${toggleTarget?.name}?`
+            : `Deactivate ${toggleTarget?.name}?`
         }
-        description="This controls whether new organizations can select this subscription tier."
+        description="Plan status controls whether new tenants can select or renew this tier."
         confirmLabel={toggleTarget?.status === 'inactive' ? 'Activate' : 'Deactivate'}
         variant={toggleTarget?.status === 'inactive' ? 'primary' : 'danger'}
       />

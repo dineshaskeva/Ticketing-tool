@@ -24,6 +24,13 @@ const TicketCalendarPage = lazy(() => import('@/pages/admin/TicketCalendarPage')
 const CustomerFollowUpsPage = lazy(() => import('@/pages/admin/CustomerFollowUpsPage'))
 const CompanyFinancePage = lazy(() => import('@/pages/admin/CompanyFinancePage'))
 const TicketSettingsPage = lazy(() => import('@/pages/admin/TicketSettingsPage'))
+const BusinessSettingsPage = lazy(() => import('@/pages/admin/settings/BusinessSettingsPage'))
+const BusinessProfileSettingsPage = lazy(() => import('@/pages/admin/settings/BusinessProfileSettingsPage'))
+const BrandingAppearancePage = lazy(() => import('@/pages/admin/settings/BrandingAppearancePage'))
+const SidebarCustomizationPage = lazy(() => import('@/pages/admin/settings/SidebarCustomizationPage'))
+const PortalBrandingPage = lazy(() => import('@/pages/admin/settings/PortalBrandingPage'))
+const TicketRaisingPoliciesPage = lazy(() => import('@/pages/admin/settings/TicketRaisingPoliciesPage'))
+const TicketCancellationPoliciesPage = lazy(() => import('@/pages/admin/settings/TicketCancellationPoliciesPage'))
 const SubscriptionPage = lazy(() => import('@/pages/admin/SubscriptionPage'))
 const HelpCenterPage = lazy(() => import('@/pages/admin/HelpCenterPage'))
 const AuditLogPage = lazy(() => import('@/pages/admin/AuditLogPage'))
@@ -55,6 +62,7 @@ const SubscriptionsPage = lazy(() => import('@/pages/superadmin/SubscriptionsPag
 const SupportManagementPage = lazy(() => import('@/pages/superadmin/SupportManagementPage'))
 const InternalSupportTeamPage = lazy(() => import('@/pages/superadmin/InternalSupportTeamPage'))
 const PlatformSettingsPage = lazy(() => import('@/pages/superadmin/PlatformSettingsPage'))
+const PlatformIntegrationsPage = lazy(() => import('@/pages/superadmin/PlatformIntegrationsPage'))
 const PlatformAuditLogsPage = lazy(() => import('@/pages/superadmin/PlatformAuditLogsPage'))
 const ManageAdminsPage = lazy(() => import('@/pages/superadmin/ManageAdminsPage'))
 const LeadsPage = lazy(() => import('@/pages/superadmin/LeadsPage'))
@@ -161,6 +169,13 @@ export default function App() {
                   }
                 />
                 <Route path="settings" element={<TicketSettingsPage />} />
+                <Route path="business-settings" element={<BusinessSettingsPage />} />
+                <Route path="settings/business-profile" element={<BusinessProfileSettingsPage />} />
+                <Route path="settings/branding" element={<BrandingAppearancePage />} />
+                <Route path="settings/sidebar" element={<SidebarCustomizationPage />} />
+                <Route path="settings/portal-branding" element={<PortalBrandingPage />} />
+                <Route path="settings/raising-policies" element={<TicketRaisingPoliciesPage />} />
+                <Route path="settings/cancellation-policies" element={<TicketCancellationPoliciesPage />} />
                 <Route path="subscription" element={<SubscriptionPage />} />
                 <Route path="help" element={<HelpCenterPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
@@ -308,6 +323,7 @@ export default function App() {
                 <Route path="analytics" element={<PlatformAnalyticsPage />} />
                 <Route path="usage" element={<UsageMonitoringPage />} />
                 <Route path="audit" element={<PlatformAuditLogsPage />} />
+                <Route path="integrations" element={<PlatformIntegrationsPage />} />
                 <Route path="settings" element={<PlatformSettingsPage />} />
                 <Route path="plans" element={<SubscriptionPlansPage />} />
                 <Route path="trials" element={<TrialManagementPage />} />

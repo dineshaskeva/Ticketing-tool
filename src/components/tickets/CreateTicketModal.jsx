@@ -33,12 +33,15 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
   )
 
   const departmentOptions = useMemo(() => {
+    const policyCats = Array.isArray(settings?.ticketRaisingPolicies?.categories)
+      ? settings.ticketRaisingPolicies.categories.filter((c) => c.active).map((c) => c.name)
+      : []
     const base = settings?.departments?.length
       ? settings.departments
       : ['OH', 'OP', 'Bug', 'Query', 'Feature Request', 'Billing']
-    const merged = Array.from(new Set(['OH', 'OP', ...base]))
+    const merged = Array.from(new Set(['OH', 'OP', ...base, ...policyCats]))
     return merged.map((d) => ({ value: d, label: d }))
-  }, [settings?.departments])
+  }, [settings?.departments, settings?.ticketRaisingPolicies?.categories])
 
   const staffAssignees = useMemo(
     () =>

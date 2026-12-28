@@ -49,6 +49,7 @@ const STATUS_TONE = {
   jira_dev: 'purple',
   resolved: 'indigo',
   closed: 'emerald',
+  cancelled: 'rose',
 }
 
 export function StatusBadge({ status, className = '' }) {

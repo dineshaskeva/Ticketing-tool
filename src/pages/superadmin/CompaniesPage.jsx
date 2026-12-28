@@ -307,10 +307,10 @@ export default function CompaniesPage() {
         <div>
           <div className="text-xs text-slate-500 mb-1">
             Super Admin <span className="mx-1.5 text-slate-300">/</span>{' '}
-            <span className="text-slate-800 font-medium">Businesses &amp; Tenants</span>
+            <span className="text-slate-800 font-medium">Business Owners</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Businesses &amp; Tenants
+            Business Owners
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
             Onboard customer organizations, create Business Owner logins, and initialize 14-day trials
@@ -324,7 +324,7 @@ export default function CompaniesPage() {
             setOnboardOpen(true)
           }}
         >
-          Create Business / Tenant
+          Create Business Owner
         </Button>
       </div>
 

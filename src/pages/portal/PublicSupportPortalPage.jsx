@@ -196,8 +196,10 @@ export default function PublicSupportPortalPage() {
   const submitFeedback = useTicketStore((s) => s.submitFeedback)
   const updateTicket = useTicketStore((s) => s.updateTicket)
   const deleteTicket = useTicketStore((s) => s.deleteTicket)
+  const requestOrCancelTicket = useTicketStore((s) => s.requestOrCancelTicket)
   const addToast = useToastStore((s) => s.addToast)
   const getCompanySettings = useFinanceStore((s) => s.getCompanySettings)
+  const ticketSettingsMap = useFinanceStore((s) => s.ticketSettings)
 
   // Default public tenant company
   const activeCompany = useMemo(() => {
@@ -211,12 +213,26 @@ export default function PublicSupportPortalPage() {
     }
   }, [companies, currentUser?.companyId])
 
-  // Departments synced directly from Admin Ticket Settings
+  const activeCompanySettings = useMemo(() => {
+    void ticketSettingsMap
+    return getCompanySettings?.(activeCompany.id) || {}
+  }, [getCompanySettings, activeCompany.id, ticketSettingsMap])
+
+  const portalBranding = activeCompanySettings.portalBranding || {}
+  const raisingPolicies = activeCompanySettings.ticketRaisingPolicies || {}
+  const cancellationPolicies = activeCompanySettings.ticketCancellationPolicies || {}
+
+  // Departments synced directly from Admin Ticket Settings & Raising Policies
   const adminDepartments = useMemo(() => {
-    const s = getCompanySettings?.(activeCompany.id)
-    const list = Array.isArray(s?.departments) ? s.departments.filter(Boolean) : []
-    return list.length > 0 ? list : ['OH', 'OP', 'Bug', 'Query', 'Feature Request', 'Billing']
-  }, [getCompanySettings, activeCompany.id])
+    const policyCats = Array.isArray(raisingPolicies.categories)
+      ? raisingPolicies.categories.filter((c) => c.active).map((c) => c.name)
+      : []
+    const list = Array.isArray(activeCompanySettings?.departments)
+      ? activeCompanySettings.departments.filter(Boolean)
+      : []
+    const combined = Array.from(new Set([...list, ...policyCats]))
+    return combined.length > 0 ? combined : ['OH', 'OP', 'Bug', 'Query', 'Feature Request', 'Billing']
+  }, [activeCompanySettings, raisingPolicies.categories])
 
   const companyCustomers = useMemo(
     () => users.filter((u) => u.companyId === activeCompany.id && normalizeRole(u.role, u.tier) === 'CUSTOMER'),
@@ -265,6 +281,9 @@ export default function PublicSupportPortalPage() {
   const [replyText, setReplyText] = useState('')
   const [editTicketTarget, setEditTicketTarget] = useState(null)
   const [confirmDeleteTicket, setConfirmDeleteTicket] = useState(null)
+  const [cancelTicketTarget, setCancelTicketTarget] = useState(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelRemarks, setCancelRemarks] = useState('')
 
   // Raise Ticket Form state (synced fields with WhatsApp Raise Ticket form)
   const [formCustomerId, setFormCustomerId] = useState(companyCustomers[0]?.id || '')
@@ -637,9 +656,15 @@ export default function PublicSupportPortalPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F8F4] text-slate-900">
+    <div
+      className="min-h-screen text-slate-900"
+      style={{ backgroundColor: portalBranding.backgroundColor || '#F4F8F4' }}
+    >
       {/* Top Portal Navbar */}
-      <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8">
+      <header
+        className="sticky top-0 z-30 h-16 border-b border-slate-200 px-4 sm:px-6 lg:px-8"
+        style={{ backgroundColor: portalBranding.headerColor || '#FFFFFF' }}
+      >
         <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -647,14 +672,20 @@ export default function PublicSupportPortalPage() {
               onClick={() => navigate('/portal')}
               className="flex items-center gap-2.5 shrink-0 cursor-pointer"
             >
-              <img
-                src="/askeva-logo.png"
-                alt="AskEva"
-                className="w-9 h-9 rounded-xl object-cover shadow-sm"
-              />
+              {portalBranding.showLogo !== false && (
+                <img
+                  src={portalBranding.logoUrl || '/askeva-logo.png'}
+                  alt="Portal Logo"
+                  className="w-9 h-9 rounded-xl object-cover shadow-sm"
+                />
+              )}
               <div className="text-left leading-tight hidden sm:block">
-                <div className="text-sm font-bold text-slate-900 tracking-tight">ASK EVA</div>
-                <div className="text-[11px] text-slate-500">Ticketing Cloud</div>
+                <div className="text-sm font-bold text-slate-900 tracking-tight">
+                  {portalBranding.displayName || 'ASK EVA'}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {portalBranding.tagline || 'Ticketing Cloud'}
+                </div>
               </div>
             </button>
             <span className="text-slate-300 hidden sm:inline">/</span>
@@ -872,6 +903,27 @@ export default function PublicSupportPortalPage() {
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Edit</span>
                       </button>
+
+                      {cancellationPolicies.allowCustomerCancellation !== false &&
+                        t.status !== 'cancelled' &&
+                        (cancellationPolicies.allowedStatuses || [
+                          'new',
+                          'assigned',
+                          'in_progress',
+                          'on_hold',
+                        ]).includes(t.status) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelReason('')
+                              setCancelRemarks('')
+                              setCancelTicketTarget(t)
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 text-xs font-semibold text-amber-700 transition-colors cursor-pointer"
+                          >
+                            <span>Cancel Ticket</span>
+                          </button>
+                        )}
 
                       <button
                         type="button"
@@ -2529,6 +2581,77 @@ export default function PublicSupportPortalPage() {
               </Button>
               <Button variant="primary" type="submit">
                 Save Changes
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* CANCEL TICKET POLICY MODAL */}
+      <Modal
+        open={Boolean(cancelTicketTarget)}
+        onClose={() => setCancelTicketTarget(null)}
+        title={`Cancel Ticket ${cancelTicketTarget?.id || ''}`}
+        description={
+          cancellationPolicies.requireApproval && !cancellationPolicies.autoCancelWhenPermitted
+            ? 'Your cancellation request will be reviewed by the support team.'
+            : 'This will cancel the ticket and preserve it in your ticket timeline.'
+        }
+        size="sm"
+      >
+        {cancelTicketTarget && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const actor =
+                currentUser && normalizeRole(currentUser.role, currentUser.tier) === 'CUSTOMER'
+                  ? currentUser
+                  : companyCustomers[0]
+              const res = requestOrCancelTicket(
+                cancelTicketTarget.id,
+                { reason: cancelReason, remarks: cancelRemarks },
+                actor,
+                cancellationPolicies
+              )
+              if (res?.ok) {
+                setCancelTicketTarget(null)
+              }
+            }}
+            className="space-y-3.5"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Cancellation Reason {cancellationPolicies.reasonMandatory !== false && '*'}
+              </label>
+              <textarea
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Explain why you want to cancel this ticket..."
+                required={cancellationPolicies.reasonMandatory !== false}
+                className="w-full p-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            {cancellationPolicies.allowCustomerRemarks !== false && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Additional Remarks (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={cancelRemarks}
+                  onChange={(e) => setCancelRemarks(e.target.value)}
+                  placeholder="Optional remarks..."
+                  className="w-full h-9 px-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" type="button" onClick={() => setCancelTicketTarget(null)}>
+                Close
+              </Button>
+              <Button variant="danger" type="submit">
+                Confirm Cancellation
               </Button>
             </div>
           </form>

@@ -32,6 +32,7 @@ export const STATUS_LABELS = {
   jira_dev: 'Escalated',
   resolved: 'Review',
   closed: 'Complete',
+  cancelled: 'Cancelled',
 }
 
 export const STATUS_GROUPS = {
@@ -43,6 +44,7 @@ export const STATUS_GROUPS = {
   jira_dev: 'Open',
   resolved: 'Open',
   closed: 'Closed',
+  cancelled: 'Closed',
 }
 
 export const PRIORITIES = ['critical', 'high', 'medium', 'low']

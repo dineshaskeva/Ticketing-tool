@@ -97,16 +97,6 @@ export const SEED_TENANTS = SEED_COMPANIES
 
 export const SEED_INVOICES = [
   {
-    id: 'TRIAL-ABC-01',
-    tenantId: 'comp-abc',
-    business: 'ABC Company',
-    plan: 'Growth (14-Day Trial)',
-    cycle: '14-Day Trial',
-    amount: 0,
-    date: new Date().toISOString().slice(0, 10),
-    status: 'Trial',
-  },
-  {
     id: 'EVA-SAAS-4402',
     tenantId: 'comp-verve',
     business: 'Verve Logistics',
@@ -317,6 +307,102 @@ export const DEFAULT_PLATFORM_SETTINGS = {
   },
 }
 
+export const DEFAULT_INTEGRATIONS = [
+  // Communication & Support
+  {
+    id: 'int-gmail',
+    name: 'Gmail',
+    category: 'communication',
+    purpose: 'Receive and reply to customer support tickets via Gmail',
+    enabled: false,
+    configured: false,
+    config: { supportEmail: '', clientId: '', autoCreateTicket: 'Yes' },
+  },
+  {
+    id: 'int-outlook',
+    name: 'Microsoft Outlook',
+    category: 'communication',
+    purpose: 'Outlook email support for incoming and outgoing ticket threads',
+    enabled: false,
+    configured: false,
+    config: { supportEmail: '', tenantId: '', clientId: '' },
+  },
+  {
+    id: 'int-whatsapp',
+    name: 'WhatsApp Business API',
+    category: 'communication',
+    purpose: 'Customer support messages and automated ticket notifications',
+    enabled: false,
+    configured: false,
+    config: { phoneNumberId: '', businessAccountId: '', webhookVerifyToken: '' },
+  },
+  {
+    id: 'int-sms',
+    name: 'SMS Gateway',
+    category: 'communication',
+    purpose: 'Ticket updates, OTP verification, and SLA breach alerts',
+    enabled: false,
+    configured: false,
+    config: { provider: 'MSG91 / Twilio', senderId: 'ASKEVA', route: 'Transactional' },
+  },
+  // Lead Generation
+  {
+    id: 'int-web-lead',
+    name: 'Website Lead Form',
+    category: 'lead_gen',
+    purpose: 'Collect website enquiries directly into Leads Pipeline',
+    enabled: false,
+    configured: false,
+    config: { webhookUrl: 'https://api.askeva.in/webhooks/leads/web', defaultSource: 'Website' },
+  },
+  {
+    id: 'int-meta-lead',
+    name: 'Meta Lead Ads',
+    category: 'lead_gen',
+    purpose: 'Collect Facebook & Instagram campaign leads automatically',
+    enabled: false,
+    configured: false,
+    config: { pageId: '', adAccountId: '', verifyToken: '' },
+  },
+  {
+    id: 'int-linkedin-lead',
+    name: 'LinkedIn Lead Gen',
+    category: 'lead_gen',
+    purpose: 'Collect LinkedIn B2B campaign enquiries into Leads Pipeline',
+    enabled: false,
+    configured: false,
+    config: { organizationUrn: '', formId: '' },
+  },
+  {
+    id: 'int-google-forms',
+    name: 'Google Forms',
+    category: 'lead_gen',
+    purpose: 'Collect enquiry form responses into Leads Pipeline',
+    enabled: false,
+    configured: false,
+    config: { formId: '', sheetSyncEmail: '' },
+  },
+  {
+    id: 'int-csv-import',
+    name: 'CSV / Excel Import',
+    category: 'lead_gen',
+    purpose: 'Bulk import existing business leads from CSV or Excel files',
+    enabled: true,
+    configured: true,
+    config: { duplicateHandling: 'Skip duplicate emails', defaultStatus: 'New' },
+  },
+  // Payment Gateway
+  {
+    id: 'int-razorpay',
+    name: 'Razorpay',
+    category: 'payment',
+    purpose: 'Subscription billing, plan upgrades, and automated payment verification',
+    enabled: false,
+    configured: false,
+    config: { mode: 'Test', keyId: '', webhookSecret: '' },
+  },
+]
+
 const nowTimestamp = () =>
   new Date().toLocaleString('en-IN', {
     day: '2-digit',
@@ -357,6 +443,7 @@ export const usePlatformStore = create(
       mrrSeries: SEED_MRR_SERIES,
       industries: SEED_DEPARTMENTS,
       settings: DEFAULT_PLATFORM_SETTINGS,
+      integrations: DEFAULT_INTEGRATIONS,
       moduleUsage: {},
 
       logAudit: (actor, role, action, context = 'Platform') => {
@@ -488,19 +575,21 @@ export const usePlatformStore = create(
 
         set((s) => ({
           tenants: [tenant, ...s.tenants],
-          invoices: [
-            {
-              id: nextUid(isTrial ? 'TRIAL' : 'EVA-SAAS', invSeq++),
-              tenantId: tenant.id,
-              business: tenant.name,
-              plan: isTrial ? `${tenant.plan} (14-Day Trial)` : tenant.plan,
-              cycle: isTrial ? '14-Day Trial' : 'Monthly',
-              amount: isTrial ? 0 : plan?.monthlyPrice || 0,
-              date: nowIso.slice(0, 10),
-              status: isTrial ? 'Trial' : 'Paid',
-            },
-            ...s.invoices,
-          ],
+          invoices: isTrial
+            ? s.invoices
+            : [
+                {
+                  id: nextUid('EVA-SAAS', invSeq++),
+                  tenantId: tenant.id,
+                  business: tenant.name,
+                  plan: tenant.plan,
+                  cycle: 'Monthly',
+                  amount: plan?.monthlyPrice || 0,
+                  date: nowIso.slice(0, 10),
+                  status: 'Paid',
+                },
+                ...s.invoices,
+              ],
         }))
 
         syncTenantToUserStore(tenant)
@@ -1179,6 +1268,61 @@ export const usePlatformStore = create(
 
       removeIndustry: (name) => {
         set((s) => ({ industries: s.industries.filter((i) => i !== name) }))
+      },
+
+      toggleIntegration: (integrationId) => {
+        const list = get().integrations || DEFAULT_INTEGRATIONS
+        const target = list.find((i) => i.id === integrationId)
+        if (!target) return
+        const nextEnabled = !target.enabled
+        set({
+          integrations: list.map((i) =>
+            i.id === integrationId ? { ...i, enabled: nextEnabled } : i
+          ),
+        })
+        get().logAudit(
+          'Platform Super Admin',
+          'SUPER_ADMIN',
+          `${nextEnabled ? 'Enabled' : 'Disabled'} ${target.name} integration`,
+          'Integrations'
+        )
+        useToastStore.getState().addToast({
+          title: `${target.name} ${nextEnabled ? 'enabled' : 'disabled'}`,
+          message: nextEnabled
+            ? 'Integration is active for platform workflows.'
+            : 'Integration has been paused.',
+          type: 'info',
+        })
+      },
+
+      updateIntegrationConfig: (integrationId, configPatch = {}) => {
+        const list = get().integrations || DEFAULT_INTEGRATIONS
+        const target = list.find((i) => i.id === integrationId)
+        if (!target) return
+        set({
+          integrations: list.map((i) =>
+            i.id === integrationId
+              ? {
+                  ...i,
+                  configured: true,
+                  enabled: true,
+                  config: { ...(i.config || {}), ...configPatch },
+                  updatedAt: nowTimestamp(),
+                }
+              : i
+          ),
+        })
+        get().logAudit(
+          'Platform Super Admin',
+          'SUPER_ADMIN',
+          `Configured ${target.name} integration`,
+          'Integrations'
+        )
+        useToastStore.getState().addToast({
+          title: `${target.name} saved`,
+          message: 'Integration credentials and settings updated.',
+          type: 'success',
+        })
       },
 
       deleteTenant: (tenantId) => {

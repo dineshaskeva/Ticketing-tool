@@ -2066,6 +2066,103 @@ export const useTicketStore = create(
         return { ok: true }
       },
 
+      requestOrCancelTicket: (ticketId, { reason = '', remarks = '' } = {}, actor, policy = {}) => {
+        const target = get().tickets.find((t) => t.id === ticketId)
+        if (!target) return { ok: false, error: 'Ticket not found.' }
+        if (!policy.allowCustomerCancellation) {
+          return { ok: false, error: 'Customer ticket cancellation is disabled by organization policy.' }
+        }
+        const allowedStatuses = Array.isArray(policy.allowedStatuses)
+          ? policy.allowedStatuses
+          : ['new', 'assigned', 'in_progress', 'on_hold']
+        if (!allowedStatuses.includes(target.status)) {
+          return {
+            ok: false,
+            error: `Tickets in "${target.status}" status cannot be cancelled under current policy.`,
+          }
+        }
+        if (policy.reasonMandatory && !reason?.trim()) {
+          return { ok: false, error: 'Cancellation reason is mandatory.' }
+        }
+        const nowIso = new Date().toISOString()
+        const cleanReason = reason?.trim() || 'Cancelled by customer'
+        const cleanRemarks = remarks?.trim() || ''
+
+        if (policy.requireApproval && !policy.autoCancelWhenPermitted) {
+          const reqId = `CAN-${Date.now().toString(36).toUpperCase()}`
+          set((s) => ({
+            approvals: [
+              {
+                id: reqId,
+                ticketId,
+                companyId: target.companyId,
+                type: 'cancellation',
+                requestedBy: actor?.id || target.customerId,
+                requestedByName: actor?.name || target.customerName || 'Customer',
+                reason: cleanReason,
+                remarks: cleanRemarks,
+                status: 'pending',
+                createdAt: nowIso,
+              },
+              ...(s.approvals || []),
+            ],
+            activityLog: [
+              {
+                id: `act-${Date.now()}`,
+                ticketId,
+                companyId: target.companyId,
+                actorId: actor?.id || target.customerId,
+                actorName: actor?.name || 'Customer',
+                action: 'cancellation_requested',
+                detail: `Cancellation requested: ${cleanReason}`,
+                createdAt: nowIso,
+              },
+              ...(s.activityLog || []),
+            ],
+          }))
+          useToastStore.getState().addToast({
+            title: 'Cancellation request submitted',
+            message: `Support team will review cancellation for ${ticketId}.`,
+            type: 'info',
+          })
+          return { ok: true, mode: 'approval_pending' }
+        }
+
+        set((s) => ({
+          tickets: s.tickets.map((t) =>
+            t.id === ticketId
+              ? {
+                  ...t,
+                  status: 'cancelled',
+                  cancellationReason: cleanReason,
+                  cancellationRemarks: cleanRemarks,
+                  cancelledAt: nowIso,
+                  updatedAt: nowIso,
+                }
+              : t
+          ),
+          activityLog: [
+            {
+              id: `act-${Date.now()}`,
+              ticketId,
+              companyId: target.companyId,
+              actorId: actor?.id || target.customerId,
+              actorName: actor?.name || 'Customer',
+              action: 'ticket_cancelled',
+              detail: `Ticket cancelled by customer: ${cleanReason}`,
+              createdAt: nowIso,
+            },
+            ...(s.activityLog || []),
+          ],
+        }))
+        useToastStore.getState().addToast({
+          title: `Ticket ${ticketId} cancelled`,
+          message: 'Cancellation recorded in ticket timeline.',
+          type: 'info',
+        })
+        return { ok: true, mode: 'cancelled' }
+      },
+
       deleteTicket: (ticketId) => {
         const target = get().tickets.find((t) => t.id === ticketId)
         if (!target) return { ok: false, error: 'Ticket not found.' }
