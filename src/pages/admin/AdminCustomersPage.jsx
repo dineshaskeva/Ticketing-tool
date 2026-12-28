@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Building2, KeyRound, Mail, Phone, Plus, Ticket } from 'lucide-react'
+import { Building2, Edit3, Eye, KeyRound, Mail, MoreVertical, Phone, Plus, Star, Ticket, Trash2 } from 'lucide-react'
 import {
   Avatar,
   Badge,
   Button,
+  ConfirmDialog,
   DataTable,
   Drawer,
+  Dropdown,
   EmptyState,
   Input,
   PriorityBadge,
   RequirePermission,
+  Select,
   StatusBadge,
+  Tabs,
 } from '@/components/ui'
+import { normalizeRole } from '@/services/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
@@ -24,30 +29,54 @@ function generateTempPassword() {
 export default function AdminCustomersPage() {
   const currentUser = useAuthStore((s) => s.currentUser)
   const users = useUserStore((s) => s.users)
+  const accounts = useUserStore((s) => s.accounts)
   const createUser = useUserStore((s) => s.createUser)
+  const updateUser = useUserStore((s) => s.updateUser)
+  const createAccount = useUserStore((s) => s.createAccount)
+  const deleteUser = useUserStore((s) => s.deleteUser)
   const tickets = useTicketStore((s) => s.tickets)
 
   const [loading, setLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState('customer')
   const [createOpen, setCreateOpen] = useState(false)
+  const [createAccountOpen, setCreateAccountOpen] = useState(false)
   const [selectedCustomer, setSelectedCustomer] = useState(null)
+  const [editCustomerTarget, setEditCustomerTarget] = useState(null)
+  const [confirmDeleteCustomer, setConfirmDeleteCustomer] = useState(null)
   const [highlightedId, setHighlightedId] = useState(null)
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [accountId, setAccountId] = useState('')
   const [organization, setOrganization] = useState('')
   const [phone, setPhone] = useState('')
   const [tempPassword, setTempPassword] = useState(() => generateTempPassword())
   const [error, setError] = useState('')
+
+  const [acctName, setAcctName] = useState('')
+  const [acctPlan, setAcctPlan] = useState('Standard')
+  const [acctSlaTier, setAcctSlaTier] = useState('Standard')
+  const [acctError, setAcctError] = useState('')
+  const [inlineAccountName, setInlineAccountName] = useState('')
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 400)
     return () => clearTimeout(timer)
   }, [])
 
+  const companyAccounts = useMemo(
+    () => accounts.filter((a) => a.companyId === currentUser?.companyId),
+    [accounts, currentUser?.companyId]
+  )
+
+  const getAccountById = (id) => companyAccounts.find((a) => a.id === id) || null
+
   const customers = useMemo(
     () =>
       users.filter(
-        (u) => u.companyId === currentUser?.companyId && u.role === 'customer'
+        (u) =>
+          u.companyId === currentUser?.companyId &&
+          normalizeRole(u.role, u.tier) === 'CUSTOMER'
       ),
     [users, currentUser?.companyId]
   )
@@ -57,14 +86,64 @@ export default function AdminCustomersPage() {
       (t) => t.companyId === currentUser?.companyId && t.customerId === customerId
     )
 
+  const getAccountContactCount = (acctId) =>
+    customers.filter((c) => c.accountId === acctId).length
+
+  const getAccountOpenTicketCount = (acctId) => {
+    const contactIds = new Set(
+      customers.filter((c) => c.accountId === acctId).map((c) => c.id)
+    )
+    return tickets.filter(
+      (t) =>
+        t.companyId === currentUser?.companyId &&
+        contactIds.has(t.customerId) &&
+        !['resolved', 'closed'].includes(t.status)
+    ).length
+  }
+
+  const handleCreateAccount = (e) => {
+    e.preventDefault()
+    if (!acctName.trim()) {
+      setAcctError('Organization name is required.')
+      return
+    }
+    createAccount({
+      companyId: currentUser.companyId,
+      name: acctName.trim(),
+      plan: acctPlan,
+      slaTier: acctSlaTier,
+    })
+    setCreateAccountOpen(false)
+    setAcctName('')
+    setAcctPlan('Standard')
+    setAcctSlaTier('Standard')
+    setAcctError('')
+  }
+
   const handleCreate = (e) => {
     e.preventDefault()
+    let resolvedAccountId = accountId || null
+    let resolvedOrg = organization.trim()
+    if (!resolvedAccountId && resolvedOrg) {
+      const acct = createAccount({
+        companyId: currentUser.companyId,
+        name: resolvedOrg,
+        plan: 'Standard',
+        slaTier: 'Standard',
+      })
+      resolvedAccountId = acct.id
+    } else if (resolvedAccountId && !resolvedOrg) {
+      resolvedOrg = getAccountById(resolvedAccountId)?.name || ''
+    }
+
     const res = createUser(
       {
         name,
         email,
         phone,
-        organization,
+        password: tempPassword,
+        organization: resolvedOrg,
+        accountId: resolvedAccountId,
         role: 'customer',
         companyId: currentUser.companyId,
       },
@@ -77,6 +156,7 @@ export default function AdminCustomersPage() {
     setCreateOpen(false)
     setName('')
     setEmail('')
+    setAccountId('')
     setOrganization('')
     setPhone('')
     setError('')
@@ -90,26 +170,196 @@ export default function AdminCustomersPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-ink-900">Customers</h1>
+          <h1 className="text-xl font-semibold text-ink-900">Customers &amp; Accounts</h1>
           <p className="text-sm text-slate-600 mt-0.5">
-            Client accounts provisioned by your staff. Click any customer to inspect their ticket history.
+            Manage customer organizations (accounts) and individual portal contacts.
           </p>
         </div>
 
         <RequirePermission permission="user.createCustomer">
-          <Button
-            leftIcon={<Plus className="w-4 h-4" />}
-            onClick={() => {
-              setTempPassword(generateTempPassword())
-              setError('')
-              setCreateOpen(true)
-            }}
-          >
-            Create Customer
-          </Button>
+          {activeTab === 'accounts' ? (
+            <Button
+              leftIcon={<Plus className="w-4 h-4" />}
+              onClick={() => {
+                setAcctName('')
+                setAcctPlan('Standard')
+                setAcctSlaTier('Standard')
+                setAcctError('')
+                setCreateAccountOpen(true)
+              }}
+            >
+              Add Account
+            </Button>
+          ) : (
+            <Button
+              leftIcon={<Plus className="w-4 h-4" />}
+              onClick={() => {
+                setTempPassword(generateTempPassword())
+                setError('')
+                setCreateOpen(true)
+              }}
+            >
+              Create Customer
+            </Button>
+          )}
         </RequirePermission>
       </div>
 
+      <Tabs
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { key: 'customer', label: 'Customer', count: customers.length },
+          {
+            key: 'feedback',
+            label: 'Customer Feedback',
+            count: tickets.filter(
+              (t) => t.companyId === currentUser?.companyId && (t.rating > 0 || t.feedback)
+            ).length,
+          },
+        ]}
+      />
+
+      {activeTab === 'feedback' ? (
+        <DataTable
+          loading={loading}
+          data={tickets.filter(
+            (t) => t.companyId === currentUser?.companyId && (t.rating > 0 || t.feedback)
+          )}
+          searchKeys={['id', 'title', 'feedback']}
+          searchPlaceholder="Search feedback by ticket ID, subject, or comment..."
+          emptyTitle="No customer feedback yet"
+          emptyDescription="CSAT ratings and feedback submitted by customers will appear here."
+          columns={[
+            {
+              key: 'id',
+              label: 'Ticket',
+              sortable: true,
+              render: (t) => (
+                <div>
+                  <div className="font-mono text-xs font-bold text-brand-700">{t.id}</div>
+                  <div className="text-xs text-slate-700 truncate max-w-[220px]">{t.title}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'customerId',
+              label: 'Customer',
+              render: (t) => {
+                const cust = customers.find((c) => c.id === t.customerId)
+                return (
+                  <div>
+                    <div className="text-xs font-semibold text-slate-900">
+                      {cust?.name || t.customerName || 'Customer'}
+                    </div>
+                    {cust?.email && <div className="text-[11px] text-slate-500">{cust.email}</div>}
+                  </div>
+                )
+              },
+            },
+            {
+              key: 'rating',
+              label: 'Rating',
+              sortable: true,
+              render: (t) => (
+                <div className="inline-flex items-center gap-1">
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <Star
+                      key={i}
+                      className={`w-3.5 h-3.5 ${
+                        i < (t.rating || 0)
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-slate-200'
+                      }`}
+                    />
+                  ))}
+                  <span className="text-xs font-semibold text-slate-700 ml-1">
+                    {t.rating || 0}/5
+                  </span>
+                </div>
+              ),
+            },
+            {
+              key: 'feedback',
+              label: 'Feedback Comment',
+              render: (t) => (
+                <span className="text-xs text-slate-700">
+                  {t.feedback || <span className="text-slate-400 italic">No comment</span>}
+                </span>
+              ),
+            },
+            {
+              key: 'updatedAt',
+              label: 'Submitted',
+              sortable: true,
+              render: (t) => (
+                <span className="text-xs text-slate-500">
+                  {formatDate(t.feedbackAt || t.updatedAt || t.createdAt)}
+                </span>
+              ),
+            },
+          ]}
+        />
+      ) : activeTab === 'accounts' ? (
+        <DataTable
+          loading={loading}
+          data={companyAccounts}
+          searchKeys={['name', 'plan', 'slaTier']}
+          searchPlaceholder="Search organizations by name, plan, or SLA tier..."
+          emptyTitle="No customer accounts yet"
+          emptyDescription="Group customer contacts under an organization account to track SLAs and ticket volume."
+          columns={[
+            {
+              key: 'name',
+              label: 'Organization',
+              sortable: true,
+              render: (a) => (
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+                    <Building2 className="w-4 h-4" />
+                  </div>
+                  <div className="font-medium text-ink-900">{a.name}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'plan',
+              label: 'Plan',
+              sortable: true,
+              render: (a) => <Badge tone="indigo">{a.plan || 'Standard'}</Badge>,
+            },
+            {
+              key: 'slaTier',
+              label: 'SLA Tier',
+              sortable: true,
+              render: (a) => (
+                <Badge tone={(a.slaTier === 'Priority' || a.slaId === 'sla-gold') ? 'amber' : 'slate'}>
+                  {a.slaTier || (a.slaId === 'sla-gold' ? 'Priority' : 'Standard')} SLA
+                </Badge>
+              ),
+            },
+            {
+              key: 'contacts',
+              label: 'Contacts',
+              sortable: true,
+              sortValue: (a) => getAccountContactCount(a.id),
+              render: (a) => (
+                <span className="text-sm text-slate-700">{getAccountContactCount(a.id)}</span>
+              ),
+            },
+            {
+              key: 'openTickets',
+              label: 'Open Tickets',
+              sortable: true,
+              sortValue: (a) => getAccountOpenTicketCount(a.id),
+              render: (a) => {
+                const count = getAccountOpenTicketCount(a.id)
+                return <Badge tone={count > 0 ? 'amber' : 'emerald'}>{count} open</Badge>
+              },
+            },
+          ]}
+        />
+      ) : (
       <DataTable
         loading={loading}
         data={customers}
@@ -124,15 +374,25 @@ export default function AdminCustomersPage() {
             key: 'name',
             label: 'Customer',
             sortable: true,
-            render: (c) => (
-              <div className="flex items-center gap-3">
-                <Avatar name={c.name} size="sm" />
-                <div>
-                  <div className="font-medium text-ink-900">{c.name}</div>
-                  <div className="text-xs text-slate-500">{c.organization || 'Individual'}</div>
+            render: (c) => {
+              const acct = getAccountById(c.accountId)
+              return (
+                <div className="flex items-center gap-3">
+                  <Avatar name={c.name} size="sm" />
+                  <div>
+                    <div className="font-medium text-ink-900">{c.name}</div>
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                      <span>{acct?.name || c.organization || 'Individual'}</span>
+                      {(acct?.slaTier || acct?.slaId) && (
+                        <Badge tone={(acct.slaTier === 'Priority' || acct.slaId === 'sla-gold') ? 'amber' : 'slate'}>
+                          {acct.slaTier || (acct.slaId === 'sla-gold' ? 'Priority' : 'Standard')} SLA
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ),
+              )
+            },
           },
           { key: 'email', label: 'Email', sortable: true },
           { key: 'phone', label: 'Phone' },
@@ -160,8 +420,113 @@ export default function AdminCustomersPage() {
             sortable: true,
             render: (c) => <span className="text-xs text-slate-500">{formatDate(c.createdAt)}</span>,
           },
+          {
+            key: 'actions',
+            label: 'Actions',
+            render: (c) => (
+              <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+                <Dropdown
+                  align="right"
+                  trigger={
+                    <button
+                      type="button"
+                      aria-label={`Actions for ${c.name}`}
+                      title="Actions"
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
+                  }
+                  items={[
+                    {
+                      key: 'history',
+                      label: 'View Ticket History',
+                      icon: <Eye className="w-3.5 h-3.5" />,
+                      onClick: () => setSelectedCustomer(c),
+                    },
+                    {
+                      key: 'edit',
+                      label: 'Edit Customer',
+                      icon: <Edit3 className="w-3.5 h-3.5" />,
+                      onClick: () =>
+                        setEditCustomerTarget({
+                          id: c.id,
+                          name: c.name || '',
+                          email: c.email || '',
+                          phone: c.phone || '',
+                          organization: c.organization || '',
+                          status: c.status || 'active',
+                        }),
+                    },
+                    { divider: true },
+                    {
+                      key: 'delete',
+                      label: 'Delete Customer',
+                      icon: <Trash2 className="w-3.5 h-3.5" />,
+                      danger: true,
+                      onClick: () => setConfirmDeleteCustomer(c),
+                    },
+                  ]}
+                />
+              </div>
+            ),
+          },
         ]}
       />
+      )}
+
+      {/* Add Account Drawer */}
+      <Drawer
+        open={createAccountOpen}
+        onClose={() => setCreateAccountOpen(false)}
+        title="Add Customer Account"
+        subtitle="Create a client organization to group contacts and assign SLA tiers."
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateAccountOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="create-account-form">
+              Save Account
+            </Button>
+          </>
+        }
+      >
+        <form id="create-account-form" onSubmit={handleCreateAccount} className="space-y-4">
+          {acctError && (
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+              {acctError}
+            </div>
+          )}
+          <Input
+            label="Organization Name"
+            placeholder="e.g., BrightRetail India"
+            value={acctName}
+            onChange={(e) => setAcctName(e.target.value)}
+            required
+          />
+          <Select
+            label="Account Plan"
+            value={acctPlan}
+            onChange={(e) => setAcctPlan(e.target.value)}
+            options={[
+              { value: 'Standard', label: 'Standard' },
+              { value: 'Growth', label: 'Growth' },
+              { value: 'Enterprise', label: 'Enterprise' },
+            ]}
+          />
+          <Select
+            label="SLA Tier"
+            value={acctSlaTier}
+            onChange={(e) => setAcctSlaTier(e.target.value)}
+            options={[
+              { value: 'Standard', label: 'Standard SLA' },
+              { value: 'Priority', label: 'Priority SLA' },
+            ]}
+          />
+        </form>
+      </Drawer>
 
       {/* Create Customer Drawer */}
       <Drawer
@@ -197,6 +562,63 @@ export default function AdminCustomersPage() {
             onChange={(e) => setEmail(e.target.value)}
             required
           />
+          <div className="space-y-2">
+            <Select
+              label="Account (Company)"
+              value={accountId}
+              onChange={(e) => {
+                const id = e.target.value
+                setAccountId(id)
+                const found = getAccountById(id)
+                if (found) setOrganization(found.name)
+              }}
+              placeholder="Select existing account or add below..."
+              options={companyAccounts.map((a) => ({
+                value: a.id,
+                label: `${a.name} (${a.slaTier || 'Standard'} SLA)`,
+              }))}
+            />
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={inlineAccountName}
+                onChange={(e) => setInlineAccountName(e.target.value)}
+                placeholder="Type new account name..."
+                className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  const trimmed = inlineAccountName.trim()
+                  if (!trimmed) return
+                  const existing = companyAccounts.find(
+                    (a) => a.name.toLowerCase() === trimmed.toLowerCase()
+                  )
+                  if (existing) {
+                    setAccountId(existing.id)
+                    setOrganization(existing.name)
+                    setInlineAccountName('')
+                    return
+                  }
+                  const created = createAccount({
+                    companyId: currentUser.companyId,
+                    name: trimmed,
+                    plan: 'Standard',
+                    slaTier: 'Standard',
+                  })
+                  if (created) {
+                    setAccountId(created.id)
+                    setOrganization(created.name)
+                    setInlineAccountName('')
+                  }
+                }}
+              >
+                Add
+              </Button>
+            </div>
+          </div>
           <Input
             label="Organization Name"
             placeholder="e.g., BrightRetail India"
@@ -209,6 +631,14 @@ export default function AdminCustomersPage() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
           />
+          <Input
+            label="Status"
+            value="Active"
+            readOnly
+            disabled
+            tabIndex={-1}
+            className="bg-slate-100 text-slate-600 cursor-not-allowed"
+          />
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
             <div className="flex items-center justify-between text-xs font-medium text-slate-700">
               <span className="flex items-center gap-1.5">
@@ -217,12 +647,18 @@ export default function AdminCustomersPage() {
               <button
                 type="button"
                 onClick={() => setTempPassword(generateTempPassword())}
-                className="text-brand-600 hover:text-brand-700"
+                className="text-brand-600 hover:text-brand-700 cursor-pointer"
               >
                 Regenerate
               </button>
             </div>
-            <Input value={tempPassword} readOnly className="font-mono text-xs" />
+            <Input
+              value={tempPassword}
+              onChange={(e) => setTempPassword(e.target.value)}
+              placeholder="Enter temporary password"
+              className="font-mono text-xs"
+              required
+            />
           </div>
           {error && (
             <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">
@@ -298,6 +734,102 @@ export default function AdminCustomersPage() {
           </div>
         )}
       </Drawer>
+
+      <Drawer
+        open={Boolean(editCustomerTarget)}
+        onClose={() => setEditCustomerTarget(null)}
+        title={`Edit ${editCustomerTarget?.name || 'Customer'}`}
+        subtitle="Update customer contact details and portal status."
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEditCustomerTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="edit-customer-form">
+              Save Changes
+            </Button>
+          </>
+        }
+      >
+        {editCustomerTarget && (
+          <form
+            id="edit-customer-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!editCustomerTarget.name.trim() || !editCustomerTarget.email.trim()) return
+              updateUser(editCustomerTarget.id, {
+                name: editCustomerTarget.name.trim(),
+                email: editCustomerTarget.email.trim(),
+                phone: editCustomerTarget.phone.trim(),
+                organization: editCustomerTarget.organization.trim(),
+                status: editCustomerTarget.status,
+              })
+              setEditCustomerTarget(null)
+            }}
+            className="space-y-4"
+          >
+            <Input
+              label="Full Name"
+              value={editCustomerTarget.name}
+              onChange={(e) =>
+                setEditCustomerTarget({ ...editCustomerTarget, name: e.target.value })
+              }
+              required
+            />
+            <Input
+              label="Email Address"
+              type="email"
+              value={editCustomerTarget.email}
+              onChange={(e) =>
+                setEditCustomerTarget({ ...editCustomerTarget, email: e.target.value })
+              }
+              required
+            />
+            <Input
+              label="Organization Name"
+              value={editCustomerTarget.organization}
+              onChange={(e) =>
+                setEditCustomerTarget({ ...editCustomerTarget, organization: e.target.value })
+              }
+            />
+            <Input
+              label="Phone Number"
+              value={editCustomerTarget.phone}
+              onChange={(e) =>
+                setEditCustomerTarget({ ...editCustomerTarget, phone: e.target.value })
+              }
+            />
+            <Select
+              label="Status"
+              value={editCustomerTarget.status}
+              onChange={(e) =>
+                setEditCustomerTarget({ ...editCustomerTarget, status: e.target.value })
+              }
+              options={[
+                { value: 'active', label: 'Active' },
+                { value: 'inactive', label: 'Inactive' },
+              ]}
+            />
+          </form>
+        )}
+      </Drawer>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteCustomer)}
+        onClose={() => setConfirmDeleteCustomer(null)}
+        onConfirm={() => {
+          if (confirmDeleteCustomer) {
+            deleteUser(confirmDeleteCustomer.id)
+            if (selectedCustomer?.id === confirmDeleteCustomer.id) setSelectedCustomer(null)
+          }
+          setConfirmDeleteCustomer(null)
+        }}
+        variant="danger"
+        title={`Delete ${confirmDeleteCustomer?.name}?`}
+        description="Removes this customer account from the portal directory."
+        confirmLabel="Delete"
+      />
     </div>
   )
 }

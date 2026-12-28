@@ -1,10 +1,10 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { SEED_NOTIFICATIONS } from '@/data/mockData'
-import { getSafeStorage, nextUid, registerCrossTabSync } from '@/store/persistStorage'
+import { normalizeRole } from '@/services/permissions'
+import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/store/persistStorage'
 
 let notifSeq = 100
-const NOTIF_STORAGE_KEY = 'askeva-notifications'
 
 export const useNotificationStore = create(
   persist(
@@ -17,7 +17,7 @@ export const useNotificationStore = create(
             {
               id: nextUid('notif', notifSeq++),
               companyId,
-              roleTarget,
+              roleTarget: roleTarget.map((r) => normalizeRole(r) || r),
               userId,
               ticketId,
               title,
@@ -44,24 +44,38 @@ export const useNotificationStore = create(
         }))
       },
 
+      deleteNotification: (id) =>
+        set((state) => ({
+          notifications: state.notifications.filter((n) => n.id !== id),
+        })),
+
       getForUser: (user) => {
         if (!user) return []
+        const userRole = normalizeRole(user.role, user.tier) || user.role
         return get().notifications.filter((n) => {
-          if (user.role === 'superadmin') {
-            return n.companyId === 'platform' || n.roleTarget.includes('superadmin')
+          const targets = (n.roleTarget || []).map((r) => normalizeRole(r) || r)
+          if (userRole === 'SUPER_ADMIN') {
+            return n.companyId === 'platform' || targets.includes('SUPER_ADMIN')
           }
           if (n.companyId !== user.companyId) return false
           if (n.userId) return n.userId === user.id
-          return n.roleTarget.includes(user.role)
+          return targets.includes(userRole)
         })
       },
     }),
     {
-      name: NOTIF_STORAGE_KEY,
+      name: STORAGE_KEYS.NOTIFICATIONS,
+      version: 3,
       storage: getSafeStorage('local'),
+      migrate: (persisted, version) => {
+        if (version < 3 || !Array.isArray(persisted?.notifications)) {
+          return { notifications: SEED_NOTIFICATIONS }
+        }
+        return persisted
+      },
       partialize: (state) => ({ notifications: state.notifications }),
     }
   )
 )
 
-registerCrossTabSync(NOTIF_STORAGE_KEY, useNotificationStore)
+registerCrossTabSync(STORAGE_KEYS.NOTIFICATIONS, useNotificationStore)

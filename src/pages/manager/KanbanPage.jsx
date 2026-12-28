@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { CreateTicketModal } from '@/components/tickets/CreateTicketModal'
 import { TicketDrawer } from '@/components/tickets/TicketDrawer'
-import { TicketForm } from '@/components/tickets/TicketForm'
 import { TicketKanbanBoard } from '@/components/tickets/TicketKanbanBoard'
-import { Drawer, Skeleton } from '@/components/ui'
+import { Skeleton } from '@/components/ui'
 
 export default function KanbanPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -49,21 +49,14 @@ export default function KanbanPage() {
         onCreateTicket={() => setCreateOpen(true)}
       />
 
-      <Drawer
+      <CreateTicketModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create Ticket (Staff)"
-        size="lg"
-      >
-        <TicketForm
-          mode="staff"
-          onSuccess={(created) => {
-            setCreateOpen(false)
-            setDrawerTicketId(created.id)
-          }}
-          onCancel={() => setCreateOpen(false)}
-        />
-      </Drawer>
+        onSuccess={(created) => {
+          setCreateOpen(false)
+          setDrawerTicketId(created.id)
+        }}
+      />
 
       <TicketDrawer
         ticketId={drawerTicketId}

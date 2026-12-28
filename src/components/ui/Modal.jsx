@@ -9,6 +9,7 @@ const SIZE_CLASSES = {
   md: 'max-w-md',
   lg: 'max-w-lg',
   xl: 'max-w-2xl',
+  '2xl': 'max-w-3xl',
 }
 
 export function Modal({
@@ -58,13 +59,13 @@ export function Modal({
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
             className={cn(
-              'relative z-10 w-full bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden',
+              'relative z-10 w-full max-h-[90vh] flex flex-col bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden',
               SIZE_CLASSES[size] || SIZE_CLASSES.md,
               className
             )}
           >
             {(title || onClose) && (
-              <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-100">
+              <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-100 shrink-0">
                 <div>
                   {title && <h3 className="text-base font-semibold text-slate-900">{title}</h3>}
                   {description && <p className="text-sm text-slate-500 mt-0.5">{description}</p>}
@@ -74,16 +75,16 @@ export function Modal({
                     type="button"
                     onClick={onClose}
                     aria-label="Close modal"
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 )}
               </div>
             )}
-            <div className="p-6">{children}</div>
+            <div className="p-6 overflow-y-auto flex-1">{children}</div>
             {footer && (
-              <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
                 {footer}
               </div>
             )}

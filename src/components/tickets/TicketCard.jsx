@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
-import { Globe, Mail, MessageCircle, Phone } from 'lucide-react'
+import { Globe, Eye, Flame, Mail, MessageCircle, Phone, RotateCcw, Terminal } from 'lucide-react'
 import { Avatar, Badge, PriorityBadge, SLARing, StatusBadge } from '@/components/ui'
 import { cn } from '@/utils/cn'
 
@@ -15,7 +15,9 @@ const SOURCE_ICON = {
 export const TicketCard = memo(function TicketCard({
   ticket,
   assignee,
+  developerName,
   onClick,
+  onPeek,
   isOverlay = false,
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -30,16 +32,27 @@ export const TicketCard = memo(function TicketCard({
 
   const SourceIcon = SOURCE_ICON[ticket.source] || Globe
 
+  const handleKeyDown = (e) => {
+    if (e.key.toLowerCase() === 'p' && onPeek) {
+      e.preventDefault()
+      e.stopPropagation()
+      onPeek(ticket)
+    }
+  }
+
   return (
     <div
       ref={isOverlay ? undefined : setNodeRef}
       style={style}
       {...(isOverlay ? {} : listeners)}
       {...(isOverlay ? {} : attributes)}
+      tabIndex={isOverlay ? undefined : 0}
+      onKeyDown={isOverlay ? undefined : handleKeyDown}
       onClick={() => onClick?.(ticket)}
       className={cn(
-        'group bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-2.5 select-none transition-shadow cursor-grab active:cursor-grabbing',
+        'group bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-2.5 select-none transition-shadow cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-brand-500',
         'hover:border-brand-300 hover:shadow',
+        ticket.escalated && 'border-rose-300 bg-rose-50/20',
         isDragging && 'opacity-40',
         isOverlay && 'shadow-xl ring-2 ring-brand-500 rotate-[1.5deg] cursor-grabbing'
       )}
@@ -50,8 +63,28 @@ export const TicketCard = memo(function TicketCard({
             {ticket.id}
           </span>
           <PriorityBadge priority={ticket.priority} />
+          {ticket.escalated && (
+            <Badge tone="rose" className="px-1.5 py-0 text-[10px]">
+              <Flame className="w-2.5 h-2.5 mr-0.5 inline" />
+              Escalated
+            </Badge>
+          )}
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
+          {!isOverlay && onPeek && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onPeek(ticket)
+              }}
+              aria-label={`Quick peek ${ticket.id}`}
+              title="Ticket Peek (P)"
+              className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded hover:bg-brand-50 text-slate-400 hover:text-brand-700 transition-opacity"
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
+          )}
           <SourceIcon className="w-3.5 h-3.5 text-slate-400" title={ticket.source} />
           <SLARing ticket={ticket} size="sm" />
         </div>
@@ -61,10 +94,28 @@ export const TicketCard = memo(function TicketCard({
         {ticket.title}
       </h4>
 
-      {(ticket.status === 'approval' || ticket.status === 'jira_dev' || ticket.jiraKey) && (
+      {(ticket.status === 'approval' ||
+        ticket.status === 'jira_dev' ||
+        ticket.jiraKey ||
+        developerName ||
+        (ticket.reopenCount || 0) > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <StatusBadge status={ticket.status} />
+          {(ticket.status === 'approval' || ticket.status === 'jira_dev') && (
+            <StatusBadge status={ticket.status} />
+          )}
           {ticket.jiraKey && <Badge tone="purple">{ticket.jiraKey}</Badge>}
+          {developerName && (
+            <Badge tone="indigo" className="text-[10px]">
+              <Terminal className="w-2.5 h-2.5 mr-1 inline" />
+              {developerName}
+            </Badge>
+          )}
+          {(ticket.reopenCount || 0) > 0 && (
+            <Badge tone="amber" className="text-[10px]">
+              <RotateCcw className="w-2.5 h-2.5 mr-0.5 inline" />
+              ×{ticket.reopenCount}
+            </Badge>
+          )}
         </div>
       )}
 

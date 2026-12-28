@@ -3,14 +3,14 @@ import { ChevronDown } from 'lucide-react'
 import { cn } from '@/utils/cn'
 
 export const Select = forwardRef(function Select(
-  { label, error, hint, options = [], placeholder, className = '', id, children, ...props },
+  { label, error, hint, options = [], placeholder, className = '', wrapperClassName = '', id, children, ...props },
   ref
 ) {
   const autoId = useId()
   const selectId = id || autoId
 
   return (
-    <div className="space-y-1.5 w-full">
+    <div className={cn('space-y-1.5 w-full', wrapperClassName)}>
       {label && (
         <label htmlFor={selectId} className="block text-sm font-medium text-slate-700">
           {label}

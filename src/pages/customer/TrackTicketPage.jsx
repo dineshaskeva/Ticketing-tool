@@ -2,26 +2,23 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   AlertCircle,
+  BellRing,
+  Check,
   CheckCircle2,
-  Paperclip,
+  Eye,
+  FileText,
+  Inbox,
   RotateCcw,
   Search,
   Send,
-  Star,
 } from 'lucide-react'
 import {
   Avatar,
   Badge,
   Button,
-  ConfettiCheck,
   EmptyState,
   Modal,
-  PriorityBadge,
   SearchInput,
-  SLARing,
-  StarRating,
-  StatusBadge,
-  Stepper,
   Textarea,
 } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
@@ -48,8 +45,9 @@ export default function TrackTicketPage() {
   const tickets = useTicketStore((s) => s.tickets)
   const messages = useTicketStore((s) => s.messages)
   const addMessage = useTicketStore((s) => s.addMessage)
+  const customerApproveReview = useTicketStore((s) => s.customerApproveReview)
+  const customerNotFixed = useTicketStore((s) => s.customerNotFixed)
   const reopenTicket = useTicketStore((s) => s.reopenTicket)
-  const submitFeedback = useTicketStore((s) => s.submitFeedback)
   const users = useUserStore((s) => s.users)
 
   const myTickets = useMemo(
@@ -67,10 +65,9 @@ export default function TrackTicketPage() {
   )
   const [replyText, setReplyText] = useState('')
   const [reopenOpen, setReopenOpen] = useState(false)
+  const [reopenMode, setReopenMode] = useState('reopen') // 'reopen' | 'not_fixed'
   const [reopenReason, setReopenReason] = useState('')
   const [reopenError, setReopenError] = useState('')
-  const [ratingVal, setRatingVal] = useState(5)
-  const [ratingComment, setRatingComment] = useState('')
 
   useEffect(() => {
     if (paramId) {
@@ -97,46 +94,37 @@ export default function TrackTicketPage() {
     return users.find((u) => u.id === senderId)?.name || 'Support Specialist'
   }
 
-  const stepperConfig = useMemo(() => {
-    if (!ticket) return { steps: [], currentStep: 0 }
-    const hasCodeReview =
-      ticket.status === 'approval' || ticket.status === 'jira_dev' || Boolean(ticket.jiraKey)
-
-    if (hasCodeReview) {
-      const steps = [
-        { label: 'Raised' },
-        { label: 'Assigned' },
-        { label: 'In Progress' },
-        { label: 'Under code review' },
-        { label: 'Resolved' },
-      ]
-      const map = {
-        new: 0,
-        assigned: 1,
-        in_progress: 2,
-        approval: 3,
-        jira_dev: 3,
-        resolved: 5,
-        closed: 5,
+  const getCustomerStatus = (status) => {
+    if (status === 'resolved') {
+      return {
+        label: 'Review',
+        tone: 'indigo',
+        activeIndex: 2,
+        summary: 'A fix has been posted — please verify and approve or report if unresolved.',
       }
-      return { steps, currentStep: map[ticket.status] ?? 0 }
     }
+    if (status === 'closed') {
+      return {
+        label: 'Complete',
+        tone: 'emerald',
+        activeIndex: 3,
+        summary: 'This ticket has been verified and completed.',
+      }
+    }
+    return {
+      label: 'Open',
+      tone: 'blue',
+      activeIndex: 1,
+      summary: 'Your ticket is currently active with our support team.',
+    }
+  }
 
-    const steps = [
-      { label: 'Raised' },
-      { label: 'Assigned' },
-      { label: 'In Progress' },
-      { label: 'Resolved' },
-    ]
-    const map = {
-      new: 0,
-      assigned: 1,
-      in_progress: 2,
-      resolved: 4,
-      closed: 4,
-    }
-    return { steps, currentStep: map[ticket.status] ?? 0 }
-  }, [ticket])
+  const progressSteps = [
+    { key: 'raised', step: 'STEP 1', label: 'Submitted', icon: FileText },
+    { key: 'open', step: 'STEP 2', label: 'Open', icon: Inbox },
+    { key: 'review', step: 'STEP 3', label: 'Review', icon: Eye },
+    { key: 'complete', step: 'STEP 4', label: 'Complete', icon: CheckCircle2 },
+  ]
 
   const handleLookup = (e) => {
     e.preventDefault()
@@ -158,10 +146,13 @@ export default function TrackTicketPage() {
 
   const handleConfirmReopen = () => {
     if (!reopenReason.trim()) {
-      setReopenError('Please explain why this ticket needs to be reopened.')
+      setReopenError('Please explain what still needs attention.')
       return
     }
-    const res = reopenTicket(ticket.id, reopenReason, currentUser)
+    const res =
+      reopenMode === 'not_fixed'
+        ? customerNotFixed(ticket.id, reopenReason, currentUser)
+        : reopenTicket(ticket.id, reopenReason, currentUser)
     if (res.ok) {
       setReopenOpen(false)
       setReopenReason('')
@@ -171,22 +162,15 @@ export default function TrackTicketPage() {
     }
   }
 
-  const handleRateSubmit = (e) => {
-    e.preventDefault()
-    if (!ticket) return
-    submitFeedback(ticket.id, { rating: ratingVal, comment: ratingComment }, currentUser)
-    setRatingComment('')
-  }
-
   return (
     <div className="space-y-6">
-      {/* ID Search Header */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Only show lookup box when user navigates to /track with no ticket selected, without showing other ticket IDs */}
+      {!paramId && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold text-slate-900">Track Ticket Progress</h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Enter your ticket ID (e.g., #ASK-101) to view real-time status and messages.
+              Enter your ticket ID (e.g., #ASK-101) to view status and messages.
             </p>
           </div>
           <form onSubmit={handleLookup} className="flex items-center gap-2 w-full sm:w-auto">
@@ -201,32 +185,7 @@ export default function TrackTicketPage() {
             </Button>
           </form>
         </div>
-
-        {myTickets.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-            <span className="text-xs text-slate-500 mr-1">Your tickets:</span>
-            {myTickets.slice(0, 6).map((t) => {
-              const clean = t.id.replace('#', '')
-              const active = ticket?.id === t.id
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => navigate(`/track/${clean}`)}
-                  className={cn(
-                    'px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors cursor-pointer',
-                    active
-                      ? 'bg-brand-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  )}
-                >
-                  {t.id}
-                </button>
-              )
-            })}
-          </div>
-        )}
-      </div>
+      )}
 
       {!ticket ? (
         <EmptyState
@@ -241,125 +200,154 @@ export default function TrackTicketPage() {
         />
       ) : (
         <div className="space-y-6">
-          {/* Status Stepper Card */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-semibold text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded">
-                    {ticket.id}
-                  </span>
-                  <StatusBadge status={ticket.status} />
-                  <PriorityBadge priority={ticket.priority} />
-                  <Badge tone="slate">{ticket.category}</Badge>
-                </div>
-                <h2 className="text-xl font-semibold text-slate-900">{ticket.title}</h2>
-                <p className="text-xs text-slate-500">
-                  Created {formatDateTime(ticket.createdAt)} • Last updated{' '}
-                  {formatRelativeTime(ticket.updatedAt)}
-                </p>
-              </div>
-              <SLARing ticket={ticket} size="md" showLabel />
-            </div>
-
-            <div className="pt-2">
-              <Stepper steps={stepperConfig.steps} currentStep={stepperConfig.currentStep} />
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-              <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                Issue Description
-              </div>
-              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                {ticket.description}
-              </p>
-              {ticket.attachments?.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-2">
-                  {ticket.attachments.map((att, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs text-slate-700"
-                    >
-                      <Paperclip className="w-3.5 h-3.5 text-slate-400" />
-                      {att.name}
+          {/* Ticket Title Card (clean header, actions live inside Current Status below) */}
+          {(() => {
+            const customerStatus = getCustomerStatus(ticket.status)
+            return (
+              <>
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-semibold text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded">
+                      {ticket.id}
                     </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Resolved: Rating + Reopen Actions */}
-          {['resolved', 'closed'].includes(ticket.status) && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="md:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-                {ticket.rating ? (
-                  <div className="flex items-center gap-4">
-                    <ConfettiCheck />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900">
-                          Your Rating
-                        </span>
-                        <StarRating value={ticket.rating} readOnly size="sm" />
-                      </div>
-                      {ticket.feedbackComment && (
-                        <p className="text-sm text-slate-600 mt-1">
-                          "{ticket.feedbackComment}"
-                        </p>
-                      )}
-                    </div>
+                    {ticket.autoClosed && <Badge tone="emerald">Auto-completed</Badge>}
                   </div>
-                ) : (
-                  <form onSubmit={handleRateSubmit} className="space-y-4">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div>
-                        <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                          <Star className="w-4 h-4 text-amber-500" />
-                          Rate your experience
-                        </h3>
-                        <p className="text-xs text-slate-500">
-                          How satisfied were you with the resolution?
-                        </p>
-                      </div>
-                      <StarRating value={ratingVal} onChange={setRatingVal} size="lg" />
-                    </div>
-                    <Textarea
-                      placeholder="Share an optional comment about our support team..."
-                      value={ratingComment}
-                      onChange={(e) => setRatingComment(e.target.value)}
-                      rows={2}
-                    />
-                    <div className="flex justify-end">
-                      <Button type="submit" size="sm" leftIcon={<CheckCircle2 className="w-4 h-4" />}>
-                        Submit Rating
-                      </Button>
-                    </div>
-                  </form>
-                )}
-              </div>
-
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 flex flex-col justify-between gap-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Issue still persisting?</h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    You can reopen this ticket anytime and it will return to our active queue.
+                  <h2 className="text-xl font-semibold text-slate-900">{ticket.title}</h2>
+                  <p className="text-xs text-slate-500">
+                    Created {formatDateTime(ticket.createdAt)}
                   </p>
                 </div>
-                <Button
-                  variant="secondary"
-                  leftIcon={<RotateCcw className="w-4 h-4" />}
-                  onClick={() => {
-                    setReopenReason('')
-                    setReopenError('')
-                    setReopenOpen(true)
-                  }}
-                >
-                  Reopen Ticket
-                </Button>
-              </div>
-            </div>
-          )}
+
+                {/* Current Status Card (Image 1 style stepper + left-side actions) */}
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-bold text-slate-900">
+                          Current Ticket Status
+                        </h3>
+                        <Badge tone={customerStatus.tone} dot>
+                          {customerStatus.label}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">{customerStatus.summary}</p>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto pb-1">
+                    <div className="flex items-start justify-between min-w-[460px] px-2 pt-2">
+                      {progressSteps.map((st, idx) => {
+                        const Icon = st.icon
+                        const isDone = idx < customerStatus.activeIndex
+                        const isCurrent = idx === customerStatus.activeIndex
+                        return (
+                          <div key={st.key} className="flex-1 flex items-start">
+                            <div className="flex flex-col items-center text-center w-full">
+                              <div className="relative flex items-center justify-center">
+                                <div
+                                  className={cn(
+                                    'w-12 h-12 rounded-full flex items-center justify-center transition-all border',
+                                    isCurrent
+                                      ? 'bg-brand-600 text-white border-brand-600 ring-4 ring-brand-100 shadow-md'
+                                      : isDone
+                                      ? 'bg-brand-600 text-white border-brand-600'
+                                      : 'bg-white text-slate-400 border-slate-200'
+                                  )}
+                                >
+                                  {isDone ? <Check className="w-5 h-5" /> : <Icon className="w-5 h-5" />}
+                                </div>
+                              </div>
+                              <span
+                                className={cn(
+                                  'mt-2.5 text-[10px] font-bold uppercase tracking-wider',
+                                  isCurrent || isDone ? 'text-brand-700' : 'text-slate-400'
+                                )}
+                              >
+                                {st.step}
+                              </span>
+                              <span
+                                className={cn(
+                                  'mt-0.5 text-xs font-semibold',
+                                  isCurrent ? 'text-ink-900' : isDone ? 'text-slate-700' : 'text-slate-400'
+                                )}
+                              >
+                                {st.label}
+                              </span>
+                            </div>
+
+                            {idx < progressSteps.length - 1 && (
+                              <div className="flex-1 flex items-center pt-6 -mx-3">
+                                <div
+                                  className={cn(
+                                    'w-full border-t-2 border-dashed',
+                                    idx < customerStatus.activeIndex
+                                      ? 'border-brand-500'
+                                      : 'border-slate-200'
+                                  )}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {ticket.reminderSentAt && ticket.status === 'resolved' && (
+                    <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs font-medium text-amber-900">
+                      <BellRing className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>
+                        24h Reminder ({formatRelativeTime(ticket.reminderSentAt)}): Please verify whether this fix resolved your issue.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Left-side actions inside Current Status */}
+                  <div className="flex flex-wrap items-center justify-start gap-2.5 pt-4 border-t border-slate-100">
+                    {ticket.status === 'resolved' && (
+                      <>
+                        <Button
+                          leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                          onClick={() => customerApproveReview(ticket.id, currentUser)}
+                        >
+                          Approve Fix
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          leftIcon={<RotateCcw className="w-4 h-4 text-rose-600" />}
+                          onClick={() => {
+                            setReopenMode('not_fixed')
+                            setReopenReason('')
+                            setReopenError('')
+                            setReopenOpen(true)
+                          }}
+                        >
+                          Not Fixed
+                        </Button>
+                      </>
+                    )}
+                    {ticket.status === 'closed' && (
+                      <Button
+                        variant="secondary"
+                        leftIcon={<RotateCcw className="w-4 h-4" />}
+                        onClick={() => {
+                          setReopenMode('reopen')
+                          setReopenReason('')
+                          setReopenError('')
+                          setReopenOpen(true)
+                        }}
+                      >
+                        Reopen Ticket
+                      </Button>
+                    )}
+                    <Button variant="ghost" onClick={() => navigate('/customer')}>
+                      Back to My Tickets
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )
+          })()}
 
           {/* Public Timeline & Chat */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -453,18 +441,24 @@ export default function TrackTicketPage() {
         </div>
       )}
 
-      {/* Reopen Modal */}
+      {/* Reopen / Not Fixed Modal */}
       <Modal
         open={reopenOpen}
         onClose={() => setReopenOpen(false)}
-        title={`Reopen ${ticket?.id || ''}`}
-        description="Tell us what is still unresolved so our team can pick it up immediately."
+        title={
+          reopenMode === 'not_fixed'
+            ? `Report Not Fixed (${ticket?.id || ''})`
+            : `Reopen ${ticket?.id || ''}`
+        }
+        description="Tell us what is still unresolved so your support engineer can resume work immediately."
         footer={
           <>
             <Button variant="secondary" onClick={() => setReopenOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleConfirmReopen}>Confirm Reopen</Button>
+            <Button onClick={handleConfirmReopen}>
+              {reopenMode === 'not_fixed' ? 'Return to In Progress' : 'Confirm Reopen'}
+            </Button>
           </>
         }
       >

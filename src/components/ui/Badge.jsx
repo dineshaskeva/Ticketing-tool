@@ -44,9 +44,10 @@ const STATUS_TONE = {
   new: 'blue',
   assigned: 'sky',
   in_progress: 'amber',
+  on_hold: 'slate',
   approval: 'purple',
   jira_dev: 'purple',
-  resolved: 'emerald',
+  resolved: 'indigo',
   closed: 'emerald',
 }
 
@@ -61,6 +62,7 @@ export function StatusBadge({ status, className = '' }) {
 }
 
 const PRIORITY_TONE = {
+  critical: 'rose',
   high: 'rose',
   medium: 'amber',
   low: 'slate',

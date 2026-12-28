@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeftRight } from 'lucide-react'
-import { ROLE_LABELS, ROLES } from '@/services/permissions'
+import { DEMO_PERSONAS, normalizeRole } from '@/services/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { cn } from '@/utils/cn'
 
@@ -12,6 +12,7 @@ export function RoleSwitcher({ compact = false, theme = 'light', className = '' 
   if (!currentUser) return null
 
   const isSidebar = theme === 'sidebar'
+  const canonicalRole = normalizeRole(currentUser.role, currentUser.tier) || currentUser.role
 
   return (
     <div className={cn('w-full', className)}>
@@ -28,8 +29,11 @@ export function RoleSwitcher({ compact = false, theme = 'light', className = '' 
       )}
       <select
         aria-label="Switch demo role"
-        value={currentUser.role}
-        onChange={(e) => switchRole(e.target.value, navigate)}
+        value={canonicalRole}
+        onChange={(e) => {
+          const val = e.target.value
+          switchRole(val, navigate)
+        }}
         className={cn(
           'w-full rounded-lg border text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer transition-colors',
           isSidebar
@@ -38,9 +42,9 @@ export function RoleSwitcher({ compact = false, theme = 'light', className = '' 
           compact ? 'h-8 px-2' : 'h-9 px-2.5'
         )}
       >
-        {ROLES.map((role) => (
-          <option key={role} value={role}>
-            {ROLE_LABELS[role]}
+        {DEMO_PERSONAS.map((persona) => (
+          <option key={persona.key} value={persona.key}>
+            {persona.label}
           </option>
         ))}
       </select>

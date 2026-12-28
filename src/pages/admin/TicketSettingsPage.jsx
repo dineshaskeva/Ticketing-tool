@@ -3,14 +3,19 @@ import {
   AlarmClock,
   Bell,
   Box,
+  CalendarDays,
   Clock,
   GitFork,
   Globe,
   MessageSquareMore,
+  Palette,
   Plus,
+  Route,
   Siren,
+  Sliders,
   Trash2,
   Video,
+  Zap,
 } from 'lucide-react'
 import {
   Badge,
@@ -32,21 +37,26 @@ import { cn } from '@/utils/cn'
 const SETTINGS_CATALOG = {
   business_hours: {
     key: 'business_hours',
-    title: 'Business Hours',
-    description: 'Set your business hours and working days',
+    title: 'Business Hours & Holidays',
+    description: 'Configure multi-set shifts, timezones, and company holidays',
     icon: Clock,
-    comingSoon: true,
+  },
+  branding: {
+    key: 'branding',
+    title: 'Branding & Portal',
+    description: 'Workspace name, portal slug, accent color & logo preview',
+    icon: Palette,
   },
   sla_policies: {
     key: 'sla_policies',
     title: 'SLA Policies',
-    description: 'Set response and resolution time policies',
+    description: 'Response, resolution, pause rules & 50%/80%/breach escalations',
     icon: Siren,
   },
   alerts: {
     key: 'alerts',
-    title: 'Alerts Configuration',
-    description: 'Configure automated notifications for ticket events',
+    title: 'Automatic Notifications',
+    description: 'Editable templates and toggles for 7 lifecycle notifications',
     icon: Bell,
   },
   departments: {
@@ -57,9 +67,21 @@ const SETTINGS_CATALOG = {
   },
   ticket_form: {
     key: 'ticket_form',
-    title: 'Ticket Form',
-    description: 'Customize Flows and properties',
+    title: 'Ticket Form & Channels',
+    description: 'Channels, required flags & technical diagnostics fields',
     icon: GitFork,
+  },
+  assignment_rules: {
+    key: 'assignment_rules',
+    title: 'Assignment & Escalation',
+    description: 'Priority-to-tier routing (L1/L2), capacity limits & breach fallback',
+    icon: Route,
+  },
+  workflow_settings: {
+    key: 'workflow_settings',
+    title: 'Workflow & Review SLA',
+    description: 'Auto-complete window, approver role, pause & sticky rules',
+    icon: Sliders,
   },
   webhook: {
     key: 'webhook',
@@ -69,8 +91,8 @@ const SETTINGS_CATALOG = {
   },
   quick_reply: {
     key: 'quick_reply',
-    title: 'Quick Reply',
-    description: 'Set up quick reply templates for faster responses',
+    title: 'Quick Replies & Macros',
+    description: 'One-click macros and canned response templates',
     icon: MessageSquareMore,
   },
   video_note: {
@@ -84,7 +106,11 @@ const SETTINGS_CATALOG = {
 const SECTIONS = [
   {
     title: 'General',
-    keys: ['departments', 'ticket_form', 'business_hours'],
+    keys: ['departments', 'ticket_form', 'business_hours', 'branding'],
+  },
+  {
+    title: 'Automation & Workflow',
+    keys: ['sla_policies', 'assignment_rules', 'workflow_settings'],
   },
   {
     title: 'Notification',
@@ -93,10 +119,6 @@ const SECTIONS = [
   {
     title: 'Communication',
     keys: ['quick_reply', 'video_note'],
-  },
-  {
-    title: 'Ticket Management',
-    keys: ['sla_policies'],
   },
 ]
 
@@ -162,20 +184,41 @@ export default function TicketSettingsPage() {
 
   const companyId = currentUser?.companyId || 'comp-nexora'
   const settings = getTicketSettings(companyId)
+  const addMacro = useFinanceStore((s) => s.addMacro)
 
   const [search, setSearch] = useState('')
   const [activeKey, setActiveKey] = useState(null)
 
   // Local draft states for Drawers
+  const [bhDraft, setBhDraft] = useState(settings.businessHours || [])
+  const [holidaysDraft, setHolidaysDraft] = useState(settings.holidays || [])
+  const [newHolName, setNewHolName] = useState('')
+  const [newHolDate, setNewHolDate] = useState('')
   const [slaDraft, setSlaDraft] = useState(settings.sla)
-  const [alertsDraft, setAlertsDraft] = useState(settings.alerts)
+  const [tplDraft, setTplDraft] = useState(settings.notificationTemplates || {})
   const [deptDraft, setDeptDraft] = useState(settings.departments)
   const [newDept, setNewDept] = useState('')
   const [formDraft, setFormDraft] = useState(settings.form)
+  const [assignDraft, setAssignDraft] = useState(settings.assignment || {})
+  const [wfDraft, setWfDraft] = useState(settings.workflow || {})
   const [webhookDraft, setWebhookDraft] = useState(settings.webhook)
   const [videoDraft, setVideoDraft] = useState(settings.videoNote)
+  const [brandingDraft, setBrandingDraft] = useState(
+    settings.branding || {
+      displayName: 'AskEva Support',
+      portalSlug: 'nexora-tech',
+      accentColor: '#16A34A',
+      supportEmail: 'support@nexoratech.in',
+      logoUrl: '',
+      footerText: 'Powered by AskEva Ticketing',
+    }
+  )
   const [qrTitle, setQrTitle] = useState('')
   const [qrBody, setQrBody] = useState('')
+  const [macroTitle, setMacroTitle] = useState('')
+  const [macroReply, setMacroReply] = useState('')
+  const [macroStatus, setMacroStatus] = useState('')
+  const [macroTag, setMacroTag] = useState('')
 
   const recentItems = useMemo(() => {
     const keys = settings.recentKeys || ['business_hours', 'sla_policies', 'alerts']
@@ -183,21 +226,27 @@ export default function TicketSettingsPage() {
   }, [settings.recentKeys])
 
   const openCard = (item) => {
-    if (item.comingSoon) {
-      addToast({
-        title: 'Coming Soon',
-        message: 'Business Hours calendar configuration is scheduled for an upcoming release.',
-        type: 'info',
-      })
-      return
-    }
     const fresh = getTicketSettings(companyId)
+    setBhDraft(fresh.businessHours || [])
+    setHolidaysDraft(fresh.holidays || [])
     setSlaDraft(fresh.sla)
-    setAlertsDraft(fresh.alerts)
+    setTplDraft(fresh.notificationTemplates || {})
     setDeptDraft(fresh.departments)
     setFormDraft(fresh.form)
+    setAssignDraft(fresh.assignment || {})
+    setWfDraft(fresh.workflow || {})
     setWebhookDraft(fresh.webhook)
     setVideoDraft(fresh.videoNote)
+    setBrandingDraft(
+      fresh.branding || {
+        displayName: 'AskEva Support',
+        portalSlug: 'nexora-tech',
+        accentColor: '#16A34A',
+        supportEmail: 'support@nexoratech.in',
+        logoUrl: '',
+        footerText: 'Powered by AskEva Ticketing',
+      }
+    )
     setActiveKey(item.key)
 
     const updatedRecent = [
@@ -219,7 +268,7 @@ export default function TicketSettingsPage() {
   )
 
   return (
-    <div className="space-y-7 max-w-5xl">
+    <div className="space-y-7 w-full">
       {/* Header matching AskEva Ticketing Settings */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -270,12 +319,269 @@ export default function TicketSettingsPage() {
         )
       })}
 
+      {/* Business Hours & Holidays Drawer */}
+      <Drawer
+        open={activeKey === 'business_hours'}
+        onClose={() => setActiveKey(null)}
+        title="Business Hours & Holidays"
+        subtitle="Configure multiple shift schedules, timezones, and holidays excluded from SLA."
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setActiveKey(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                const defaultSet = bhDraft.find((b) => b.isDefault) || bhDraft[0]
+                updateTicketSettings(
+                  companyId,
+                  {
+                    businessHours: bhDraft,
+                    holidays: holidaysDraft,
+                    ...(defaultSet
+                      ? { sla: { ...settings.sla, businessHoursId: defaultSet.id, businessHourId: defaultSet.id } }
+                      : {}),
+                  },
+                  'Business hours & holidays saved'
+                )
+                setActiveKey(null)
+              }}
+            >
+              Save Schedules
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-ink-900">Business Hour Sets</h3>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                onClick={() =>
+                  setBhDraft([
+                    ...bhDraft,
+                    {
+                      id: `bh-${Date.now()}`,
+                      name: `Support Shift ${bhDraft.length + 1}`,
+                      timezone: 'Asia/Kolkata (IST)',
+                      isDefault: false,
+                      days: {
+                        Mon: [{ start: '09:00', end: '18:00' }],
+                        Tue: [{ start: '09:00', end: '18:00' }],
+                        Wed: [{ start: '09:00', end: '18:00' }],
+                        Thu: [{ start: '09:00', end: '18:00' }],
+                        Fri: [{ start: '09:00', end: '18:00' }],
+                        Sat: [],
+                        Sun: [],
+                      },
+                    },
+                  ])
+                }
+              >
+                Add Hour Set
+              </Button>
+            </div>
+            {bhDraft.map((bh, idx) => (
+              <div key={bh.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <Badge tone={bh.isDefault ? 'emerald' : 'slate'}>
+                    {bh.isDefault ? 'Active Default Schedule' : 'Secondary Schedule'}
+                  </Badge>
+                  {!bh.isDefault && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBhDraft(
+                          bhDraft.map((item) => ({ ...item, isDefault: item.id === bh.id }))
+                        )
+                      }
+                      className="text-xs font-semibold text-brand-700 hover:underline cursor-pointer"
+                    >
+                      Set as Active Default
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    label="Schedule Name"
+                    value={bh.name}
+                    onChange={(e) => {
+                      const next = [...bhDraft]
+                      next[idx] = { ...bh, name: e.target.value }
+                      setBhDraft(next)
+                    }}
+                  />
+                  <Select
+                    label="Timezone"
+                    value={bh.timezone}
+                    onChange={(e) => {
+                      const next = [...bhDraft]
+                      next[idx] = { ...bh, timezone: e.target.value }
+                      setBhDraft(next)
+                    }}
+                    options={[
+                      { value: 'Asia/Kolkata (IST)', label: 'Asia/Kolkata (IST +05:30)' },
+                      { value: 'Asia/Kolkata', label: 'Asia/Kolkata (IST)' },
+                      { value: 'UTC', label: 'UTC (+00:00)' },
+                      { value: 'America/New_York', label: 'America/New_York (EST)' },
+                      { value: 'Europe/London', label: 'Europe/London (GMT)' },
+                    ]}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Per-Day Shifts & Split Shifts
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => {
+                      const rawBlocks = bh.days?.[day] || []
+                      const blocks = rawBlocks.map((b) =>
+                        Array.isArray(b) ? { start: b[0], end: b[1] } : b
+                      )
+                      return (
+                        <div key={day} className="p-2.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-ink-900 w-9">{day}</span>
+                          <div className="flex flex-wrap items-center gap-1 flex-1">
+                            {blocks.length === 0 ? (
+                              <span className="text-slate-400">Off</span>
+                            ) : blocks.length === 1 ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="time"
+                                  aria-label={`${day} start`}
+                                  value={blocks[0].start}
+                                  onChange={(e) => {
+                                    const next = [...bhDraft]
+                                    const prevDays = bh.days || {}
+                                    next[idx] = {
+                                      ...bh,
+                                      days: {
+                                        ...prevDays,
+                                        [day]: [{ start: e.target.value, end: blocks[0].end }],
+                                      },
+                                    }
+                                    setBhDraft(next)
+                                  }}
+                                  className="px-1 py-0.5 rounded border border-slate-200 font-mono text-[10px] text-brand-800 bg-brand-50/40"
+                                />
+                                <span>–</span>
+                                <input
+                                  type="time"
+                                  aria-label={`${day} end`}
+                                  value={blocks[0].end}
+                                  onChange={(e) => {
+                                    const next = [...bhDraft]
+                                    const prevDays = bh.days || {}
+                                    next[idx] = {
+                                      ...bh,
+                                      days: {
+                                        ...prevDays,
+                                        [day]: [{ start: blocks[0].start, end: e.target.value }],
+                                      },
+                                    }
+                                    setBhDraft(next)
+                                  }}
+                                  className="px-1 py-0.5 rounded border border-slate-200 font-mono text-[10px] text-brand-800 bg-brand-50/40"
+                                />
+                              </div>
+                            ) : (
+                              blocks.map((b, bi) => (
+                                <span key={bi} className="px-1.5 py-0.5 rounded bg-brand-50 text-brand-800 border border-brand-200 font-mono text-[10px]">
+                                  {b.start}–{b.end}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = [...bhDraft]
+                              const prevDays = bh.days || {}
+                              const updated =
+                                blocks.length === 0
+                                  ? [{ start: '09:00', end: '18:00' }]
+                                  : blocks.length === 1
+                                  ? [{ start: '09:00', end: '13:00' }, { start: '14:00', end: '18:00' }]
+                                  : []
+                              next[idx] = { ...bh, days: { ...prevDays, [day]: updated } }
+                              setBhDraft(next)
+                            }}
+                            className="text-[10px] font-medium text-brand-700 hover:underline shrink-0 cursor-pointer"
+                          >
+                            {blocks.length === 0 ? '+Add' : blocks.length === 1 ? 'Split' : 'Set Off'}
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-3 pt-2 border-t border-slate-200">
+            <h3 className="text-sm font-semibold text-ink-900 flex items-center gap-2">
+              <CalendarDays className="w-4 h-4 text-brand-600" />
+              Attachable Holidays
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <Input
+                placeholder="Holiday name..."
+                value={newHolName}
+                onChange={(e) => setNewHolName(e.target.value)}
+              />
+              <Input
+                type="date"
+                value={newHolDate}
+                onChange={(e) => setNewHolDate(e.target.value)}
+              />
+              <Button
+                variant="secondary"
+                leftIcon={<Plus className="w-4 h-4" />}
+                onClick={() => {
+                  if (!newHolName.trim() || !newHolDate) return
+                  setHolidaysDraft([
+                    ...holidaysDraft,
+                    { id: `hol-${Date.now()}`, name: newHolName.trim(), date: newHolDate },
+                  ])
+                  setNewHolName('')
+                  setNewHolDate('')
+                }}
+              >
+                Add Holiday
+              </Button>
+            </div>
+            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
+              {holidaysDraft.map((h) => (
+                <div key={h.id} className="px-4 py-2.5 flex items-center justify-between text-xs">
+                  <div>
+                    <span className="font-semibold text-ink-900">{h.name}</span>
+                    <span className="text-slate-500 ml-2 font-mono">{h.date}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHolidaysDraft(holidaysDraft.filter((x) => x.id !== h.id))}
+                    className="p-1 text-slate-400 hover:text-rose-600"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Drawer>
+
       {/* SLA Policies Drawer */}
       <Drawer
         open={activeKey === 'sla_policies'}
         onClose={() => setActiveKey(null)}
         title="SLA Policies"
-        subtitle="Set response and resolution time policies per ticket priority."
+        subtitle="Response & resolution targets, linked business hours, and 50%/80%/breach actions."
         size="md"
         footer={
           <>
@@ -294,52 +600,134 @@ export default function TicketSettingsPage() {
         }
       >
         <div className="space-y-4">
-          <div className="p-4 rounded-xl bg-brand-50/70 border border-brand-200 flex items-center gap-3 text-xs text-brand-900">
+          <div className="p-3.5 rounded-xl bg-brand-50/70 border border-brand-200 flex items-center gap-3 text-xs text-brand-900">
             <AlarmClock className="w-4 h-4 text-brand-700 shrink-0" />
             <span>
-              Tickets dropping below the risk threshold automatically escalate to Managers and Team Leads.
+              Supports First Response & Resolution SLA targets with automated 50%, 80%, and Breach triggers.
             </span>
           </div>
-          <Input
-            label="High Priority SLA (Hours)"
-            type="number"
-            min="1"
-            value={slaDraft.highHours}
-            onChange={(e) => setSlaDraft({ ...slaDraft, highHours: Number(e.target.value) || 4 })}
+          {['high', 'medium', 'low'].map((prio) => (
+            <div key={prio} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-ink-900">
+                {prio} Priority Targets
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="First Response (hrs)"
+                  type="number"
+                  min="1"
+                  value={slaDraft?.[prio]?.response ?? (prio === 'high' ? 1 : prio === 'medium' ? 4 : 8)}
+                  onChange={(e) =>
+                    setSlaDraft({
+                      ...slaDraft,
+                      [prio]: { ...(slaDraft?.[prio] || {}), response: Number(e.target.value) || 1 },
+                    })
+                  }
+                />
+                <Input
+                  label="Resolution (hrs)"
+                  type="number"
+                  min="1"
+                  value={slaDraft?.[prio]?.resolution ?? slaDraft?.[`${prio}Hours`] ?? 4}
+                  onChange={(e) => {
+                    const val = Number(e.target.value) || 4
+                    setSlaDraft({
+                      ...slaDraft,
+                      [`${prio}Hours`]: val,
+                      [prio]: { ...(slaDraft?.[prio] || {}), resolution: val },
+                    })
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+          <Select
+            label="Linked Business Hours Set"
+            value={slaDraft?.businessHoursId || bhDraft[0]?.id || ''}
+            onChange={(e) => setSlaDraft({ ...slaDraft, businessHoursId: e.target.value })}
+            options={bhDraft.map((b) => ({ value: b.id, label: b.name }))}
           />
-          <Input
-            label="Medium Priority SLA (Hours)"
-            type="number"
-            min="1"
-            value={slaDraft.mediumHours}
-            onChange={(e) => setSlaDraft({ ...slaDraft, mediumHours: Number(e.target.value) || 24 })}
-          />
-          <Input
-            label="Low Priority SLA (Hours)"
-            type="number"
-            min="1"
-            value={slaDraft.lowHours}
-            onChange={(e) => setSlaDraft({ ...slaDraft, lowHours: Number(e.target.value) || 48 })}
-          />
-          <Input
-            label="SLA At-Risk Escalation Threshold (%)"
-            type="number"
-            min="5"
-            max="50"
-            value={slaDraft.riskThresholdPct}
-            onChange={(e) =>
-              setSlaDraft({ ...slaDraft, riskThresholdPct: Number(e.target.value) || 20 })
-            }
-          />
+          <div className="p-3.5 rounded-xl border border-slate-200 space-y-2">
+            <div className="text-xs font-semibold text-ink-900">Escalation Milestones</div>
+            <div className="text-xs text-slate-600 flex items-center justify-between">
+              <span>50% Elapsed</span>
+              <Badge tone="sky">Notify Owner Agent</Badge>
+            </div>
+            <div className="text-xs text-slate-600 flex items-center justify-between">
+              <span>80% Elapsed</span>
+              <Badge tone="amber">Notify Agent (High Perm) + Audit</Badge>
+            </div>
+            <div className="text-xs text-slate-600 flex items-center justify-between">
+              <span>100% Breach</span>
+              <Badge tone="rose">Mark Escalated + Re-route</Badge>
+            </div>
+          </div>
         </div>
       </Drawer>
 
-      {/* Alerts Configuration Drawer */}
+      {/* Automatic Notifications Drawer (7 templates) */}
       <Drawer
         open={activeKey === 'alerts'}
         onClose={() => setActiveKey(null)}
-        title="Alerts Configuration"
-        subtitle="Configure automated notifications for ticket events."
+        title="Automatic Notifications"
+        subtitle="Variables supported: {{ticket_id}}, {{customer_name}}, {{agent_name}}, {{approve_link}}"
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setActiveKey(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                updateTicketSettings(
+                  companyId,
+                  { notificationTemplates: tplDraft },
+                  'Notification templates updated'
+                )
+                setActiveKey(null)
+              }}
+            >
+              Save Templates
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {Object.entries(tplDraft).map(([key, tpl]) => (
+            <div key={key} className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-sm font-semibold text-ink-900">{tpl.label || key}</div>
+                <Toggle
+                  checked={Boolean(tpl.enabled)}
+                  onChange={(val) =>
+                    setTplDraft({
+                      ...tplDraft,
+                      [key]: { ...tpl, enabled: val },
+                    })
+                  }
+                />
+              </div>
+              <Textarea
+                value={tpl.body || ''}
+                onChange={(e) =>
+                  setTplDraft({
+                    ...tplDraft,
+                    [key]: { ...tpl, body: e.target.value },
+                  })
+                }
+                rows={2}
+              />
+            </div>
+          ))}
+        </div>
+      </Drawer>
+
+      {/* Assignment & Escalation Rules Drawer */}
+      <Drawer
+        open={activeKey === 'assignment_rules'}
+        onClose={() => setActiveKey(null)}
+        title="Assignment & Escalation Rules"
+        subtitle="Priority-to-tier mapping, per-agent capacity caps, and breach actions."
         size="md"
         footer={
           <>
@@ -348,38 +736,179 @@ export default function TicketSettingsPage() {
             </Button>
             <Button
               onClick={() => {
-                updateTicketSettings(companyId, { alerts: alertsDraft }, 'Alerts configuration saved')
+                updateTicketSettings(
+                  companyId,
+                  { assignment: assignDraft },
+                  'Assignment & escalation rules saved'
+                )
                 setActiveKey(null)
               }}
             >
-              Save Alerts
+              Save Rules
             </Button>
           </>
         }
       >
         <div className="space-y-4">
-          {[
-            { key: 'onTicketCreated', label: 'New Ticket Created', desc: 'Notify Managers, TLs, and Admins on incoming tickets' },
-            { key: 'onAssigned', label: 'Ticket Assigned', desc: 'Alert the assigned agent immediately' },
-            { key: 'onInProgressCustomerMsg', label: 'Auto-notify Customer on In Progress', desc: 'Send public status message when work starts' },
-            { key: 'onSlaAtRisk', label: 'SLA At-Risk Escalation', desc: 'Alert Manager/TL when SLA drops below threshold' },
-            { key: 'onApprovalRequested', label: 'Code Approval Requested', desc: 'Notify reviewers when an agent submits code review' },
-            { key: 'onResolved', label: 'Ticket Resolved Notification', desc: 'Notify customer and request CSAT feedback' },
-          ].map((row) => (
-            <div
-              key={row.key}
-              className="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-4"
-            >
-              <div>
-                <div className="text-sm font-medium text-ink-900">{row.label}</div>
-                <div className="text-xs text-slate-500">{row.desc}</div>
-              </div>
-              <Toggle
-                checked={Boolean(alertsDraft[row.key])}
-                onChange={(val) => setAlertsDraft({ ...alertsDraft, [row.key]: val })}
+          <Toggle
+            checked={assignDraft.autoAssign !== false}
+            onChange={(v) => setAssignDraft({ ...assignDraft, autoAssign: v })}
+            label="Enable automatic load-balanced routing on ticket creation"
+          />
+          <div className="grid grid-cols-3 gap-2.5">
+            {['high', 'medium', 'low'].map((p) => (
+              <Select
+                key={p}
+                label={`${p.toUpperCase()} -> Tier`}
+                value={assignDraft?.priorityTierMap?.[p] || (p === 'high' ? 'L1' : 'L2')}
+                onChange={(e) =>
+                  setAssignDraft({
+                    ...assignDraft,
+                    priorityTierMap: {
+                      ...(assignDraft.priorityTierMap || {}),
+                      [p]: e.target.value,
+                    },
+                  })
+                }
+                options={[
+                  { value: 'L1', label: 'Agent L1' },
+                  { value: 'L2', label: 'Agent L2' },
+                ]}
               />
+            ))}
+          </div>
+          <Input
+            label="Open Ticket Capacity Limit per Agent"
+            type="number"
+            min="1"
+            max="50"
+            value={assignDraft.capacityLimit ?? 10}
+            onChange={(e) =>
+              setAssignDraft({ ...assignDraft, capacityLimit: Number(e.target.value) || 10 })
+            }
+          />
+          <Select
+            label="When No Online Agent is Free"
+            value={assignDraft.fallbackAction || 'queue_alert_tl'}
+            onChange={(e) => setAssignDraft({ ...assignDraft, fallbackAction: e.target.value })}
+            options={[
+              { value: 'queue_alert_tl', label: 'Keep in New Queue & Alert High-Permission Agents' },
+              { value: 'assign_tl', label: 'Auto-assign to Agent (High Permission)' },
+            ]}
+          />
+          <Toggle
+            checked={assignDraft?.escalation?.autoEscalateOnBreach !== false}
+            onChange={(v) =>
+              setAssignDraft({
+                ...assignDraft,
+                escalation: { ...(assignDraft.escalation || {}), autoEscalateOnBreach: v },
+              })
+            }
+            label="Auto-escalate & flag red on SLA breach"
+          />
+        </div>
+      </Drawer>
+
+      {/* Workflow Settings Drawer */}
+      <Drawer
+        open={activeKey === 'workflow_settings'}
+        onClose={() => setActiveKey(null)}
+        title="Workflow & Review Settings"
+        subtitle="Configure Review auto-complete hours, approver role, SLA pause & sticky rules."
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setActiveKey(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                updateTicketSettings(companyId, { workflow: wfDraft }, 'Workflow settings saved')
+                setActiveKey(null)
+              }}
+            >
+              Save Workflow
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Review Auto-Complete (Hours)"
+              type="number"
+              min="1"
+              max="168"
+              value={wfDraft.autoCompleteHours ?? 48}
+              onChange={(e) =>
+                setWfDraft({ ...wfDraft, autoCompleteHours: Number(e.target.value) || 48 })
+              }
+            />
+            <Select
+              label="Review Timer Mode"
+              value={wfDraft.hoursMode || 'calendar'}
+              onChange={(e) => setWfDraft({ ...wfDraft, hoursMode: e.target.value })}
+              options={[
+                { value: 'calendar', label: 'Calendar Hours' },
+                { value: 'business', label: 'Business Hours Only' },
+              ]}
+            />
+          </div>
+          <Select
+            label="Developer Request Approver Role"
+            value={wfDraft.approverRole || 'tl'}
+            onChange={(e) => setWfDraft({ ...wfDraft, approverRole: e.target.value })}
+            options={[
+              { value: 'tl', label: 'Agent (High Permission)' },
+              { value: 'manager', label: 'Manager' },
+              { value: 'admin', label: 'Support Administrator' },
+            ]}
+          />
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              SLA Pause Rules
             </div>
-          ))}
+            <Toggle
+              checked={wfDraft.pauseSlaOnHold !== false}
+              onChange={(v) => setWfDraft({ ...wfDraft, pauseSlaOnHold: v })}
+              label="Pause SLA while On Hold"
+            />
+            <Toggle
+              checked={Boolean(wfDraft.pauseSlaWithDev)}
+              onChange={(v) => setWfDraft({ ...wfDraft, pauseSlaWithDev: v })}
+              label="Pause SLA while With Developer"
+            />
+            <Toggle
+              checked={wfDraft.pauseSlaInReview !== false}
+              onChange={(v) => setWfDraft({ ...wfDraft, pauseSlaInReview: v })}
+              label="Pause SLA while waiting in Customer Review"
+            />
+          </div>
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Sticky Status Re-opening
+            </div>
+            <Toggle
+              checked={wfDraft?.stickyStatuses?.on_hold !== false}
+              onChange={(v) =>
+                setWfDraft({
+                  ...wfDraft,
+                  stickyStatuses: { ...(wfDraft.stickyStatuses || {}), on_hold: v },
+                })
+              }
+              label="Customer reply on On Hold moves ticket back to In Progress"
+            />
+            <Toggle
+              checked={wfDraft?.stickyStatuses?.closed !== false}
+              onChange={(v) =>
+                setWfDraft({
+                  ...wfDraft,
+                  stickyStatuses: { ...(wfDraft.stickyStatuses || {}), closed: v },
+                })
+              }
+              label="Customer reply on Complete moves ticket back to In Progress"
+            />
+          </div>
         </div>
       </Drawer>
 
@@ -503,6 +1032,16 @@ export default function TicketSettingsPage() {
               onChange={(v) => setFormDraft({ ...formDraft, allowWhatsApp: v })}
               label="Enable WhatsApp (WABA) ticket ingestion"
             />
+            <Toggle
+              checked={formDraft?.technicalFields?.product !== false}
+              onChange={(v) =>
+                setFormDraft({
+                  ...formDraft,
+                  technicalFields: { ...(formDraft.technicalFields || {}), product: v, version: v, environment: v },
+                })
+              }
+              label="Include technical fields (Product, Version, Environment, Steps to Reproduce)"
+            />
           </div>
         </div>
       </Drawer>
@@ -588,55 +1127,131 @@ export default function TicketSettingsPage() {
         </div>
       </Drawer>
 
-      {/* Quick Reply Drawer */}
+      {/* Quick Reply & Macros Drawer */}
       <Drawer
         open={activeKey === 'quick_reply'}
         onClose={() => setActiveKey(null)}
-        title="Quick Reply Templates"
-        subtitle="Set up quick reply templates for faster agent responses."
-        size="md"
+        title="Quick Replies & Macros"
+        subtitle="Set up canned responses and one-click multi-action macros."
+        size="lg"
       >
-        <div className="space-y-5">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!qrTitle.trim() || !qrBody.trim()) return
-              addCannedReply({ companyId, title: qrTitle, category: 'General', body: qrBody })
-              setQrTitle('')
-              setQrBody('')
-            }}
-            className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
-          >
-            <Input
-              label="New Quick Reply Title"
-              placeholder="e.g., Requesting Order ID"
-              value={qrTitle}
-              onChange={(e) => setQrTitle(e.target.value)}
-              required
-            />
-            <Textarea
-              label="Template Message"
-              placeholder="Hi {{customerName}}, could you share your order ID for {{ticketId}}?"
-              value={qrBody}
-              onChange={(e) => setQrBody(e.target.value)}
-              rows={2}
-              required
-            />
-            <Button type="submit" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
-              Add Quick Reply
-            </Button>
-          </form>
-
-          <div className="space-y-2.5">
-            {companyQuickReplies.map((c) => (
-              <div key={c.id} className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-ink-900">{c.title}</span>
-                  <Badge tone="indigo">{c.category}</Badge>
-                </div>
-                <p className="text-xs text-slate-600 line-clamp-2">{c.body}</p>
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <h3 className="text-sm font-semibold text-ink-900 flex items-center gap-1.5">
+              <Zap className="w-4 h-4 text-amber-500" />
+              One-Click Macros
+            </h3>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!macroTitle.trim()) return
+                addMacro(companyId, {
+                  title: macroTitle,
+                  replyBody: macroReply,
+                  targetStatus: macroStatus || null,
+                  addTag: macroTag,
+                })
+                setMacroTitle('')
+                setMacroReply('')
+                setMacroStatus('')
+                setMacroTag('')
+              }}
+              className="p-4 rounded-xl bg-amber-50/50 border border-amber-200 space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Macro Name"
+                  placeholder="e.g., Request Logs & Hold"
+                  value={macroTitle}
+                  onChange={(e) => setMacroTitle(e.target.value)}
+                  required
+                />
+                <Input
+                  label="Add Tag (Optional)"
+                  placeholder="e.g., needs-logs"
+                  value={macroTag}
+                  onChange={(e) => setMacroTag(e.target.value)}
+                />
               </div>
-            ))}
+              <Select
+                label="Set Status (Optional)"
+                value={macroStatus}
+                onChange={(e) => setMacroStatus(e.target.value)}
+                placeholder="No status change"
+                options={[
+                  { value: 'on_hold', label: 'On Hold' },
+                  { value: 'in_progress', label: 'In Progress' },
+                  { value: 'resolved', label: 'Review' },
+                ]}
+              />
+              <Textarea
+                label="Public Reply Template"
+                placeholder="Hi {{customer_name}}, please share HAR logs for {{ticket_id}}..."
+                value={macroReply}
+                onChange={(e) => setMacroReply(e.target.value)}
+                rows={2}
+              />
+              <Button type="submit" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
+                Create Macro
+              </Button>
+            </form>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {(settings.macros || []).map((mac) => (
+                <div key={mac.id} className="p-3 rounded-xl border border-slate-200 bg-white space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-ink-900">{mac.title}</span>
+                    {mac.targetStatus && <Badge tone="amber">{mac.targetStatus}</Badge>}
+                  </div>
+                  <p className="text-[11px] text-slate-600 line-clamp-2">{mac.replyBody}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-4 border-t border-slate-200">
+            <h3 className="text-sm font-semibold text-ink-900">Quick Reply Templates</h3>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!qrTitle.trim() || !qrBody.trim()) return
+                addCannedReply({ companyId, title: qrTitle, category: 'General', body: qrBody })
+                setQrTitle('')
+                setQrBody('')
+              }}
+              className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+            >
+              <Input
+                label="New Quick Reply Title"
+                placeholder="e.g., Requesting Order ID"
+                value={qrTitle}
+                onChange={(e) => setQrTitle(e.target.value)}
+                required
+              />
+              <Textarea
+                label="Template Message"
+                placeholder="Hi {{customerName}}, could you share your order ID for {{ticketId}}?"
+                value={qrBody}
+                onChange={(e) => setQrBody(e.target.value)}
+                rows={2}
+                required
+              />
+              <Button type="submit" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
+                Add Quick Reply
+              </Button>
+            </form>
+
+            <div className="space-y-2.5">
+              {companyQuickReplies.map((c) => (
+                <div key={c.id} className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-ink-900">{c.title}</span>
+                    <Badge tone="indigo">{c.category}</Badge>
+                  </div>
+                  <p className="text-xs text-slate-600 line-clamp-2">{c.body}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </Drawer>
@@ -684,6 +1299,116 @@ export default function TicketSettingsPage() {
             checked={videoDraft.watermarkBrand}
             onChange={(v) => setVideoDraft({ ...videoDraft, watermarkBrand: v })}
             label="Apply AskEva company watermark on exported clips"
+          />
+        </div>
+      </Drawer>
+
+      {/* Branding & Portal Drawer (UI Preview Only) */}
+      <Drawer
+        open={activeKey === 'branding'}
+        onClose={() => setActiveKey(null)}
+        title="Branding & Portal"
+        subtitle="Customize how your tenant-branded support portal appears to customers."
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setActiveKey(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                updateTicketSettings(companyId, { branding: brandingDraft }, 'Branding settings saved')
+                setActiveKey(null)
+              }}
+            >
+              Save Branding
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-5">
+          <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/70 space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Live Portal Header Preview
+            </div>
+            <div
+              className="rounded-lg px-4 py-3 text-white flex items-center justify-between shadow-sm"
+              style={{ backgroundColor: brandingDraft.accentColor || '#16A34A' }}
+            >
+              <div className="flex items-center gap-2.5">
+                {brandingDraft.logoUrl ? (
+                  <img
+                    src={brandingDraft.logoUrl}
+                    alt="Portal logo preview"
+                    className="w-7 h-7 rounded bg-white/90 object-contain p-0.5"
+                  />
+                ) : (
+                  <div className="w-7 h-7 rounded bg-white/20 flex items-center justify-center text-xs font-bold">
+                    {(brandingDraft.displayName || 'A').slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <span className="text-sm font-semibold">{brandingDraft.displayName || 'AskEva Support'}</span>
+              </div>
+              <span className="text-[11px] opacity-90">/portal/{brandingDraft.portalSlug || 'workspace'}</span>
+            </div>
+            <p className="text-[11px] text-slate-500">{brandingDraft.footerText}</p>
+          </div>
+
+          <Input
+            label="Workspace Display Name"
+            placeholder="e.g., Nexora Support Hub"
+            value={brandingDraft.displayName || ''}
+            onChange={(e) => setBrandingDraft({ ...brandingDraft, displayName: e.target.value })}
+          />
+          <Input
+            label="Portal URL Slug"
+            placeholder="e.g., nexora-tech"
+            value={brandingDraft.portalSlug || ''}
+            onChange={(e) =>
+              setBrandingDraft({
+                ...brandingDraft,
+                portalSlug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+              })
+            }
+          />
+          <Input
+            label="Support Contact Email"
+            type="email"
+            placeholder="support@company.com"
+            value={brandingDraft.supportEmail || ''}
+            onChange={(e) => setBrandingDraft({ ...brandingDraft, supportEmail: e.target.value })}
+          />
+          <Input
+            label="Logo Image URL (Optional)"
+            placeholder="https://example.com/logo.png"
+            value={brandingDraft.logoUrl || ''}
+            onChange={(e) => setBrandingDraft({ ...brandingDraft, logoUrl: e.target.value })}
+          />
+          <div className="space-y-2">
+            <label className="block text-xs font-medium text-slate-700">Brand Accent Color</label>
+            <div className="flex flex-wrap items-center gap-2">
+              {['#16A34A', '#059669', '#2563EB', '#4F46E5', '#7C3AED', '#0F172A'].map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={`Select color ${hex}`}
+                  onClick={() => setBrandingDraft({ ...brandingDraft, accentColor: hex })}
+                  className={cn(
+                    'w-8 h-8 rounded-full border-2 transition-transform cursor-pointer',
+                    brandingDraft.accentColor === hex
+                      ? 'border-slate-900 scale-110'
+                      : 'border-white shadow-sm'
+                  )}
+                  style={{ backgroundColor: hex }}
+                />
+              ))}
+            </div>
+          </div>
+          <Input
+            label="Portal Footer Text"
+            placeholder="Powered by AskEva Ticketing"
+            value={brandingDraft.footerText || ''}
+            onChange={(e) => setBrandingDraft({ ...brandingDraft, footerText: e.target.value })}
           />
         </div>
       </Drawer>

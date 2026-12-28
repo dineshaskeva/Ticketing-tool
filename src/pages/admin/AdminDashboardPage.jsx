@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { AlertTriangle, ArrowRight, CheckCircle2, Ticket, Users } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, ShieldCheck, Star, Ticket, Users } from 'lucide-react'
 import {
   Avatar,
   Badge,
@@ -20,6 +20,7 @@ import {
   SkeletonCard,
   StatCard,
 } from '@/components/ui'
+import { isAgentRole, normalizeRole } from '@/services/permissions'
 import { STATUS_LABELS } from '@/services/ticketService'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
@@ -31,9 +32,10 @@ const STATUS_COLORS = {
   new: '#3B82F6',
   assigned: '#0EA5E9',
   in_progress: '#F59E0B',
+  on_hold: '#F97316',
   approval: '#8B5CF6',
   jira_dev: '#A855F7',
-  resolved: '#10B981',
+  resolved: '#16A34A',
   closed: '#059669',
 }
 
@@ -81,19 +83,36 @@ export default function AdminDashboardPage() {
         new Date(t.updatedAt).getTime() >= weekAgo
     ).length
     const slaBreaches = companyTickets.filter((t) => {
-      if (['resolved', 'closed'].includes(t.status)) return false
+      if (['resolved', 'closed', 'on_hold'].includes(t.status)) return false
       const { riskLevel } = getSlaStatus(t)
       return riskLevel === 'breached' || riskLevel === 'critical'
     }).length
 
-    return { totalUsers, openTickets, resolvedThisWeek, slaBreaches }
+    const activeSlaCount = companyTickets.filter((t) => !['closed'].includes(t.status)).length
+    const slaCompliancePct =
+      activeSlaCount > 0
+        ? Math.max(0, Math.round(((activeSlaCount - slaBreaches) / activeSlaCount) * 100))
+        : 100
+
+    const rated = companyTickets.filter((t) => typeof t.rating === 'number' && t.rating > 0)
+    const csatAvg = rated.length
+      ? (rated.reduce((s, t) => s + t.rating, 0) / rated.length).toFixed(1)
+      : '—'
+
+    return {
+      totalUsers,
+      openTickets,
+      resolvedThisWeek,
+      slaBreaches,
+      slaCompliancePct,
+      csatAvg,
+      ratedCount: rated.length,
+    }
   }, [companyUsers, companyTickets])
 
-  // 14-day created vs resolved series derived from live company tickets + baseline rhythm
+  // 14-day created vs resolved series derived from live company tickets
   const trendData = useMemo(() => {
     const days = []
-    const baseCreated = [3, 4, 2, 5, 4, 3, 6, 4, 5, 3, 4, 6, 5, 4]
-    const baseResolved = [2, 3, 3, 4, 4, 2, 5, 4, 3, 4, 3, 5, 4, 3]
     for (let i = 13; i >= 0; i--) {
       const d = new Date(Date.now() - i * 24 * 3600 * 1000)
       const label = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
@@ -108,11 +127,10 @@ export default function AdminDashboardPage() {
         return ['resolved', 'closed'].includes(t.status) && ms >= dayStart && ms < dayEnd
       }).length
 
-      const idx = 13 - i
       days.push({
         day: label,
-        created: baseCreated[idx] + createdToday,
-        resolved: baseResolved[idx] + resolvedToday,
+        created: createdToday,
+        resolved: resolvedToday,
       })
     }
     return days
@@ -132,7 +150,9 @@ export default function AdminDashboardPage() {
   }, [companyTickets])
 
   const agentWorkload = useMemo(() => {
-    const agents = companyUsers.filter((u) => u.role === 'agent' && u.status === 'active')
+    const agents = companyUsers.filter(
+      (u) => isAgentRole(normalizeRole(u.role, u.tier)) && u.status === 'active'
+    )
     return agents.map((agent) => {
       const open = companyTickets.filter(
         (t) => t.assigneeId === agent.id && !['resolved', 'closed'].includes(t.status)
@@ -201,6 +221,47 @@ export default function AdminDashboardPage() {
           subtitle="Needs attention"
           index={3}
         />
+      </div>
+
+      {/* CSAT & SLA Health Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 text-amber-500 flex items-center justify-center shrink-0">
+              <Star className="w-5 h-5 fill-amber-400" />
+            </div>
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Customer Happiness (CSAT)
+              </div>
+              <div className="text-xl font-bold text-ink-900">
+                {stats.csatAvg} <span className="text-xs font-normal text-slate-500">/ 5.0 ({stats.ratedCount} rated)</span>
+              </div>
+            </div>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/admin/tickets')}>
+            View Feedback
+          </Button>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                SLA Health Compliance
+              </div>
+              <div className="text-xl font-bold text-ink-900">
+                {stats.slaCompliancePct}% <span className="text-xs font-normal text-slate-500">within SLA targets</span>
+              </div>
+            </div>
+          </div>
+          <Badge tone={stats.slaCompliancePct >= 85 ? 'emerald' : 'amber'}>
+            {stats.slaBreaches} flagged
+          </Badge>
+        </div>
       </div>
 
       {/* Charts Row */}
@@ -321,29 +382,35 @@ export default function AdminDashboardPage() {
             </Button>
           </div>
           <div className="divide-y divide-slate-100">
-            {companyActivity.map((act) => {
-              const actorName = getActorName(act.actorId)
-              return (
-                <div key={act.id} className="py-3 flex items-start gap-3">
-                  <Avatar name={actorName} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-slate-800">
-                      <span className="font-medium text-slate-900">{actorName}</span>{' '}
-                      <span className="text-slate-600">
-                        {act.action.replace('_', ' ')} on{' '}
-                      </span>
-                      <span className="font-mono text-xs font-semibold text-brand-600">
-                        {act.ticketId}
-                      </span>
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">{act.reason}</p>
+            {companyActivity.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                No ticket activity logged yet.
+              </div>
+            ) : (
+              companyActivity.map((act) => {
+                const actorName = getActorName(act.actorId)
+                return (
+                  <div key={act.id} className="py-3 flex items-start gap-3">
+                    <Avatar name={actorName} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-slate-800">
+                        <span className="font-medium text-slate-900">{actorName}</span>{' '}
+                        <span className="text-slate-600">
+                          {act.action.replace('_', ' ')} on{' '}
+                        </span>
+                        <span className="font-mono text-xs font-semibold text-brand-600">
+                          {act.ticketId}
+                        </span>
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 truncate">{act.reason}</p>
+                    </div>
+                    <span className="text-xs text-slate-400 shrink-0">
+                      {formatRelativeTime(act.createdAt)}
+                    </span>
                   </div>
-                  <span className="text-xs text-slate-400 shrink-0">
-                    {formatRelativeTime(act.createdAt)}
-                  </span>
-                </div>
-              )
-            })}
+                )
+              })
+            )}
           </div>
         </div>
 

@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { ROLE_HOME_ROUTES, ROLE_LABELS } from '@/services/permissions'
-import { getSafeStorage } from '@/store/persistStorage'
+import { verifyPassword } from '@/services/authService'
+import { getRoleLabel, normalizeRole, ROLE_HOME_ROUTES } from '@/services/permissions'
+import { getSafeStorage, STORAGE_KEYS } from '@/store/persistStorage'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
 
@@ -10,23 +11,41 @@ export const useAuthStore = create(
     (set) => ({
       currentUser: null,
 
-      login: (email) => {
-        const normalized = email?.trim().toLowerCase()
+      login: (identifier, password = '') => {
+        const normalized = identifier?.trim().toLowerCase()
+        const digits = identifier?.replace(/\D/g, '') || ''
         const users = useUserStore.getState().users
-        const match = users.find((u) => u.email.toLowerCase() === normalized)
+        const match = users.find((u) => {
+          if (u.email.toLowerCase() === normalized) return true
+          if (digits.length >= 10 && u.phone) {
+            const userDigits = u.phone.replace(/\D/g, '')
+            return userDigits.endsWith(digits.slice(-10))
+          }
+          return false
+        })
         if (!match) {
-          return { ok: false, error: 'No account found with that email address.' }
+          return { ok: false, error: 'No account found with that email address or mobile number.' }
         }
         if (match.status !== 'active') {
           return { ok: false, error: 'This account is currently inactive. Contact your administrator.' }
         }
-        set({ currentUser: match })
+        if (match.passwordHash && !verifyPassword(password, match.passwordHash)) {
+          return { ok: false, error: 'Invalid password. Please check your credentials.' }
+        }
+        const canonicalRole = normalizeRole(match.role, match.tier) || match.role
+        const safeUser = { ...match, role: canonicalRole }
+        delete safeUser.passwordHash
+        set({ currentUser: safeUser })
         useToastStore.getState().addToast({
-          title: `Welcome back, ${match.name.split(' ')[0]}`,
-          message: `Signed in as ${ROLE_LABELS[match.role] || match.role}.`,
+          title: `Welcome back, ${safeUser.name.split(' ')[0]}`,
+          message: `Signed in as ${getRoleLabel(safeUser)}.`,
           type: 'success',
         })
-        return { ok: true, user: match, homeRoute: ROLE_HOME_ROUTES[match.role] || '/login' }
+        return {
+          ok: true,
+          user: safeUser,
+          homeRoute: ROLE_HOME_ROUTES[canonicalRole] || '/login',
+        }
       },
 
       logout: () => {
@@ -38,32 +57,66 @@ export const useAuthStore = create(
         })
       },
 
-      switchRole: (role, navigate) => {
+      updateCurrentUser: (patch) =>
+        set((state) => ({
+          currentUser: state.currentUser ? { ...state.currentUser, ...patch } : null,
+        })),
+
+      switchRole: (role, navigate, options = {}) => {
+        const canonicalRole = normalizeRole(role, options.tier) || role
         const users = useUserStore.getState().users
-        const match = users.find((u) => u.role === role && u.status === 'active')
+        const match =
+          (options.companyId
+            ? users.find((u) => {
+                const uRole = normalizeRole(u.role, u.tier)
+                if (uRole !== canonicalRole || u.status !== 'active') return false
+                if (u.companyId !== options.companyId) return false
+                if (options.tier && u.tier !== options.tier) return false
+                return true
+              })
+            : null) ||
+          users.find((u) => {
+            const uRole = normalizeRole(u.role, u.tier)
+            if (uRole !== canonicalRole || u.status !== 'active') return false
+            if (options.tier && u.tier !== options.tier) return false
+            return true
+          })
+
         if (!match) {
           useToastStore.getState().addToast({
             title: 'Role unavailable',
-            message: `No active seed user found for ${role}.`,
+            message: `No active user found for ${canonicalRole}.`,
             type: 'error',
           })
           return null
         }
-        set({ currentUser: match })
-        const home = ROLE_HOME_ROUTES[role] || '/login'
+
+        const sessionUser = { ...match, role: canonicalRole }
+        const home = ROLE_HOME_ROUTES[canonicalRole] || '/login'
         if (typeof navigate === 'function') {
-          navigate(home)
+          navigate(home, { replace: true })
         }
+        set({ currentUser: sessionUser })
         useToastStore.getState().addToast({
-          title: `Switched to ${ROLE_LABELS[role] || role}`,
-          message: `Viewing workspace as ${match.name}.`,
+          title: `Switched to ${getRoleLabel(sessionUser)}`,
+          message: `Viewing workspace as ${sessionUser.name}.`,
           type: 'info',
         })
-        return match
+        return sessionUser
       },
     }),
     {
-      name: 'askeva-auth',
+      name: STORAGE_KEYS.SESSION,
+      version: 3,
+      migrate: (persisted) => {
+        if (!persisted?.currentUser) return { currentUser: null }
+        const canonical = normalizeRole(persisted.currentUser.role, persisted.currentUser.tier)
+        if (!canonical) return { currentUser: null }
+        return {
+          ...persisted,
+          currentUser: { ...persisted.currentUser, role: canonical },
+        }
+      },
       storage: getSafeStorage('session'),
       partialize: (state) => ({ currentUser: state.currentUser }),
     }

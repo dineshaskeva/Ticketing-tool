@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Edit2, KeyRound, Plus, Power, ShieldAlert, UserPlus } from 'lucide-react'
+import { Edit2, KeyRound, MoreVertical, Plus, Power, ShieldAlert, Trash2 } from 'lucide-react'
 import {
   Avatar,
   Badge,
@@ -7,13 +7,14 @@ import {
   ConfirmDialog,
   DataTable,
   Drawer,
+  Dropdown,
   Input,
   Modal,
   Select,
   Tabs,
-  Tooltip,
 } from '@/components/ui'
 import { usePermission } from '@/hooks/usePermission'
+import { isAgentRole, normalizeRole } from '@/services/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
@@ -21,9 +22,9 @@ import { useUserStore } from '@/store/userStore'
 import { formatDate } from '@/utils/formatters'
 
 const TAB_TO_ROLE = {
-  managers: 'manager',
-  tls: 'tl',
-  agents: 'agent',
+  managers: 'MANAGER',
+  tls: 'L1_AGENT',
+  agents: 'L2_AGENT',
 }
 
 function generateTempPassword() {
@@ -44,6 +45,7 @@ export default function AdminTeamPage() {
   const createUser = useUserStore((s) => s.createUser)
   const updateUser = useUserStore((s) => s.updateUser)
   const toggleStatus = useUserStore((s) => s.toggleStatus)
+  const deleteUser = useUserStore((s) => s.deleteUser)
   const tickets = useTicketStore((s) => s.tickets)
   const addToast = useToastStore((s) => s.addToast)
 
@@ -56,6 +58,8 @@ export default function AdminTeamPage() {
 
   // Create form state
   const [newRole, setNewRole] = useState('agent')
+  const [newTier, setNewTier] = useState('L2')
+  const [newSkills, setNewSkills] = useState('')
   const [newName, setNewName] = useState('')
   const [newEmail, setNewEmail] = useState('')
   const [newPhone, setNewPhone] = useState('')
@@ -66,7 +70,10 @@ export default function AdminTeamPage() {
   const [editingUser, setEditingUser] = useState(null)
   const [editName, setEditName] = useState('')
   const [editPhone, setEditPhone] = useState('')
+  const [editTier, setEditTier] = useState('L2')
+  const [editSkills, setEditSkills] = useState('')
   const [confirmUser, setConfirmUser] = useState(null)
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 400)
@@ -83,12 +90,9 @@ export default function AdminTeamPage() {
     [users, currentUser?.companyId]
   )
 
-  const managers = companyUsers.filter((u) => u.role === 'manager')
-  const tls = companyUsers.filter((u) => u.role === 'tl')
-  const agents = companyUsers.filter((u) => u.role === 'agent')
-  const activeAgentsCount = agents.filter((u) => u.status === 'active').length
-  const maxAgents = company?.maxAgents || 10
-  const atAgentLimit = activeAgentsCount >= maxAgents
+  const managers = companyUsers.filter((u) => normalizeRole(u.role, u.tier) === 'MANAGER')
+  const tls = companyUsers.filter((u) => normalizeRole(u.role, u.tier) === 'L1_AGENT')
+  const agents = companyUsers.filter((u) => normalizeRole(u.role, u.tier) === 'L2_AGENT')
 
   const activeRole = TAB_TO_ROLE[activeTab] || 'agent'
   const displayedUsers =
@@ -103,16 +107,17 @@ export default function AdminTeamPage() {
 
   const allowedCreateRoles = useMemo(() => {
     const opts = []
-    if (can('user.createManager')) opts.push({ value: 'manager', label: 'Manager' })
-    if (can('user.createTL')) opts.push({ value: 'tl', label: 'Team Lead' })
-    if (can('user.createAgent') && !atAgentLimit) opts.push({ value: 'agent', label: 'Support Agent' })
+    if (can('user.createManager')) opts.push({ value: 'MANAGER', label: 'Manager' })
+    if (can('user.createAgent')) {
+      opts.push({ value: 'L1_AGENT', label: 'L1 Support Agent' })
+      opts.push({ value: 'L2_AGENT', label: 'L2 Support Agent' })
+    }
     return opts
-  }, [can, atAgentLimit])
+  }, [can])
 
   const canCreateForActiveTab = useMemo(() => {
-    if (activeRole === 'manager') return can('user.createManager')
-    if (activeRole === 'tl') return can('user.createTL')
-    if (activeRole === 'agent') return can('user.createAgent')
+    if (activeRole === 'MANAGER') return can('user.createManager')
+    if (isAgentRole(activeRole)) return can('user.createAgent')
     return false
   }, [activeRole, can])
 
@@ -122,6 +127,8 @@ export default function AdminTeamPage() {
       allowedCreateRoles[0]?.value ||
       'agent'
     setNewRole(preferred)
+    setNewTier('L2')
+    setNewSkills('')
     setNewName('')
     setNewEmail('')
     setNewPhone('')
@@ -132,12 +139,18 @@ export default function AdminTeamPage() {
 
   const handleCreateSubmit = (e) => {
     e.preventDefault()
+    const parsedSkills = newSkills
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
     const res = createUser(
       {
         name: newName,
         email: newEmail,
         phone: newPhone,
         role: newRole,
+        tier: newRole === 'agent' ? newTier : null,
+        skills: newRole === 'agent' ? parsedSkills : [],
         companyId: currentUser.companyId,
       },
       currentUser
@@ -156,56 +169,39 @@ export default function AdminTeamPage() {
   const handleSaveEdit = (e) => {
     e.preventDefault()
     if (!editingUser || !editName.trim()) return
-    updateUser(editingUser.id, { name: editName.trim(), phone: editPhone.trim() })
+    const parsedSkills = editSkills
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    updateUser(editingUser.id, {
+      name: editName.trim(),
+      phone: editPhone.trim(),
+      ...(editingUser.role === 'agent' ? { tier: editTier, skills: parsedSkills } : {}),
+    })
     addToast({ title: 'Team member updated', message: editName.trim(), type: 'success' })
     setEditingUser(null)
   }
 
-  const agentPct = Math.min(100, Math.round((activeAgentsCount / maxAgents) * 100))
-
   return (
     <div className="space-y-6">
-      {/* Header + Plan Limit Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold text-slate-900">Team Directory</h1>
-          <p className="text-sm text-slate-600">
-            Manage support managers, team leads, and frontline agents for {company?.name || 'your company'}.
+      {/* Header (Business Owner Team & Agents reference) */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <div className="text-xs text-slate-500 mb-1">
+            Business <span className="mx-1.5 text-slate-300">/</span>{' '}
+            <span className="text-slate-800 font-medium">Agents</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Team &amp; Agents</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Create ticketing agents, manage roles &amp; departments, and monitor workload
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="min-w-[220px] space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-600">Agent Seat Usage</span>
-              <span className="font-semibold text-slate-900">
-                {activeAgentsCount} of {maxAgents} agents used
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  atAgentLimit ? 'bg-rose-500' : 'bg-brand-600'
-                }`}
-                style={{ width: `${agentPct}%` }}
-              />
-            </div>
-          </div>
-
+        <div className="flex items-center gap-2.5">
           {canCreateForActiveTab && (
-            activeRole === 'agent' && atAgentLimit ? (
-              <Tooltip content={`Agent limit reached (${activeAgentsCount}/${maxAgents} on ${company?.plan} plan)`}>
-                <span>
-                  <Button disabled leftIcon={<UserPlus className="w-4 h-4" />}>
-                    Create Agent
-                  </Button>
-                </span>
-              </Tooltip>
-            ) : (
-              <Button leftIcon={<Plus className="w-4 h-4" />} onClick={openCreateDrawer}>
-                Create {activeRole === 'manager' ? 'Manager' : activeRole === 'tl' ? 'Team Lead' : 'Agent'}
-              </Button>
-            )
+            <Button leftIcon={<Plus className="w-4 h-4" />} onClick={openCreateDrawer}>
+              Add {activeRole === 'manager' ? 'Manager' : activeRole === 'tl' ? 'Team Lead' : 'Agent'}
+            </Button>
           )}
         </div>
       </div>
@@ -217,8 +213,8 @@ export default function AdminTeamPage() {
           onChange={setActiveTab}
           tabs={[
             { key: 'managers', label: 'Managers', count: managers.length },
-            { key: 'tls', label: 'Team Leads', count: tls.length },
-            { key: 'agents', label: 'Agents', count: agents.length },
+            { key: 'tls', label: 'Agents (High Perm)', count: tls.length },
+            { key: 'agents', label: 'Support Agents (L1/L2)', count: agents.length },
           ]}
         />
 
@@ -226,7 +222,7 @@ export default function AdminTeamPage() {
           loading={loading}
           data={displayedUsers}
           highlightedId={highlightedId}
-          searchKeys={['name', 'email', 'phone']}
+          searchKeys={['name', 'email', 'phone', 'tier']}
           searchPlaceholder={`Search ${activeTab}...`}
           emptyTitle={`No ${activeTab} found`}
           emptyDescription="Add team members to start routing and resolving customer tickets."
@@ -237,10 +233,24 @@ export default function AdminTeamPage() {
               sortable: true,
               render: (u) => (
                 <div className="flex items-center gap-3">
-                  <Avatar name={u.name} size="sm" online={u.status === 'active'} />
+                  <Avatar name={u.name} size="sm" online={u.availability === 'online' || u.status === 'active'} />
                   <div>
-                    <div className="font-medium text-slate-900">{u.name}</div>
-                    <div className="text-xs text-slate-500">{u.phone}</div>
+                    <div className="flex items-center gap-2 font-medium text-slate-900">
+                      <span>{u.name}</span>
+                      {u.role === 'agent' && (
+                        <Badge tone={u.tier === 'L1' ? 'rose' : 'sky'}>
+                          {u.tier || 'L2'}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {u.phone}
+                      {u.availability && (
+                        <span className="ml-2 capitalize text-[11px] font-medium text-slate-600">
+                          • {u.availability}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               ),
@@ -258,14 +268,37 @@ export default function AdminTeamPage() {
             },
             {
               key: 'handled',
-              label: 'Tickets Handled',
+              label: 'Assigned Tickets',
               sortable: true,
               sortValue: (u) => ticketsHandledCount(u.id),
               render: (u) => (
-                <span className="font-medium text-slate-900 tabular-nums">
-                  {ticketsHandledCount(u.id)}
+                <span className="font-medium text-slate-900 tabular-nums text-xs">
+                  {ticketsHandledCount(u.id)} tickets
                 </span>
               ),
+            },
+            {
+              key: 'utilisation',
+              label: 'Utilisation',
+              sortable: true,
+              sortValue: (u) => ticketsHandledCount(u.id),
+              render: (u) => {
+                const count = ticketsHandledCount(u.id)
+                const pct = Math.min(100, Math.max(count > 0 ? 12 : 0, Math.round((count / 10) * 100)))
+                return (
+                  <div className="flex items-center gap-2.5 min-w-[130px]">
+                    <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#28a735]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-600 tabular-nums w-8 text-right">
+                      {pct}%
+                    </span>
+                  </div>
+                )
+              },
             },
             {
               key: 'createdAt',
@@ -277,28 +310,52 @@ export default function AdminTeamPage() {
               key: 'actions',
               label: 'Actions',
               render: (u) => (
-                <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    leftIcon={<Edit2 className="w-3.5 h-3.5" />}
-                    onClick={() => {
-                      setEditingUser(u)
-                      setEditName(u.name)
-                      setEditPhone(u.phone || '')
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    leftIcon={<Power className="w-3.5 h-3.5" />}
-                    onClick={() => setConfirmUser(u)}
-                    className={u.status === 'active' ? 'text-rose-600 hover:bg-rose-50' : 'text-emerald-600 hover:bg-emerald-50'}
-                  >
-                    {u.status === 'active' ? 'Deactivate' : 'Activate'}
-                  </Button>
+                <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+                  <Dropdown
+                    align="right"
+                    trigger={
+                      <button
+                        type="button"
+                        aria-label={`Actions for ${u.name}`}
+                        title="Actions"
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </button>
+                    }
+                    items={[
+                      {
+                        key: 'edit',
+                        label: 'Edit Member',
+                        icon: <Edit2 className="w-3.5 h-3.5" />,
+                        onClick: () => {
+                          setEditingUser(u)
+                          setEditName(u.name)
+                          setEditPhone(u.phone || '')
+                          setEditTier(u.tier || 'L2')
+                          setEditSkills((u.skills || []).join(', '))
+                        },
+                      },
+                      {
+                        key: 'toggle',
+                        label: u.status === 'active' ? 'Deactivate' : 'Activate',
+                        icon: <Power className="w-3.5 h-3.5" />,
+                        onClick: () => setConfirmUser(u),
+                      },
+                      ...(u.id !== currentUser?.id
+                        ? [
+                            { divider: true },
+                            {
+                              key: 'delete',
+                              label: 'Delete Member',
+                              icon: <Trash2 className="w-3.5 h-3.5" />,
+                              danger: true,
+                              onClick: () => setConfirmDeleteUser(u),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
                 </div>
               ),
             },
@@ -332,6 +389,25 @@ export default function AdminTeamPage() {
             options={allowedCreateRoles}
             required
           />
+          {newRole === 'agent' && (
+            <>
+              <Select
+                label="Agent Tier"
+                value={newTier}
+                onChange={(e) => setNewTier(e.target.value)}
+                options={[
+                  { value: 'L1', label: 'Agent L1 (Handles High Priority)' },
+                  { value: 'L2', label: 'Agent L2 (Handles Medium & Low Priority)' },
+                ]}
+              />
+              <Input
+                label="Skills (comma-separated)"
+                placeholder="e.g., Auth, Billing, Jira API"
+                value={newSkills}
+                onChange={(e) => setNewSkills(e.target.value)}
+              />
+            </>
+          )}
           <Input
             label="Full Name"
             placeholder="e.g., Siddharth Menon"
@@ -416,6 +492,24 @@ export default function AdminTeamPage() {
             value={editPhone}
             onChange={(e) => setEditPhone(e.target.value)}
           />
+          {editingUser?.role === 'agent' && (
+            <>
+              <Select
+                label="Agent Tier"
+                value={editTier}
+                onChange={(e) => setEditTier(e.target.value)}
+                options={[
+                  { value: 'L1', label: 'Agent L1 (High Priority)' },
+                  { value: 'L2', label: 'Agent L2 (Medium / Low Priority)' },
+                ]}
+              />
+              <Input
+                label="Skills (comma-separated)"
+                value={editSkills}
+                onChange={(e) => setEditSkills(e.target.value)}
+              />
+            </>
+          )}
         </form>
       </Modal>
 
@@ -439,6 +533,20 @@ export default function AdminTeamPage() {
             : 'They will immediately regain access to their assigned queues.'
         }
         confirmLabel={confirmUser?.status === 'active' ? 'Deactivate' : 'Activate'}
+      />
+
+      {/* Delete Confirm */}
+      <ConfirmDialog
+        open={Boolean(confirmDeleteUser)}
+        onClose={() => setConfirmDeleteUser(null)}
+        onConfirm={() => {
+          if (confirmDeleteUser) deleteUser(confirmDeleteUser.id)
+          setConfirmDeleteUser(null)
+        }}
+        variant="danger"
+        title={`Delete ${confirmDeleteUser?.name}?`}
+        description="This removes the user account permanently from the workspace directory."
+        confirmLabel="Delete"
       />
     </div>
   )

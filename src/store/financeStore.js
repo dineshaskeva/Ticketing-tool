@@ -1,17 +1,137 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
+  SEED_BUSINESS_HOURS,
   SEED_COMPANY_FINANCE,
-  SEED_JIRA_SETTINGS,
+  SEED_HOLIDAYS,
   SEED_LEADS,
+  SEED_MACROS,
   SEED_PLATFORM_FINANCE,
 } from '@/data/mockData'
-import { getSafeStorage, nextUid, registerCrossTabSync } from '@/store/persistStorage'
+import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/store/persistStorage'
 import { useToastStore } from '@/store/toastStore'
 
 let txSeq = 300
 let leadSeq = 50
-const FINANCE_STORAGE_KEY = 'askeva-finance'
+let macSeq = 20
+const FINANCE_STORAGE_KEY = STORAGE_KEYS.SETTINGS
+
+function buildDefaultTicketSettings() {
+  return {
+    recentKeys: ['business_hours', 'sla_policies', 'notification_templates'],
+    businessHours: SEED_BUSINESS_HOURS,
+    holidays: SEED_HOLIDAYS,
+    sla: {
+      highFirstResponseMins: 30,
+      highHours: 4,
+      mediumFirstResponseMins: 120,
+      mediumHours: 24,
+      lowFirstResponseMins: 240,
+      lowHours: 48,
+      riskThresholdPct: 20,
+      businessHourId: 'bh-1',
+      escalation50: true,
+      escalation80: true,
+      breachAction: 'escalate_lead',
+    },
+    alerts: {
+      onTicketCreated: true,
+      onAssigned: true,
+      onInProgressCustomerMsg: true,
+      onSlaAtRisk: true,
+      onApprovalRequested: true,
+      onResolved: true,
+    },
+    notificationTemplates: {
+      created: {
+        label: 'Ticket Created (Acknowledgement)',
+        enabled: true,
+        body: 'Hi {{customer_name}}, your ticket {{ticket_id}} has been received. Our support team will update you shortly.',
+      },
+      started: {
+        label: 'Ticket Started (In Progress)',
+        enabled: true,
+        body: 'Your ticket {{ticket_id}} has been started by {{agent_name}}.',
+      },
+      sentToDev: {
+        label: 'Sent to Developer (Optional)',
+        enabled: false,
+        body: 'Update on {{ticket_id}}: our engineering team is actively working on a fix.',
+      },
+      review: {
+        label: 'Ready for Customer Review',
+        enabled: true,
+        body: 'Your ticket {{ticket_id}} is fixed. Please verify: {{approve_link}}',
+      },
+      reminder24h: {
+        label: '24h Review Reminder',
+        enabled: true,
+        body: 'Friendly reminder: please verify the fix for {{ticket_id}} at {{approve_link}}.',
+      },
+      autoCompleted: {
+        label: 'Auto-completed Notice',
+        enabled: true,
+        body: 'Ticket {{ticket_id}} has been auto-completed after the verification window.',
+      },
+      feedbackThankYou: {
+        label: 'Thank You After Feedback',
+        enabled: true,
+        body: 'Thank you for rating {{ticket_id}}, {{customer_name}}! Your feedback helps us improve.',
+      },
+    },
+    departments: ['OH', 'OP', 'Bug', 'Query', 'Feature Request', 'Billing'],
+    categories: ['Bug', 'Query', 'Feature Request', 'Billing'],
+    form: {
+      requireDescriptionMin10: true,
+      requireTechContext: false,
+      technicalFields: { product: true, version: true, environment: true },
+      defaultPriority: 'medium',
+      maxAttachments: 3,
+      allowWebPortal: true,
+      allowEmail: true,
+      allowPhone: true,
+      allowWhatsApp: true,
+    },
+    assignment: {
+      priorityTierMap: { critical: 'L1', high: 'L1', medium: 'L2', low: 'L2' },
+      capacityLimit: 10,
+      autoAssign: true,
+      fallbackAction: 'queue_alert_tl',
+      escalation: { autoEscalateOnBreach: true },
+    },
+    workflow: {
+      autoCompleteHours: 48,
+      hoursMode: 'calendar',
+      approverRole: 'tl',
+      pauseSlaOnHold: true,
+      pauseSlaWithDev: true,
+      pauseSlaInReview: true,
+      stickyStatuses: { on_hold: true, closed: true },
+      blueprintRequireLogsForDev: true,
+      blueprintRequireNoteForReview: false,
+    },
+    webhook: {
+      enabled: false,
+      url: 'https://hooks.nexoratech.in/askeva-events',
+      secret: 'whsec_askeva_demo_9942',
+      events: ['ticket.created', 'ticket.resolved', 'sla.at_risk'],
+    },
+    videoNote: {
+      enabled: true,
+      maxDurationSec: 120,
+      watermarkBrand: true,
+    },
+    branding: {
+      displayName: 'AskEva Support',
+      portalSlug: 'nexora-tech',
+      accentColor: '#16A34A',
+      supportEmail: 'support@nexoratech.in',
+      logoUrl: '',
+      footerText: 'Powered by AskEva Ticketing',
+    },
+    macros: SEED_MACROS,
+  }
+}
 
 export const useFinanceStore = create(
   persist(
@@ -19,16 +139,11 @@ export const useFinanceStore = create(
       platformFinance: SEED_PLATFORM_FINANCE,
       companyFinance: SEED_COMPANY_FINANCE,
       leads: SEED_LEADS,
-      jiraSettings: SEED_JIRA_SETTINGS,
       ticketSettings: {},
 
       getCompanyFinance: (companyId) =>
         get().companyFinance[companyId] || {
-          monthly: SEED_COMPANY_FINANCE['comp-nexora'].monthly.map((m) => ({
-            month: m.month,
-            income: Math.round(m.income * 0.4),
-            expense: Math.round(m.expense * 0.4),
-          })),
+          monthly: [],
           transactions: [],
         },
 
@@ -187,45 +302,34 @@ export const useFinanceStore = create(
         })
       },
 
-      getTicketSettings: (companyId) =>
-        get().ticketSettings[companyId] || {
-          recentKeys: ['business_hours', 'sla_policies', 'alerts'],
-          sla: { highHours: 4, mediumHours: 24, lowHours: 48, riskThresholdPct: 20 },
-          alerts: {
-            onTicketCreated: true,
-            onAssigned: true,
-            onInProgressCustomerMsg: true,
-            onSlaAtRisk: true,
-            onApprovalRequested: true,
-            onResolved: true,
+      getTicketSettings: (companyId) => {
+        const defaults = buildDefaultTicketSettings()
+        const stored = get().ticketSettings[companyId] || {}
+        return {
+          ...defaults,
+          ...stored,
+          sla: { ...defaults.sla, ...(stored.sla || {}) },
+          alerts: { ...defaults.alerts, ...(stored.alerts || {}) },
+          notificationTemplates: {
+            ...defaults.notificationTemplates,
+            ...(stored.notificationTemplates || {}),
           },
-          departments: ['Bug', 'Query', 'Feature Request', 'Billing'],
-          form: {
-            requireDescriptionMin10: true,
-            defaultPriority: 'medium',
-            maxAttachments: 3,
-            allowWebPortal: true,
-            allowWhatsApp: true,
-          },
-          webhook: {
-            enabled: false,
-            url: 'https://hooks.nexoratech.in/askeva-events',
-            secret: 'whsec_askeva_demo_9942',
-            events: ['ticket.created', 'ticket.resolved', 'sla.at_risk'],
-          },
-          videoNote: {
-            enabled: true,
-            maxDurationSec: 120,
-            watermarkBrand: true,
-          },
-        },
+          form: { ...defaults.form, ...(stored.form || {}) },
+          assignment: { ...defaults.assignment, ...(stored.assignment || {}) },
+          workflow: { ...defaults.workflow, ...(stored.workflow || {}) },
+          webhook: { ...defaults.webhook, ...(stored.webhook || {}) },
+          videoNote: { ...defaults.videoNote, ...(stored.videoNote || {}) },
+          branding: { ...defaults.branding, ...(stored.branding || {}) },
+        }
+      },
 
       updateTicketSettings: (companyId, patch, toastTitle = 'Ticket settings saved') => {
+        const current = get().getTicketSettings(companyId)
         set((state) => ({
           ticketSettings: {
             ...state.ticketSettings,
             [companyId]: {
-              ...get().getTicketSettings(companyId),
+              ...current,
               ...patch,
             },
           },
@@ -237,15 +341,70 @@ export const useFinanceStore = create(
           })
         }
       },
+
+      addMacro: (companyId, { title, replyBody, targetStatus, addTag }) => {
+        const current = get().getTicketSettings(companyId)
+        const macro = {
+          id: nextUid('mac', macSeq++),
+          companyId,
+          title: title.trim(),
+          replyBody: replyBody.trim(),
+          targetStatus: targetStatus || '',
+          addTag: addTag?.trim() || '',
+        }
+        get().updateTicketSettings(
+          companyId,
+          { macros: [macro, ...(current.macros || [])] },
+          'Macro created'
+        )
+        return macro
+      },
+
+      addDepartment: (companyId, deptName) => {
+        const clean = deptName?.trim()
+        if (!clean) return []
+        const current = get().getTicketSettings(companyId)
+        const existing = current.departments || []
+        if (existing.some((d) => d.toLowerCase() === clean.toLowerCase())) {
+          return existing
+        }
+        const next = [...existing, clean]
+        get().updateTicketSettings(companyId, { departments: next }, `Department "${clean}" added`)
+        return next
+      },
+
+      addCategory: (companyId, catName) => {
+        const clean = catName?.trim()
+        if (!clean) return []
+        const current = get().getTicketSettings(companyId)
+        const existing = current.categories || ['Bug', 'Query', 'Feature Request', 'Billing']
+        if (existing.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+          return existing
+        }
+        const next = [...existing, clean]
+        get().updateTicketSettings(companyId, { categories: next }, `Category "${clean}" added`)
+        return next
+      },
     }),
     {
       name: FINANCE_STORAGE_KEY,
+      version: 3,
       storage: getSafeStorage('local'),
+      migrate: (persisted, version) => {
+        if (version < 3) {
+          return {
+            platformFinance: SEED_PLATFORM_FINANCE,
+            companyFinance: SEED_COMPANY_FINANCE,
+            leads: SEED_LEADS,
+            ticketSettings: persisted?.ticketSettings || {},
+          }
+        }
+        return persisted
+      },
       partialize: (state) => ({
         platformFinance: state.platformFinance,
         companyFinance: state.companyFinance,
         leads: state.leads,
-        jiraSettings: state.jiraSettings,
         ticketSettings: state.ticketSettings,
       }),
     }

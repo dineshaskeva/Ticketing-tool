@@ -1,9 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { SEED_COMPANY_PERMISSIONS } from '@/data/mockData'
-import { getSafeStorage, registerCrossTabSync } from '@/store/persistStorage'
-
-const PERM_STORAGE_KEY = 'askeva-permissions'
+import { getSafeStorage, registerCrossTabSync, STORAGE_KEYS } from '@/store/persistStorage'
 
 export const usePermissionStore = create(
   persist(
@@ -34,7 +32,6 @@ export const usePermissionStore = create(
               [companyId]: {
                 'user.createManager': true,
                 'reports.view': true,
-                'jira.configure': true,
                 'user.manageCustomers': true,
               },
             },
@@ -42,11 +39,18 @@ export const usePermissionStore = create(
         }),
     }),
     {
-      name: PERM_STORAGE_KEY,
+      name: STORAGE_KEYS.PERMISSIONS,
+      version: 3,
+      migrate: (persisted, version) => {
+        if (version < 3 || !persisted?.companyPermissions) {
+          return { companyPermissions: SEED_COMPANY_PERMISSIONS }
+        }
+        return persisted
+      },
       storage: getSafeStorage('local'),
       partialize: (state) => ({ companyPermissions: state.companyPermissions }),
     }
   )
 )
 
-registerCrossTabSync(PERM_STORAGE_KEY, usePermissionStore)
+registerCrossTabSync(STORAGE_KEYS.PERMISSIONS, usePermissionStore)

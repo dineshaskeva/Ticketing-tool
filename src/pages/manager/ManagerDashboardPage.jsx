@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Bar,
@@ -9,7 +9,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { AlertTriangle, ArrowRight, CheckCircle2, Flame, Inbox } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  CheckSquare,
+} from 'lucide-react'
 import { TicketDrawer } from '@/components/tickets/TicketDrawer'
 import {
   Badge,
@@ -17,9 +22,7 @@ import {
   EmptyState,
   PriorityBadge,
   Select,
-  SkeletonCard,
   SLARing,
-  StatCard,
   StatusBadge,
 } from '@/components/ui'
 import { ticketService } from '@/services/ticketService'
@@ -33,227 +36,282 @@ export default function ManagerDashboardPage() {
   const navigate = useNavigate()
   const currentUser = useAuthStore((s) => s.currentUser)
   const tickets = useTicketStore((s) => s.tickets)
+  const approvals = useTicketStore((s) => s.approvals)
+  const activityLog = useTicketStore((s) => s.activityLog)
   const assignTicket = useTicketStore((s) => s.assignTicket)
   const users = useUserStore((s) => s.users)
 
-  const [loading, setLoading] = useState(true)
+  const [dateFilter, setDateFilter] = useState('all')
   const [drawerTicketId, setDrawerTicketId] = useState(null)
 
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 400)
-    return () => clearTimeout(timer)
-  }, [])
+  const companyTickets = useMemo(() => {
+    const base = tickets.filter((t) => t.companyId === currentUser?.companyId)
+    if (dateFilter === 'all') return base
+    const now = Date.now()
+    const days = dateFilter === 'today' ? 1 : dateFilter === '7d' ? 7 : 30
+    const cutoff = now - days * 86400000
+    return base.filter((t) => new Date(t.createdAt).getTime() >= cutoff)
+  }, [tickets, currentUser?.companyId, dateFilter])
 
-  const companyTickets = useMemo(
-    () => tickets.filter((t) => t.companyId === currentUser?.companyId),
-    [tickets, currentUser?.companyId]
-  )
+  const kpis = useMemo(() => {
+    const countBy = (st) => companyTickets.filter((t) => t.status === st).length
+    const activeOpen = companyTickets.filter((t) => !['resolved', 'closed'].includes(t.status))
+    const overdue = activeOpen.filter((t) => t.status !== 'on_hold' && getSlaStatus(t).breached).length
+    const slaAtRisk = activeOpen.filter((t) => {
+      if (t.status === 'on_hold') return false
+      const { riskLevel } = getSlaStatus(t)
+      return riskLevel === 'critical' || riskLevel === 'warning'
+    }).length
 
-  const agentLoads = useMemo(
+    return [
+      { label: 'Total Tickets', value: companyTickets.length, tone: 'text-slate-900' },
+      { label: 'New Tickets', value: countBy('new'), tone: 'text-blue-700' },
+      { label: 'To Do', value: countBy('assigned'), tone: 'text-sky-700' },
+      { label: 'In Progress', value: countBy('in_progress'), tone: 'text-amber-700' },
+      { label: 'On Hold', value: countBy('on_hold'), tone: 'text-orange-700' },
+      { label: 'Approval Pending', value: countBy('approval'), tone: 'text-purple-700' },
+      { label: 'With Developer', value: countBy('jira_dev'), tone: 'text-indigo-700' },
+      { label: 'Review', value: countBy('resolved'), tone: 'text-emerald-700' },
+      { label: 'Completed', value: countBy('closed'), tone: 'text-emerald-800' },
+      { label: 'Overdue Tickets', value: overdue, tone: 'text-rose-700' },
+      { label: 'SLA Breached', value: overdue, tone: 'text-rose-700' },
+      { label: 'SLA At Risk', value: slaAtRisk, tone: 'text-amber-700' },
+    ]
+  }, [companyTickets])
+
+  const l1Loads = useMemo(
     () =>
       currentUser
-        ? ticketService.getAgentLoads(users, tickets, currentUser.companyId)
+        ? ticketService.getAgentLoads(users, tickets, currentUser.companyId, { tierFilter: 'L1' })
         : [],
     [users, tickets, currentUser]
   )
 
-  const stats = useMemo(() => {
-    const unassigned = companyTickets.filter((t) => t.status === 'new').length
-    const highOpen = companyTickets.filter(
-      (t) => t.priority === 'high' && !['resolved', 'closed'].includes(t.status)
-    ).length
-    const slaAtRisk = companyTickets.filter((t) => {
-      if (['resolved', 'closed'].includes(t.status)) return false
-      const { riskLevel } = getSlaStatus(t)
-      return riskLevel === 'critical' || riskLevel === 'breached'
-    }).length
-    const startOfToday = new Date()
-    startOfToday.setHours(0, 0, 0, 0)
-    const resolvedToday = companyTickets.filter(
-      (t) =>
-        ['resolved', 'closed'].includes(t.status) &&
-        new Date(t.updatedAt).getTime() >= startOfToday.getTime()
-    ).length
-
-    return { unassigned, highOpen, slaAtRisk, resolvedToday }
-  }, [companyTickets])
+  const l2Loads = useMemo(
+    () =>
+      currentUser
+        ? ticketService.getAgentLoads(users, tickets, currentUser.companyId, { tierFilter: 'L2' })
+        : [],
+    [users, tickets, currentUser]
+  )
 
   const workloadChartData = useMemo(
     () =>
-      agentLoads.map(({ agent, openCount }) => ({
-        name: agent.name.split(' ')[0],
-        fullName: agent.name,
+      [...l1Loads, ...l2Loads].map(({ agent, openCount }) => ({
+        name: `${agent.name.split(' ')[0]} (${agent.tier || 'L2'})`,
         open: openCount,
       })),
-    [agentLoads]
+    [l1Loads, l2Loads]
   )
 
-  const needsAttention = useMemo(() => {
-    return companyTickets
-      .filter((t) => {
-        if (['resolved', 'closed'].includes(t.status)) return false
-        const { riskLevel } = getSlaStatus(t)
-        return (
-          (t.status === 'new' && t.priority === 'high') ||
-          riskLevel === 'critical' ||
-          riskLevel === 'breached'
-        )
-      })
-      .slice(0, 6)
-  }, [companyTickets])
+  const priorityDist = useMemo(
+    () =>
+      ['critical', 'high', 'medium', 'low'].map((p) => ({
+        priority: p,
+        count: companyTickets.filter((t) => t.priority === p).length,
+      })),
+    [companyTickets]
+  )
 
-  const getCustomerName = (id) =>
-    users.find((u) => u.id === id)?.name || 'Customer'
+  const pendingApprovals = useMemo(
+    () =>
+      approvals.filter((a) => a.companyId === currentUser?.companyId && a.status === 'pending'),
+    [approvals, currentUser?.companyId]
+  )
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 h-80 bg-white rounded-xl border border-slate-200 animate-pulse" />
-          <div className="lg:col-span-7 h-80 bg-white rounded-xl border border-slate-200 animate-pulse" />
-        </div>
-      </div>
-    )
-  }
+  const needsAttention = useMemo(
+    () =>
+      companyTickets
+        .filter((t) => {
+          if (['resolved', 'closed'].includes(t.status)) return false
+          const { riskLevel } = getSlaStatus(t)
+          return t.status === 'new' || riskLevel === 'critical' || riskLevel === 'breached' || riskLevel === 'warning'
+        })
+        .sort((a, b) => getSlaStatus(a).remainingMs - getSlaStatus(b).remainingMs)
+        .slice(0, 6),
+    [companyTickets]
+  )
+
+  const recentActivity = useMemo(
+    () =>
+      activityLog
+        .filter((a) => a.companyId === currentUser?.companyId)
+        .slice(0, 6),
+    [activityLog, currentUser?.companyId]
+  )
+
+  const allAgents = useMemo(() => [...l1Loads, ...l2Loads], [l1Loads, l2Loads])
 
   return (
     <div className="space-y-6">
-      {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Unassigned Queue"
-          value={stats.unassigned}
-          icon={<Inbox className="w-5 h-5" />}
-          tone="ink"
-          surface="ink"
-          subtitle="Awaiting triage"
-          index={0}
-        />
-        <StatCard
-          title="High Priority Open"
-          value={stats.highOpen}
-          icon={<Flame className="w-5 h-5" />}
-          tone="rose"
-          subtitle="4h SLA target"
-          index={1}
-        />
-        <StatCard
-          title="SLA At Risk"
-          value={stats.slaAtRisk}
-          icon={<AlertTriangle className="w-5 h-5" />}
-          tone="amber"
-          subtitle="Below 20% remaining"
-          index={2}
-        />
-        <StatCard
-          title="Resolved Today"
-          value={stats.resolvedToday}
-          icon={<CheckCircle2 className="w-5 h-5" />}
-          tone="emerald"
-          subtitle="Closed within SLA"
-          index={3}
-        />
+      {/* Header + Date Filter */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Manager Operations Dashboard</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Tenant-scoped ticket lifecycle, SLA health, L1/L2 workload, and escalation approvals
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <select
+            aria-label="Dashboard date range"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700"
+          >
+            <option value="all">All Time</option>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+          </select>
+          <Button size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />} onClick={() => navigate('/manager/tickets')}>
+            Ticket Queue
+          </Button>
+        </div>
       </div>
 
-      {/* Workload Chart + Needs Attention */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-6 flex flex-col">
+      {/* 12 Live KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
+        {kpis.map((k) => (
+          <div key={k.label} className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-3.5">
+            <div className="text-[11px] font-semibold text-slate-500">{k.label}</div>
+            <div className={`text-2xl font-bold mt-1 tabular-nums ${k.tone}`}>{k.value}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Workload Chart & Priority Distribution */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 shadow-sm p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Team Workload</h2>
-              <p className="text-xs text-slate-500">Active open tickets per agent</p>
+              <h2 className="text-base font-semibold text-slate-900">L1 &amp; L2 Agent Workload</h2>
+              <p className="text-xs text-slate-500">
+                L1 Agents: {l1Loads.length} · L2 Agents: {l2Loads.length} (live open ticket counts)
+              </p>
             </div>
-            <Badge tone="indigo">{agentLoads.length} Active Agents</Badge>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/manager/team')}>
+              Team Management
+            </Button>
           </div>
-          <div className="h-72 w-full">
+          <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={workloadChartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748B' }} tickLine={false} axisLine={false} allowDecimals={false} />
-                <RechartsTooltip
-                  formatter={(value) => [`${value} open tickets`, 'Workload']}
-                  contentStyle={{
-                    borderRadius: '10px',
-                    border: '1px solid #E2E8F0',
-                    fontSize: '12px',
-                  }}
-                />
-                <Bar dataKey="open" fill="#16A34A" radius={[8, 8, 0, 0]} maxBarSize={44} />
+              <BarChart data={workloadChartData} margin={{ top: 10, right: 10, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+                <RechartsTooltip />
+                <Bar dataKey="open" name="Open Tickets" fill="#28a735" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">Needs Attention</h2>
-              <p className="text-xs text-slate-500">
-                Unassigned high-priority tickets and SLA alerts
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-              onClick={() => navigate('/manager/queue')}
-            >
-              Open Tickets
-            </Button>
+        <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h2 className="text-base font-semibold text-slate-900">Priority Distribution</h2>
+          <div className="space-y-2.5">
+            {priorityDist.map((p) => (
+              <div key={p.priority} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200/70 text-xs">
+                <PriorityBadge priority={p.priority} />
+                <span className="font-bold text-slate-900 tabular-nums">{p.count} ticket(s)</span>
+              </div>
+            ))}
           </div>
 
-          {needsAttention.length === 0 ? (
-            <EmptyState
-              title="All clear!"
-              description="No unassigned high-priority tickets or SLA alerts at the moment."
-            />
-          ) : (
-            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-              {needsAttention.map((t) => (
-                <div
-                  key={t.id}
-                  onClick={() => setDrawerTicketId(t.id)}
-                  className="p-4 hover:bg-slate-50/90 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-brand-600">
-                        {t.id}
-                      </span>
-                      <PriorityBadge priority={t.priority} />
-                      <StatusBadge status={t.status} />
-                      <span className="text-xs text-slate-400">
-                        {formatRelativeTime(t.createdAt)}
-                      </span>
-                    </div>
-                    <p className="text-sm font-medium text-slate-900 truncate">{t.title}</p>
-                    <p className="text-xs text-slate-500">Customer: {getCustomerName(t.customerId)}</p>
-                  </div>
+          <div className="pt-3 border-t border-slate-100 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                <CheckSquare className="w-3.5 h-3.5 text-brand-600" /> Pending Escalations
+              </span>
+              <Badge tone={pendingApprovals.length > 0 ? 'amber' : 'emerald'}>
+                {pendingApprovals.length}
+              </Badge>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="w-full"
+              onClick={() => navigate('/manager/escalations')}
+            >
+              Review Approvals Queue
+            </Button>
+          </div>
+        </div>
+      </div>
 
-                  <div
-                    className="flex items-center gap-3 shrink-0"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <SLARing ticket={t} size="sm" />
+      {/* SLA Attention & Recent Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600" /> Tickets Approaching SLA / Unassigned
+              </h2>
+              <p className="text-xs text-slate-500">Assign directly to an eligible L1 or L2 agent</p>
+            </div>
+          </div>
+          {needsAttention.length === 0 ? (
+            <div className="p-6">
+              <EmptyState icon={<CheckCircle2 className="w-7 h-7" />} title="All SLAs healthy" description="No unassigned or SLA at-risk tickets." />
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {needsAttention.map((tk) => (
+                <div key={tk.id} className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70">
+                  <div className="min-w-0 cursor-pointer" onClick={() => setDrawerTicketId(tk.id)}>
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-bold text-brand-700">{tk.id}</span>
+                      <PriorityBadge priority={tk.priority} />
+                      <StatusBadge status={tk.status} />
+                    </div>
+                    <div className="text-sm font-medium text-slate-900 truncate mt-0.5">{tk.title}</div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <SLARing ticket={tk} />
                     <Select
-                      className="w-44 h-8 text-xs"
-                      value={t.assigneeId || ''}
-                      placeholder="Quick assign..."
+                      aria-label={`Assign ${tk.id}`}
+                      value={tk.assigneeId || ''}
                       onChange={(e) => {
-                        if (e.target.value) assignTicket(t.id, e.target.value, currentUser)
+                        if (e.target.value) assignTicket(tk.id, e.target.value, currentUser)
                       }}
-                      options={agentLoads.map(({ agent, openCount }) => ({
-                        value: agent.id,
-                        label: `${agent.name} (${openCount})`,
-                      }))}
+                      options={[
+                        { value: '', label: 'Assign...' },
+                        ...allAgents.map(({ agent, openCount }) => ({
+                          value: agent.id,
+                          label: `${agent.name} (${agent.tier || 'L2'} · ${openCount})`,
+                        })),
+                      ]}
+                      className="w-40"
                     />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-900">Recent Ticket Activities</h2>
+            <button
+              type="button"
+              onClick={() => navigate('/manager/audit')}
+              className="text-xs font-semibold text-brand-700 cursor-pointer"
+            >
+              Audit Log
+            </button>
+          </div>
+          {recentActivity.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">No recent ticket activities recorded.</div>
+          ) : (
+            <div className="divide-y divide-slate-100 text-xs">
+              {recentActivity.map((act) => (
+                <div key={act.id} className="px-5 py-3">
+                  <div className="font-semibold text-slate-900">
+                    {act.ticketId ? `${act.ticketId}: ` : ''}{act.action}
+                  </div>
+                  <div className="text-slate-500 mt-0.5">
+                    {act.actorName} · {formatRelativeTime(act.createdAt)}
                   </div>
                 </div>
               ))}

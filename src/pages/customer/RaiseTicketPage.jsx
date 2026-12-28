@@ -34,7 +34,7 @@ export default function RaiseTicketPage() {
               <MailCheck className="w-3.5 h-3.5" /> Acknowledgement sent
             </Badge>
             <h1 className="text-2xl font-semibold text-slate-900">
-              Your support ticket has been raised
+              Your support ticket has been created
             </h1>
             <p className="text-sm text-slate-600">
               Save your ticket reference below to track live updates and replies.
@@ -82,7 +82,7 @@ export default function RaiseTicketPage() {
               onClick={() => setCreatedTicket(null)}
               className="w-full sm:w-auto"
             >
-              Raise Another
+              Create Another
             </Button>
           </div>
         </div>
@@ -97,20 +97,18 @@ export default function RaiseTicketPage() {
           <button
             type="button"
             onClick={() => navigate('/customer')}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 mb-2"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 mb-2 cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to My Tickets
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Dashboard
           </button>
-          <h1 className="text-2xl font-semibold text-slate-900">Raise a Support Ticket</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">Create Ticket</h1>
           <p className="text-sm text-slate-600 mt-1">
-            Tell us what you need help with and we will route it to the right specialist.
+            Fill out Ticket Information, Additional Information, and attachments below.
           </p>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-        <TicketForm mode="customer" onSuccess={setCreatedTicket} onCancel={() => navigate('/customer')} />
-      </div>
+      <TicketForm mode="customer" onSuccess={setCreatedTicket} onCancel={() => navigate('/customer')} />
     </div>
   )
 }

@@ -1,20 +1,9 @@
-import { createJSONStorage } from 'zustand/middleware'
+import { getSafeZustandStorage, STORAGE_KEYS } from '@/services/storageService'
 
-const memoryFallback = new Map()
-
-function createFallbackStorage() {
-  return {
-    getItem: (name) => memoryFallback.get(name) ?? null,
-    setItem: (name, value) => memoryFallback.set(name, value),
-    removeItem: (name) => memoryFallback.delete(name),
-  }
-}
+export { STORAGE_KEYS }
 
 export function getSafeStorage(kind = 'local') {
-  return createJSONStorage(() => {
-    if (typeof window === 'undefined') return createFallbackStorage()
-    return kind === 'session' ? window.sessionStorage : window.localStorage
-  })
+  return getSafeZustandStorage(kind)
 }
 
 /**
@@ -24,7 +13,12 @@ export function registerCrossTabSync(storageKey, store) {
   if (typeof window === 'undefined') return
   window.addEventListener('storage', (e) => {
     if (e.key === storageKey && e.newValue) {
-      store.persist?.rehydrate()
+      try {
+        JSON.parse(e.newValue)
+        store.persist?.rehydrate()
+      } catch {
+        // Ignore corrupted cross-tab payloads
+      }
     }
   })
 }

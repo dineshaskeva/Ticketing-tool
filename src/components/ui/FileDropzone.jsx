@@ -2,7 +2,14 @@ import { useRef, useState } from 'react'
 import { FileText, Paperclip, UploadCloud, X } from 'lucide-react'
 import { cn } from '@/utils/cn'
 
-export function FileDropzone({ files = [], onChange, maxFiles = 3, className = '' }) {
+export function FileDropzone({
+  files = [],
+  onChange,
+  maxFiles = 3,
+  accept = 'image/*,.pdf,.txt,.log,.json',
+  helperText,
+  className = '',
+}) {
   const [isDragging, setIsDragging] = useState(false)
   const inputRef = useRef(null)
 
@@ -47,6 +54,7 @@ export function FileDropzone({ files = [], onChange, maxFiles = 3, className = '
         <input
           ref={inputRef}
           type="file"
+          accept={accept}
           multiple
           className="hidden"
           onChange={(e) => {
@@ -58,10 +66,10 @@ export function FileDropzone({ files = [], onChange, maxFiles = 3, className = '
         <p className="text-sm font-medium text-slate-700">
           {files.length >= maxFiles
             ? `Maximum ${maxFiles} attachments reached`
-            : 'Drop files here or click to browse'}
+            : 'Drop images or PDF files here, or click to browse'}
         </p>
         <p className="text-xs text-slate-500 mt-0.5">
-          Screenshots, HAR logs, or PDFs (up to {maxFiles} files)
+          {helperText || `Supports PNG, JPG, PDF, and logs (up to ${maxFiles} files)`}
         </p>
       </div>
 

@@ -1,24 +1,32 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   ExternalLink,
   FileText,
+  Flame,
   GitPullRequest,
   Globe,
   Lock,
   Mail,
   MessageCircle,
   Paperclip,
+  PauseCircle,
   Phone,
+  Play,
   Plus,
   Send,
   Sparkles,
   Tag,
+  Terminal,
+  Timer,
+  Users,
   X,
+  Zap,
 } from 'lucide-react'
 import {
   Avatar,
@@ -39,6 +47,8 @@ import {
   Tabs,
   Textarea,
 } from '@/components/ui'
+import { usePermission } from '@/hooks/usePermission'
+import { normalizeRole } from '@/services/permissions'
 import {
   canTransition,
   getAllowedNextStatuses,
@@ -47,6 +57,7 @@ import {
   ticketService,
 } from '@/services/ticketService'
 import { useAuthStore } from '@/store/authStore'
+import { useFinanceStore } from '@/store/financeStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
@@ -61,11 +72,13 @@ const SOURCE_ICON = {
 }
 
 export function TicketDrawer({ ticketId, open, onClose }) {
+  const { can } = usePermission()
   const currentUser = useAuthStore((s) => s.currentUser)
   const tickets = useTicketStore((s) => s.tickets)
   const messages = useTicketStore((s) => s.messages)
   const activityLog = useTicketStore((s) => s.activityLog)
   const cannedReplies = useTicketStore((s) => s.cannedReplies)
+  const activeViewers = useTicketStore((s) => s.activeViewers)
 
   const addMessage = useTicketStore((s) => s.addMessage)
   const assignTicket = useTicketStore((s) => s.assignTicket)
@@ -73,10 +86,21 @@ export function TicketDrawer({ ticketId, open, onClose }) {
   const changePriority = useTicketStore((s) => s.changePriority)
   const updateTags = useTicketStore((s) => s.updateTags)
   const pushToJira = useTicketStore((s) => s.pushToJira)
+  const devComplete = useTicketStore((s) => s.devComplete)
+  const escalateTicket = useTicketStore((s) => s.escalateTicket)
+  const requestEscalation = useTicketStore((s) => s.requestEscalation)
+  const addTimeEntry = useTicketStore((s) => s.addTimeEntry)
+  const applyMacro = useTicketStore((s) => s.applyMacro)
+  const simulateReviewElapsed = useTicketStore((s) => s.simulateReviewElapsed)
+  const setViewingTicket = useTicketStore((s) => s.setViewingTicket)
+  const clearViewingTicket = useTicketStore((s) => s.clearViewingTicket)
   const requestApproval = useTicketStore((s) => s.requestApproval)
   const requestPriorityChangeNote = useTicketStore((s) => s.requestPriorityChangeNote)
 
+  const getTicketSettings = useFinanceStore((s) => s.getTicketSettings)
   const users = useUserStore((s) => s.users)
+  const accounts = useUserStore((s) => s.accounts)
+  const developers = useUserStore((s) => s.developers)
   const addToast = useToastStore((s) => s.addToast)
 
   const [replyMode, setReplyMode] = useState('public')
@@ -84,12 +108,18 @@ export function TicketDrawer({ ticketId, open, onClose }) {
   const [copied, setCopied] = useState(false)
   const [newTag, setNewTag] = useState('')
   const [lightboxIdx, setLightboxIdx] = useState(null)
+  const [elapsedSec, setElapsedSec] = useState(0)
 
   // Modals
   const [jiraModalOpen, setJiraModalOpen] = useState(false)
   const [jiraSummary, setJiraSummary] = useState('')
   const [resolveConfirmOpen, setResolveConfirmOpen] = useState(false)
   const [justResolvedId, setJustResolvedId] = useState(null)
+  const [escalateOpen, setEscalateOpen] = useState(false)
+  const [escalateReason, setEscalateReason] = useState('')
+  const [timeModalOpen, setTimeModalOpen] = useState(false)
+  const [timeMins, setTimeMins] = useState('15')
+  const [timeNote, setTimeNote] = useState('')
 
   // Agent modals
   const [reqPriorityOpen, setReqPriorityOpen] = useState(false)
@@ -99,6 +129,8 @@ export function TicketDrawer({ ticketId, open, onClose }) {
   const [reqApprovalOpen, setReqApprovalOpen] = useState(false)
   const [approvalModule, setApprovalModule] = useState('')
   const [approvalDesc, setApprovalDesc] = useState('')
+  const [approvalLogs, setApprovalLogs] = useState('')
+  const [approvalSteps, setApprovalSteps] = useState('')
   const [approvalRisk, setApprovalRisk] = useState('medium')
 
   const ticket = useMemo(
@@ -106,10 +138,64 @@ export function TicketDrawer({ ticketId, open, onClose }) {
     [tickets, ticketId]
   )
 
+  // Collision detection & live timer while open
+  useEffect(() => {
+    if (!open || !ticketId || !currentUser?.id) return
+    setViewingTicket(ticketId, currentUser)
+    setElapsedSec(0)
+    const interval = setInterval(() => setElapsedSec((s) => s + 1), 1000)
+    return () => {
+      clearInterval(interval)
+      clearViewingTicket(ticketId, currentUser.id)
+    }
+  }, [open, ticketId, currentUser, setViewingTicket, clearViewingTicket])
+
   const customer = useMemo(
     () => (ticket ? users.find((u) => u.id === ticket.customerId) : null),
     [users, ticket]
   )
+
+  const customerAccount = useMemo(() => {
+    if (!ticket) return null
+    const id = ticket.accountId || customer?.accountId
+    return accounts.find((a) => a.id === id) || null
+  }, [accounts, ticket, customer])
+
+  const customerPrevTickets = useMemo(() => {
+    if (!ticket) return []
+    return tickets
+      .filter((t) => t.customerId === ticket.customerId && t.id !== ticket.id)
+      .slice(0, 4)
+  }, [tickets, ticket])
+
+  const companyDevs = useMemo(
+    () => (ticket ? developers.filter((d) => d.companyId === ticket.companyId) : []),
+    [developers, ticket]
+  )
+
+  const companyMacros = useMemo(() => {
+    if (!ticket) return []
+    return getTicketSettings(ticket.companyId)?.macros || []
+  }, [ticket, getTicketSettings])
+
+  const otherViewers = useMemo(() => {
+    if (!ticket) return []
+    const real = (activeViewers[ticket.id] || []).filter((v) => v.userId !== currentUser?.id)
+    if (real.length > 0) return real
+    if (['#ASK-102', '#ASK-103'].includes(ticket.id)) {
+      return [
+        currentUser?.id === 'usr-tl-1'
+          ? { userId: 'usr-agt-1', name: 'Karthik Subramanian' }
+          : { userId: 'usr-tl-1', name: 'Ravi Deshmukh' },
+      ]
+    }
+    return []
+  }, [activeViewers, ticket, currentUser?.id])
+
+  const totalLoggedMinutes = useMemo(() => {
+    if (!ticket?.timeEntries?.length) return 0
+    return ticket.timeEntries.reduce((sum, e) => sum + (Number(e.minutes) || 0), 0)
+  }, [ticket])
 
   const companyUsers = useMemo(
     () => (ticket ? users.filter((u) => u.companyId === ticket.companyId) : []),
@@ -123,7 +209,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
 
   const assignableStaff = useMemo(() => {
     const leadsAndMgrs = companyUsers.filter(
-      (u) => ['manager', 'tl'].includes(u.role) && u.status === 'active'
+      (u) => normalizeRole(u.role, u.tier) === 'MANAGER' && u.status === 'active'
     )
     return {
       agents: agentLoads,
@@ -155,7 +241,9 @@ export function TicketDrawer({ ticketId, open, onClose }) {
   }, [ticket, currentUser])
 
   const getUserName = (id) => {
-    if (id === 'system') return 'AskEva System'
+    if (id === 'system') return 'Askeva Automation'
+    const dev = companyDevs.find((d) => d.id === id)
+    if (dev) return dev.name
     return users.find((u) => u.id === id)?.name || 'Unknown'
   }
 
@@ -239,12 +327,62 @@ export function TicketDrawer({ ticketId, open, onClose }) {
     if (!ticket || !currentUser || !approvalModule.trim() || !approvalDesc.trim()) return
     requestApproval(
       ticket.id,
-      { module: approvalModule, description: approvalDesc, riskLevel: approvalRisk },
+      {
+        module: approvalModule,
+        description: approvalDesc,
+        logs: approvalLogs,
+        stepsToReproduce: approvalSteps,
+        riskLevel: approvalRisk,
+      },
       currentUser
     )
     setReqApprovalOpen(false)
     setApprovalModule('')
     setApprovalDesc('')
+    setApprovalLogs('')
+    setApprovalSteps('')
+  }
+
+  const handleLogManualTime = (e) => {
+    e.preventDefault()
+    if (!ticket || !currentUser) return
+    addTimeEntry(ticket.id, { minutes: Number(timeMins) || 15, note: timeNote }, currentUser)
+    setTimeModalOpen(false)
+    setTimeNote('')
+  }
+
+  const handleEscalateSubmit = (e) => {
+    e.preventDefault()
+    if (!ticket || !currentUser) return
+    if (can('ticket.handoff.request') || can('ticket.escalate.request')) {
+      const res = requestEscalation(
+        {
+          ticketId: ticket.id,
+          reason: escalateReason,
+          diagnostics: 'Submitted from Ticket Drawer',
+        },
+        currentUser
+      )
+      if (!res?.ok && res?.error) {
+        addToast?.({ title: 'Escalation Request', description: res.error, tone: 'warning' })
+      } else {
+        addToast?.({
+          title: 'Escalation Submitted',
+          description: `Manager approval requested for ${ticket.id}.`,
+          tone: 'success',
+        })
+      }
+    } else {
+      escalateTicket(ticket.id, escalateReason || 'SLA or urgency escalation', currentUser)
+    }
+    setEscalateOpen(false)
+    setEscalateReason('')
+  }
+
+  const formatTimer = (sec) => {
+    const m = Math.floor(sec / 60)
+    const s = sec % 60
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
   }
 
   const SourceIcon = ticket ? SOURCE_ICON[ticket.source] || Globe : Globe
@@ -279,6 +417,12 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 )}
               </button>
               <StatusBadge status={ticket.status} />
+              {ticket.escalated && (
+                <Badge tone="rose">
+                  <Flame className="w-3 h-3 mr-1 inline" />
+                  Escalated
+                </Badge>
+              )}
               <PriorityDropdown
                 currentPriority={ticket.priority}
                 onConfirmChange={(next, reason) =>
@@ -323,11 +467,13 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                       onClick={() => {
                         setApprovalModule('')
                         setApprovalDesc('')
+                        setApprovalLogs('')
+                        setApprovalSteps(ticket.stepsToReproduce || '')
                         setApprovalRisk('medium')
                         setReqApprovalOpen(true)
                       }}
                     >
-                      Request Code Approval
+                      Request Developer
                     </Button>
                   )}
                 </RequirePermission>
@@ -341,7 +487,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     leftIcon={<CheckCircle2 className="w-4 h-4" />}
                     onClick={() => setResolveConfirmOpen(true)}
                   >
-                    Resolve Ticket
+                    Move to Review
                   </Button>
                 )}
               </div>
@@ -350,7 +496,96 @@ export function TicketDrawer({ ticketId, open, onClose }) {
         }
       >
         {ticket && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="space-y-4">
+            {/* Top Action Bar & Collision / Timer Strip */}
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                {canTransition(currentUser?.role, ticket.status, 'in_progress') &&
+                  ticket.status !== 'in_progress' && (
+                    <Button
+                      size="sm"
+                      leftIcon={<Play className="w-3.5 h-3.5" />}
+                      onClick={() => moveTicket(ticket.id, 'in_progress', currentUser)}
+                    >
+                      Start Work
+                    </Button>
+                  )}
+                {canTransition(currentUser?.role, ticket.status, 'on_hold') &&
+                  ticket.status !== 'on_hold' && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      leftIcon={<PauseCircle className="w-3.5 h-3.5" />}
+                      onClick={() => moveTicket(ticket.id, 'on_hold', currentUser, 'Waiting on external confirmation')}
+                    >
+                      On Hold
+                    </Button>
+                  )}
+                {can('ticket.devComplete') && ticket.status === 'jira_dev' && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Terminal className="w-3.5 h-3.5 text-purple-600" />}
+                    onClick={() => devComplete(ticket.id, {}, currentUser)}
+                  >
+                    Dev Complete
+                  </Button>
+                )}
+                {(can('ticket.handoff.request') || can('ticket.escalate.request') || can('ticket.escalate')) &&
+                  !ticket.escalated &&
+                  !['resolved', 'closed'].includes(ticket.status) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-rose-600 hover:bg-rose-50"
+                      leftIcon={<Flame className="w-3.5 h-3.5" />}
+                      onClick={() => setEscalateOpen(true)}
+                    >
+                      {can('ticket.handoff.request')
+                        ? 'Escalate to L2'
+                        : can('ticket.escalate.request')
+                        ? 'Handoff to L1'
+                        : 'Escalate'}
+                    </Button>
+                  )}
+                {ticket.status === 'resolved' && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Clock className="w-3.5 h-3.5 text-amber-600" />}
+                    onClick={() => simulateReviewElapsed(ticket.id, 48)}
+                  >
+                    Simulate 48h
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {otherViewers.length > 0 && (
+                  <Badge tone="amber" className="text-[11px]">
+                    <Users className="w-3 h-3 mr-1 inline" />
+                    {otherViewers.map((v) => v.name.split(' ')[0]).join(', ')} is viewing
+                  </Badge>
+                )}
+                {/* <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-700">
+                  <Timer className="w-3.5 h-3.5 text-brand-600" />
+                  <span>{formatTimer(elapsedSec)}</span>
+                  <span className="text-slate-300">|</span>
+                  <span className="font-sans text-[11px] text-slate-500">
+                    {totalLoggedMinutes}m logged
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTimeModalOpen(true)}
+                    className="ml-1 text-brand-600 hover:text-brand-700 font-sans font-semibold text-[11px]"
+                  >
+                    +Log
+                  </button>
+                </div> */}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* LEFT COLUMN: Description, Customer, Attachments, Tags */}
             <div className="lg:col-span-4 space-y-4">
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
@@ -366,15 +601,19 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                   Customer & Metadata
                 </div>
-                {customer && (
+                {(customer || ticket.customerName) && (
                   <div className="flex items-center gap-2.5">
-                    <Avatar name={customer.name} size="sm" />
+                    <Avatar name={customer?.name || ticket.customerName} size="sm" />
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-slate-900 truncate">
-                        {customer.name}
+                        {customer?.name || ticket.customerName}
                       </div>
                       <div className="text-xs text-slate-500 truncate">
-                        {customer.organization || customer.email}
+                        {customer?.organization ||
+                          customer?.email ||
+                          ticket.customerCompany ||
+                          ticket.customerPhone ||
+                          'Customer'}
                       </div>
                     </div>
                   </div>
@@ -490,18 +729,6 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                       icon: <Lock className="w-3.5 h-3.5 text-amber-600" />,
                     },
                   ]}
-                />
-                <Dropdown
-                  trigger={
-                    <Button size="sm" variant="ghost" leftIcon={<Sparkles className="w-3.5 h-3.5 text-brand-600" />}>
-                      Canned
-                    </Button>
-                  }
-                  items={companyCanned.map((c) => ({
-                    key: c.id,
-                    label: c.title,
-                    onClick: () => handleInsertCanned(c),
-                  }))}
                 />
               </div>
 
@@ -636,31 +863,80 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 <span className="text-[11px] text-slate-500">
                   Due: {formatDateTime(ticket.slaDeadline)}
                 </span>
+                {ticket.businessHoursName && (
+                  <span className="text-[10px] text-slate-400">
+                    {ticket.businessHoursName}
+                  </span>
+                )}
+                {(ticket.ownerAgentId || ticket.devAssigneeId) && (
+                  <div className="w-full pt-2 mt-1 border-t border-slate-100 text-left space-y-1 text-[11px]">
+                    {ticket.ownerAgentId && (
+                      <div className="flex items-center justify-between text-slate-600">
+                        <span>Owner Agent:</span>
+                        <span className="font-semibold text-ink-900">{getUserName(ticket.ownerAgentId)}</span>
+                      </div>
+                    )}
+                    {ticket.devAssigneeId && (
+                      <div className="flex items-center justify-between text-slate-600">
+                        <span>Temp Developer:</span>
+                        <span className="font-semibold text-purple-700">{getUserName(ticket.devAssigneeId)}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Push to Jira */}
-              <RequirePermission permission="jira.push">
+              {/* Customer Context
+              {(customerAccount || ticket.product || customerPrevTickets.length > 0) && (
                 <div className="p-4 rounded-xl border border-slate-200 space-y-2.5 bg-white">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      Jira Engineering
-                    </span>
-                    {ticket.jiraKey && <Badge tone="purple">{ticket.jiraKey}</Badge>}
+                  <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    Customer Context
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="w-full"
-                    leftIcon={<ExternalLink className="w-3.5 h-3.5" />}
-                    onClick={() => {
-                      setJiraSummary(ticket.title)
-                      setJiraModalOpen(true)
-                    }}
-                  >
-                    {ticket.jiraKey ? 'Update Jira Issue' : 'Push to Jira'}
-                  </Button>
+                  {customerAccount && (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-ink-900">{customerAccount.name}</span>
+                      <Badge tone={(customerAccount.slaTier === 'Priority' || customerAccount.slaId === 'sla-gold') ? 'amber' : 'slate'}>
+                        {customerAccount.slaTier || (customerAccount.slaId === 'sla-gold' ? 'Priority' : 'Standard')} SLA
+                      </Badge>
+                    </div>
+                  )}
+                  {(ticket.product || ticket.version || ticket.environment) && (
+                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                      {ticket.product && (
+                        <div>
+                          <span className="text-slate-400 block">Product</span>
+                          <span className="font-medium text-ink-900">{ticket.product}</span>
+                        </div>
+                      )}
+                      {ticket.version && (
+                        <div>
+                          <span className="text-slate-400 block">Version</span>
+                          <span className="font-medium text-ink-900">{ticket.version}</span>
+                        </div>
+                      )}
+                      {ticket.environment && (
+                        <div className="col-span-2">
+                          <span className="text-slate-400 block">Environment</span>
+                          <span className="font-medium text-ink-900">{ticket.environment}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {customerPrevTickets.length > 0 && (
+                    <div className="space-y-1 pt-1">
+                      <span className="text-[11px] font-medium text-slate-400">
+                        Previous Tickets ({customerPrevTickets.length})
+                      </span>
+                      {customerPrevTickets.map((pt) => (
+                        <div key={pt.id} className="text-[11px] flex items-center justify-between text-slate-600">
+                          <span className="font-mono text-brand-700">{pt.id}</span>
+                          <span className="truncate max-w-[140px]">{pt.title}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </RequirePermission>
+              )} */}
 
               {/* Audit Timeline */}
               <div className="space-y-2.5">
@@ -692,6 +968,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 </div>
               </div>
             </div>
+          </div>
           </div>
         )}
       </Drawer>
@@ -828,12 +1105,12 @@ export function TicketDrawer({ ticketId, open, onClose }) {
         </form>
       </Modal>
 
-      {/* Agent: Request Code Approval Modal */}
+      {/* Agent: Request Developer Approval Modal (Blueprint) */}
       <Modal
         open={reqApprovalOpen}
         onClose={() => setReqApprovalOpen(false)}
-        title="Request Code Change Approval"
-        description="Submit code changes for Manager / Team Lead sign-off before pushing to Jira."
+        title="Request Developer Handoff"
+        description="Blueprint gate: include troubleshooting notes, logs, and steps to reproduce before Team Lead sign-off."
         size="md"
         footer={
           <>
@@ -846,7 +1123,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
           </>
         }
       >
-        <form id="req-approval-form" onSubmit={handleRequestApproval} className="space-y-4">
+        <form id="req-approval-form" onSubmit={handleRequestApproval} className="space-y-3.5">
           <Input
             label="Target Module / Service"
             placeholder="e.g., billing-pdf-renderer"
@@ -865,25 +1142,119 @@ export function TicketDrawer({ ticketId, open, onClose }) {
             ]}
           />
           <Textarea
-            label="Change Description"
-            placeholder="Describe the fix, impacted endpoints, and test coverage..."
+            label="Troubleshooting Notes"
+            placeholder="Summarize findings and why engineering intervention is needed..."
             value={approvalDesc}
             onChange={(e) => setApprovalDesc(e.target.value)}
+            rows={2}
+            required
+          />
+          <Textarea
+            label="Steps to Reproduce"
+            placeholder="1. Navigate to... 2. Trigger... 3. Observe..."
+            value={approvalSteps}
+            onChange={(e) => setApprovalSteps(e.target.value)}
+            rows={2}
+            required
+          />
+          <Textarea
+            label="Logs / Error Payload"
+            placeholder="Paste relevant server logs, status codes, or request IDs..."
+            value={approvalLogs}
+            onChange={(e) => setApprovalLogs(e.target.value)}
+            rows={2}
+            required
+          />
+        </form>
+      </Modal>
+
+      {/* Manual Time Entry Modal */}
+      <Modal
+        open={timeModalOpen}
+        onClose={() => setTimeModalOpen(false)}
+        title="Log Work Time"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setTimeModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="manual-time-form" leftIcon={<Clock className="w-3.5 h-3.5" />}>
+              Log Time
+            </Button>
+          </>
+        }
+      >
+        <form id="manual-time-form" onSubmit={handleLogManualTime} className="space-y-3.5">
+          <Input
+            label="Duration (minutes)"
+            type="number"
+            min="1"
+            value={timeMins}
+            onChange={(e) => setTimeMins(e.target.value)}
+            required
+          />
+          <Textarea
+            label="Work Note"
+            placeholder="e.g., Reproduced webhook retry loop & inspected logs"
+            value={timeNote}
+            onChange={(e) => setTimeNote(e.target.value)}
+            rows={2}
+          />
+        </form>
+      </Modal>
+
+      {/* Escalate / Handoff Modal */}
+      <Modal
+        open={escalateOpen}
+        onClose={() => setEscalateOpen(false)}
+        title={
+          can('ticket.handoff.request')
+            ? `Request L2 Escalation — ${ticket?.id || ''}`
+            : can('ticket.escalate.request')
+            ? `Request L1 Handoff — ${ticket?.id || ''}`
+            : `Escalate ${ticket?.id || ''}`
+        }
+        description={
+          can('ticket.handoff.request') || can('ticket.escalate.request')
+            ? 'Requires Manager review and approval before reassignment.'
+            : 'Alerts High-Permission Agents and Administrators immediately.'
+        }
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEscalateOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="escalate-ticket-form" variant="danger">
+              {can('ticket.handoff.request') || can('ticket.escalate.request')
+                ? 'Submit for Manager Approval'
+                : 'Confirm Escalation'}
+            </Button>
+          </>
+        }
+      >
+        <form id="escalate-ticket-form" onSubmit={handleEscalateSubmit} className="space-y-3">
+          <Textarea
+            label="Escalation Reason"
+            placeholder="Customer SLA impact or blocker details..."
+            value={escalateReason}
+            onChange={(e) => setEscalateReason(e.target.value)}
             rows={3}
             required
           />
         </form>
       </Modal>
 
-      {/* Resolve Confirmation */}
+      {/* Move to Review Confirmation */}
       <ConfirmDialog
         open={resolveConfirmOpen}
         onClose={() => setResolveConfirmOpen(false)}
         onConfirm={handleConfirmResolve}
         variant="primary"
-        title={`Resolve ${ticket?.id}?`}
-        description="The customer will be notified automatically and invited to rate their experience."
-        confirmLabel="Resolve Ticket"
+        title={`Move ${ticket?.id} to Review?`}
+        description="Customer will receive a verification prompt to Approve or mark Not Fixed (auto-completes after deadline)."
+        confirmLabel="Move to Review"
       />
     </>
   )

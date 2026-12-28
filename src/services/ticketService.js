@@ -1,9 +1,22 @@
+import { isAgentRole, normalizeRole } from '@/services/permissions'
 import { SLA_HOURS, computeSlaDeadline } from '@/utils/sla'
+
+/**
+ * Priority-to-agent-tier routing map (single source of truth).
+ * Critical/High -> L1 agents; Medium/Low -> L2 agents.
+ */
+export const PRIORITY_TIER = {
+  critical: 'L1',
+  high: 'L1',
+  medium: 'L2',
+  low: 'L2',
+}
 
 export const TICKET_STATUSES = [
   'new',
   'assigned',
   'in_progress',
+  'on_hold',
   'approval',
   'jira_dev',
   'resolved',
@@ -12,17 +25,30 @@ export const TICKET_STATUSES = [
 
 export const STATUS_LABELS = {
   new: 'New',
-  assigned: 'Assigned',
+  assigned: 'To Do',
   in_progress: 'In Progress',
-  approval: 'Code Approval',
-  jira_dev: 'In Jira Dev',
-  resolved: 'Resolved',
+  on_hold: 'On Hold',
+  approval: 'Approval Pending',
+  jira_dev: 'Escalated',
+  resolved: 'Review',
+  closed: 'Complete',
+}
+
+export const STATUS_GROUPS = {
+  new: 'Open',
+  assigned: 'Open',
+  in_progress: 'Open',
+  on_hold: 'On Hold',
+  approval: 'Open',
+  jira_dev: 'Open',
+  resolved: 'Open',
   closed: 'Closed',
 }
 
-export const PRIORITIES = ['high', 'medium', 'low']
+export const PRIORITIES = ['critical', 'high', 'medium', 'low']
 
 export const PRIORITY_LABELS = {
+  critical: 'Critical',
   high: 'High',
   medium: 'Medium',
   low: 'Low',
@@ -37,79 +63,79 @@ export const SOURCE_LABELS = {
   email: 'Email',
 }
 
-export const CATEGORIES = ['Bug', 'Query', 'Feature Request']
+export const CATEGORIES = ['Bug', 'Query', 'Feature Request', 'Billing']
 
-/**
- * Explicit status transition table keyed by [role][fromStatus] -> allowed toStatuses[].
- */
 export const TRANSITION_TABLE = {
-  superadmin: {
-    new: ['assigned', 'in_progress', 'closed'],
-    assigned: ['in_progress', 'new', 'resolved', 'closed'],
-    in_progress: ['assigned', 'approval', 'jira_dev', 'resolved', 'closed'],
+  SUPER_ADMIN: {
+    new: ['assigned', 'in_progress', 'on_hold'],
+    assigned: ['in_progress', 'on_hold', 'new'],
+    in_progress: ['assigned', 'on_hold', 'approval', 'jira_dev', 'resolved'],
+    on_hold: ['in_progress', 'assigned'],
     approval: ['jira_dev', 'in_progress'],
-    jira_dev: ['resolved', 'in_progress'],
-    resolved: ['closed', 'assigned'],
-    closed: ['assigned'],
+    jira_dev: ['in_progress', 'resolved'],
+    resolved: ['closed', 'in_progress'],
+    closed: ['in_progress'],
   },
-  admin: {
-    new: ['assigned', 'in_progress', 'closed'],
-    assigned: ['in_progress', 'new', 'resolved', 'closed'],
-    in_progress: ['assigned', 'approval', 'jira_dev', 'resolved', 'closed'],
-    approval: ['in_progress'],
-    jira_dev: ['resolved', 'in_progress'],
-    resolved: ['closed', 'assigned'],
-    closed: ['assigned'],
-  },
-  manager: {
-    new: ['assigned', 'in_progress', 'closed'],
-    assigned: ['in_progress', 'new', 'resolved', 'closed'],
-    in_progress: ['assigned', 'approval', 'jira_dev', 'resolved', 'closed'],
+  BUSINESS_OWNER: {
+    new: ['assigned', 'in_progress', 'on_hold'],
+    assigned: ['in_progress', 'on_hold', 'new'],
+    in_progress: ['assigned', 'on_hold', 'approval', 'jira_dev', 'resolved'],
+    on_hold: ['in_progress', 'assigned'],
     approval: ['jira_dev', 'in_progress'],
-    jira_dev: ['resolved', 'in_progress'],
-    resolved: ['closed', 'assigned'],
-    closed: ['assigned'],
+    jira_dev: ['in_progress', 'resolved'],
+    resolved: ['in_progress'],
+    closed: ['in_progress'],
   },
-  tl: {
-    new: ['assigned', 'in_progress', 'closed'],
-    assigned: ['in_progress', 'new', 'resolved', 'closed'],
-    in_progress: ['assigned', 'approval', 'jira_dev', 'resolved', 'closed'],
+  MANAGER: {
+    new: ['assigned', 'in_progress', 'on_hold'],
+    assigned: ['in_progress', 'on_hold', 'new'],
+    in_progress: ['assigned', 'on_hold', 'approval', 'jira_dev', 'resolved'],
+    on_hold: ['in_progress', 'assigned'],
     approval: ['jira_dev', 'in_progress'],
-    jira_dev: ['resolved', 'in_progress'],
-    resolved: ['closed', 'assigned'],
-    closed: ['assigned'],
+    jira_dev: ['in_progress', 'resolved'],
+    resolved: ['in_progress'],
+    closed: ['in_progress'],
   },
-  agent: {
+  L1_AGENT: {
     new: [],
-    assigned: ['in_progress'],
-    in_progress: ['approval', 'resolved'],
+    assigned: ['in_progress', 'on_hold'],
+    in_progress: ['on_hold', 'resolved'],
+    on_hold: ['in_progress'],
     approval: [],
-    jira_dev: ['resolved', 'in_progress'],
+    jira_dev: ['in_progress', 'resolved'],
     resolved: [],
     closed: [],
   },
-  customer: {
+  L2_AGENT: {
+    new: [],
+    assigned: ['in_progress', 'on_hold'],
+    in_progress: ['on_hold', 'approval', 'resolved'],
+    on_hold: ['in_progress'],
+    approval: [],
+    jira_dev: [],
+    resolved: [],
+    closed: [],
+  },
+  CUSTOMER: {
     new: [],
     assigned: [],
     in_progress: [],
+    on_hold: ['in_progress'],
     approval: [],
     jira_dev: [],
-    resolved: ['assigned'],
-    closed: ['assigned'],
+    resolved: ['closed', 'in_progress'],
+    closed: ['in_progress'],
   },
 }
 
 /**
  * Check whether a user with `role` can transition a ticket from `from` to `to`.
- * @param {string} role
- * @param {string} from
- * @param {string} to
- * @returns {boolean}
  */
 export function canTransition(role, from, to) {
-  if (!role || !from || !to) return false
+  const canonical = normalizeRole(role)
+  if (!canonical || !from || !to) return false
   if (from === to) return false
-  const roleTable = TRANSITION_TABLE[role]
+  const roleTable = TRANSITION_TABLE[canonical]
   if (!roleTable) return false
   const allowed = roleTable[from] || []
   return allowed.includes(to)
@@ -117,53 +143,53 @@ export function canTransition(role, from, to) {
 
 /**
  * Return all allowed next statuses for a given role and current status.
- * @param {string} role
- * @param {string} from
- * @returns {string[]}
  */
 export function getAllowedNextStatuses(role, from) {
-  return TRANSITION_TABLE[role]?.[from] || []
+  const canonical = normalizeRole(role)
+  return TRANSITION_TABLE[canonical]?.[from] || []
 }
 
 /**
  * Provide a clear human-readable explanation when a status transition is blocked.
- * @param {string} role
- * @param {string} from
- * @param {string} to
- * @returns {string}
  */
 export function getTransitionError(role, from, to) {
+  const canonical = normalizeRole(role)
   if (from === to) return 'Ticket is already in that status.'
-  if (role === 'agent') {
-    if (from === 'new') return 'Unassigned tickets must be assigned by a Manager or Team Lead first.'
-    if (from === 'assigned' && to === 'resolved') return 'Start working on the ticket (In Progress) before resolving it.'
-    if (from === 'approval') return 'Only Managers or Team Leads can approve or reject code change requests.'
-    if (to === 'jira_dev') return 'Only Managers or Team Leads can approve and push changes to Jira.'
+  if (to === 'closed' && canonical !== 'CUSTOMER' && canonical !== 'SUPER_ADMIN') {
+    return 'Only the customer (approving Review) or Askeva Automation can move a ticket to Complete.'
   }
-  if (role === 'customer') {
-    return 'Customers can only reopen resolved or closed tickets.'
+  if (isAgentRole(canonical)) {
+    if (from === 'new') return 'Unassigned tickets must be assigned first.'
+    if (from === 'assigned' && to === 'resolved') return 'Start working on the ticket (In Progress) before moving to Review.'
+    if (from === 'approval') return 'Waiting for Manager approval on the escalation request.'
+    if (to === 'jira_dev') return 'Escalation requires Manager approval first.'
   }
-  return `Cannot move ticket from ${STATUS_LABELS[from] || from} to ${STATUS_LABELS[to] || to} as ${role}.`
+  if (canonical === 'CUSTOMER') {
+    return 'Customers can approve or reject fixes in Review, or reply on On Hold/Complete tickets.'
+  }
+  return `Cannot move ticket from ${STATUS_LABELS[from] || from} to ${STATUS_LABELS[to] || to} as ${canonical}.`
 }
 
 /**
- * Compute open ticket load per agent in a company.
- * @param {Array} users
- * @param {Array} tickets
- * @param {string} companyId
- * @returns {Array<{ agent: object, openCount: number }>}
+ * Compute open ticket load per active agent in a company (excluding On Hold & Closed from active load).
  */
-export function getAgentLoads(users, tickets, companyId) {
-  const activeAgents = users.filter(
-    (u) => u.companyId === companyId && u.role === 'agent' && u.status === 'active'
-  )
+export function getAgentLoads(users, tickets, companyId, { tierFilter = null, onlyAvailable = false } = {}) {
+  const activeAgents = users.filter((u) => {
+    const canonical = normalizeRole(u.role, u.tier)
+    if (u.companyId !== companyId || !isAgentRole(canonical) || u.status !== 'active') return false
+    const agentTier = u.tier || (canonical === 'L1_AGENT' ? 'L1' : 'L2')
+    if (tierFilter && agentTier !== tierFilter) return false
+    if (onlyAvailable && (u.availability || 'online') !== 'online') return false
+    return true
+  })
+
   return activeAgents
     .map((agent) => {
       const openCount = tickets.filter(
         (t) =>
           t.companyId === companyId &&
-          t.assigneeId === agent.id &&
-          !['resolved', 'closed'].includes(t.status)
+          (t.ownerAgentId === agent.id || t.assigneeId === agent.id) &&
+          !['resolved', 'closed', 'on_hold'].includes(t.status)
       ).length
       return { agent, openCount }
     })
@@ -171,43 +197,65 @@ export function getAgentLoads(users, tickets, companyId) {
 }
 
 /**
- * Route a ticket based on priority:
- * - High -> Manager/TL queue (assigneeId stays null in queue for manager/tl pickup, or routes to manager/tl pool)
- * - Medium / Low -> auto-routes to lowest-load active agent if autoAssign is requested
- * @param {{ priority: string, companyId: string, users: Array, tickets: Array, autoAssignLowMedium?: boolean }} params
+ * Route a ticket using PRIORITY_TIER ({ critical: 'L1', high: 'L1', medium: 'L2', low: 'L2' })
+ * to the least-loaded available (online) agent within capacity.
+ * If nobody is free, leaves it in queue (`new`) and alerts Manager.
  */
-export function routeTicket({ priority, companyId, users, tickets, autoAssignLowMedium = false }) {
-  if (priority === 'high') {
-    return {
-      queue: 'manager_tl',
-      assigneeId: null,
-      status: 'new',
-      note: 'Routed to Manager / Team Lead high-priority queue.',
-    }
-  }
+export function routeTicket({
+  priority,
+  companyId,
+  users,
+  tickets,
+  priorityTierMap = PRIORITY_TIER,
+  capacityLimit = 6,
+  autoAssign = true,
+}) {
+  const targetTier = priorityTierMap[priority] || 'L2'
 
-  if (autoAssignLowMedium) {
-    const loads = getAgentLoads(users, tickets, companyId)
-    if (loads.length > 0) {
-      const chosen = loads[0].agent
+  if (autoAssign) {
+    const candidates = getAgentLoads(users, tickets, companyId, {
+      tierFilter: targetTier,
+      onlyAvailable: true,
+    }).filter((entry) => entry.openCount < capacityLimit)
+
+    if (candidates.length > 0) {
+      const chosen = candidates[0].agent
       return {
-        queue: 'agent',
+        queue: `tier_${targetTier}`,
+        targetTier,
         assigneeId: chosen.id,
+        ownerAgentId: chosen.id,
         status: 'assigned',
-        note: `Auto-assigned to ${chosen.name} (lowest active workload).`,
+        unassignedReason: null,
+        note: `Auto-assigned by ${priority.toUpperCase()} -> ${targetTier} rule to ${chosen.name} (${candidates[0].openCount} active).`,
       }
     }
   }
 
   return {
-    queue: 'agent',
+    queue: 'manager_queue',
+    targetTier,
     assigneeId: null,
+    ownerAgentId: null,
     status: 'new',
-    note: 'Added to standard triage queue for agent assignment.',
+    unassignedReason: `No available ${targetTier} agent under capacity (${capacityLimit})`,
+    note: `Queued for Manager triage — no free ${targetTier} agent available.`,
   }
 }
 
+/**
+ * Render notification template variables safely.
+ */
+export function renderTemplate(template = '', vars = {}) {
+  return String(template)
+    .replace(/\{\{ticket_id\}\}/g, vars.ticket_id || '')
+    .replace(/\{\{customer_name\}\}/g, vars.customer_name || 'Customer')
+    .replace(/\{\{agent_name\}\}/g, vars.agent_name || 'Support Team')
+    .replace(/\{\{approve_link\}\}/g, vars.approve_link || '')
+}
+
 export const ticketService = {
+  PRIORITY_TIER,
   SLA_HOURS,
   computeSlaDeadline,
   canTransition,
@@ -215,4 +263,5 @@ export const ticketService = {
   getTransitionError,
   getAgentLoads,
   routeTicket,
+  renderTemplate,
 }

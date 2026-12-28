@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Bell, CheckCheck, Ticket } from 'lucide-react'
+import { normalizeRole } from '@/services/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useNotificationStore } from '@/store/notificationStore'
 import { formatRelativeTime } from '@/utils/formatters'
@@ -45,13 +46,16 @@ export function NotificationBell({ onOpenTicket }) {
       return
     }
     const cleanId = notif.ticketId.replace('#', '')
-    if (currentUser?.role === 'customer') {
+    const role = normalizeRole(currentUser?.role, currentUser?.tier)
+    if (role === 'CUSTOMER') {
       navigate(`/track/${cleanId}`)
-    } else if (currentUser?.role === 'agent') {
-      navigate(`/agent?ticket=${encodeURIComponent(notif.ticketId)}`)
-    } else if (currentUser?.role === 'admin') {
-      navigate(`/admin/tickets?ticket=${encodeURIComponent(notif.ticketId)}`)
-    } else if (currentUser?.role === 'manager' || currentUser?.role === 'tl') {
+    } else if (role === 'L1_AGENT') {
+      navigate(`/l1?ticket=${encodeURIComponent(notif.ticketId)}`)
+    } else if (role === 'L2_AGENT') {
+      navigate(`/l2?ticket=${encodeURIComponent(notif.ticketId)}`)
+    } else if (role === 'BUSINESS_OWNER') {
+      navigate(`/owner/tickets?ticket=${encodeURIComponent(notif.ticketId)}`)
+    } else if (role === 'MANAGER') {
       navigate(`/manager/kanban?ticket=${encodeURIComponent(notif.ticketId)}`)
     }
   }
@@ -141,6 +145,43 @@ export function NotificationBell({ onOpenTicket }) {
                   </button>
                 ))
               )}
+            </div>
+
+            <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/60 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  if (!currentUser) return
+                  const role = normalizeRole(currentUser.role, currentUser.tier)
+                  const prefix =
+                    role === 'SUPER_ADMIN'
+                      ? '/superadmin'
+                      : role === 'BUSINESS_OWNER'
+                      ? '/owner'
+                      : role === 'MANAGER'
+                      ? '/manager'
+                      : role === 'L1_AGENT'
+                      ? '/l1'
+                      : role === 'L2_AGENT'
+                      ? '/l2'
+                      : role === 'PLATFORM_SUPPORT'
+                      ? '/platform-support'
+                      : role === 'INTERNAL_SUPPORT'
+                      ? '/internal/support'
+                      : role === 'INTERNAL_SUPPORT_MANAGER'
+                      ? '/internal/manager'
+                      : role === 'INTERNAL_SUPPORT_L1'
+                      ? '/internal/l1'
+                      : role === 'INTERNAL_SUPPORT_L2'
+                      ? '/internal/l2'
+                      : '/customer'
+                  navigate(`${prefix}/notifications`)
+                }}
+                className="text-xs font-semibold text-brand-600 hover:text-brand-700 cursor-pointer"
+              >
+                View all notifications
+              </button>
             </div>
           </motion.div>
         )}

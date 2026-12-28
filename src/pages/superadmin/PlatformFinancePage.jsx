@@ -1,316 +1,254 @@
-import { useEffect, useMemo, useState } from 'react'
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import { ArrowDownRight, ArrowUpRight, Download, Plus, TrendingUp, Wallet } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  DataTable,
-  Drawer,
-  Input,
-  Select,
-  SkeletonCard,
-  StatCard,
-} from '@/components/ui'
-import { useFinanceStore } from '@/store/financeStore'
-import { exportToCsv, formatDate, formatINR } from '@/utils/formatters'
+import { useMemo, useState } from 'react'
+import { DollarSign, Download, Eye, FileText, Search, TrendingUp } from 'lucide-react'
+import { Badge, Button, Modal } from '@/components/ui'
+import { usePlatformStore } from '@/store/platformStore'
+import { useToastStore } from '@/store/toastStore'
+import { exportToCsv, formatINR } from '@/utils/formatters'
 
-const DONUT_COLORS = ['#16A34A', '#0EA5E9', '#F59E0B', '#10B981']
+const PAGE_SIZE = 6
 
 export default function PlatformFinancePage() {
-  const platformFinance = useFinanceStore((s) => s.platformFinance)
-  const addPlatformExpense = useFinanceStore((s) => s.addPlatformExpense)
+  const tenants = usePlatformStore((s) => s.tenants)
+  const plans = usePlatformStore((s) => s.plans)
+  const invoices = usePlatformStore((s) => s.invoices)
+  const addToast = useToastStore((s) => s.addToast)
 
-  const [loading, setLoading] = useState(true)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [desc, setDesc] = useState('')
-  const [category, setCategory] = useState('Cloud & Infra')
-  const [amount, setAmount] = useState('')
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [page, setPage] = useState(1)
+  const [viewInvoice, setViewInvoice] = useState(null)
 
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 400)
-    return () => clearTimeout(timer)
-  }, [])
+  const stats = useMemo(() => {
+    const active = tenants.filter((t) => t.status === 'active')
+    const mrr = active.reduce((sum, t) => {
+      const p = plans.find((x) => x.id === t.planId)
+      return sum + (p?.monthlyPrice || 0)
+    }, 0)
+    const collected = invoices
+      .filter((i) => i.status === 'Paid')
+      .reduce((sum, i) => sum + (Number(i.amount) || 0), 0)
+    return { mrr, arr: mrr * 12, collected }
+  }, [tenants, plans, invoices])
 
-  const kpis = useMemo(() => {
-    const totalRev = platformFinance.monthly.reduce((s, m) => s + m.revenue, 0)
-    const totalExp = platformFinance.monthly.reduce((s, m) => s + m.expenses, 0)
-    const netProfit = totalRev - totalExp
-    const latestRev = platformFinance.monthly[platformFinance.monthly.length - 1]?.revenue || 0
-    return { totalRev, totalExp, netProfit, arr: latestRev * 12 }
-  }, [platformFinance.monthly])
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return invoices.filter((inv) => {
+      if (statusFilter !== 'all' && inv.status !== statusFilter) return false
+      if (!q) return true
+      return (
+        inv.id.toLowerCase().includes(q) ||
+        inv.business.toLowerCase().includes(q) ||
+        inv.plan.toLowerCase().includes(q) ||
+        (inv.transactionRef || '').toLowerCase().includes(q)
+      )
+    })
+  }, [invoices, search, statusFilter])
 
-  const handleAddExpense = (e) => {
-    e.preventDefault()
-    if (!desc.trim() || !amount || Number(amount) <= 0) return
-    addPlatformExpense({ description: desc, category, amount: Number(amount) })
-    setDrawerOpen(false)
-    setDesc('')
-    setAmount('')
-  }
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
   const handleExport = () => {
     exportToCsv(
-      'askeva-platform-finance.csv',
-      platformFinance.transactions.map((t) => ({
-        ID: t.id,
-        Date: formatDate(t.date),
-        Description: t.description,
-        Category: t.category,
-        Type: t.type,
-        Status: t.status,
-        AmountINR: t.amount,
+      'askeva-platform-billing.csv',
+      filtered.map((i) => ({
+        InvoiceNumber: i.id,
+        Business: i.business,
+        Plan: i.plan,
+        Cycle: i.cycle,
+        Amount: i.amount,
+        PaymentDate: i.date,
+        DueDate: i.dueDate || '—',
+        TransactionRef: i.transactionRef || '—',
+        Status: i.status,
       }))
     )
-  }
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
-        <div className="h-80 bg-white rounded-xl border border-slate-200 animate-pulse" />
-      </div>
-    )
+    addToast({ title: 'Exported CSV', message: `${filtered.length} invoice(s) downloaded.`, type: 'success' })
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Platform Finance</h1>
-          <p className="text-sm text-slate-600 mt-0.5">
-            AskEva SaaS subscription revenue, infrastructure costs, and operating cashflow.
+          <div className="text-xs text-slate-500 mb-1">
+            Super Admin <span className="mx-1.5 text-slate-300">/</span> Billing &amp; Subscriptions{' '}
+            <span className="mx-1.5 text-slate-300">/</span>{' '}
+            <span className="text-slate-800 font-medium">Billing &amp; Payments</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            ASKEVA Billing &amp; Payments
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            ASKEVA platform revenue, verified subscription invoices, and payment ledger
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
-          <Button variant="secondary" leftIcon={<Download className="w-4 h-4" />} onClick={handleExport}>
-            Export CSV
-          </Button>
-          <Button leftIcon={<Plus className="w-4 h-4" />} onClick={() => setDrawerOpen(true)}>
-            Add Expense
-          </Button>
+
+        <Button variant="secondary" size="sm" leftIcon={<Download className="w-4 h-4" />} onClick={handleExport}>
+          Export CSV
+        </Button>
+      </div>
+
+      {/* 3 Revenue Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-2">
+          <div className="flex items-start justify-between">
+            <span className="text-xs font-semibold text-slate-600">Current MRR</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center">
+              <DollarSign className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-2xl font-bold text-slate-900 tabular-nums">{formatINR(stats.mrr)}</div>
+          <div className="text-xs text-slate-500">Active paid subscriptions</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-2">
+          <div className="flex items-start justify-between">
+            <span className="text-xs font-semibold text-slate-600">Projected ARR</span>
+            <span className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-100 text-sky-600 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-2xl font-bold text-slate-900 tabular-nums">{formatINR(stats.arr)}</div>
+          <div className="text-xs text-slate-500">Annualized recurring revenue</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-2">
+          <div className="flex items-start justify-between">
+            <span className="text-xs font-semibold text-slate-600">Verified Revenue Collected</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center">
+              <FileText className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-2xl font-bold text-slate-900 tabular-nums">{formatINR(stats.collected)}</div>
+          <div className="text-xs text-slate-500">From verified paid invoices</div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Annual Revenue (12M)"
-          value={kpis.totalRev}
-          formatter={formatINR}
-          icon={<ArrowUpRight className="w-5 h-5" />}
-          tone="emerald"
-          index={0}
-        />
-        <StatCard
-          title="Operating Expenses"
-          value={kpis.totalExp}
-          formatter={formatINR}
-          icon={<ArrowDownRight className="w-5 h-5" />}
-          tone="rose"
-          index={1}
-        />
-        <StatCard
-          title="Platform Net Profit"
-          value={kpis.netProfit}
-          formatter={formatINR}
-          icon={<Wallet className="w-5 h-5" />}
-          tone="indigo"
-          index={2}
-        />
-        <StatCard
-          title="Run-rate ARR"
-          value={kpis.arr}
-          formatter={formatINR}
-          icon={<TrendingUp className="w-5 h-5" />}
-          tone="sky"
-          index={3}
-        />
+      {/* Filters */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+            placeholder="Search invoice, business, plan, or transaction ref..."
+            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value)
+            setPage(1)
+          }}
+          className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+        >
+          <option value="all">All Statuses</option>
+          <option value="Paid">Paid</option>
+          <option value="Trial">Trial</option>
+          <option value="Pending">Pending</option>
+        </select>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-          <h2 className="text-base font-semibold text-slate-900">Monthly Revenue vs Expense</h2>
-          <p className="text-xs text-slate-500 mb-4">12-month SaaS platform trend (INR)</p>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={platformFinance.monthly} margin={{ top: 8, right: 12, left: 6, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="platRev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="platExp" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#F43F5E" stopOpacity={0.18} />
-                    <stop offset="95%" stopColor="#F43F5E" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#64748B' }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) => `₹${Math.round(v / 100000)}L`}
-                />
-                <RechartsTooltip
-                  formatter={(v, name) => [formatINR(v), name]}
-                  contentStyle={{ borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12px' }}
-                />
-                <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#10B981" strokeWidth={2} fill="url(#platRev)" />
-                <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#F43F5E" strokeWidth={2} fill="url(#platExp)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+      {/* Invoices Table */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="askeva-table-head text-xs font-semibold text-slate-700 border-b border-slate-200">
+                <th className="py-3.5 px-4">Invoice #</th>
+                <th className="py-3.5 px-4">Business</th>
+                <th className="py-3.5 px-4">Plan &amp; Cycle</th>
+                <th className="py-3.5 px-4">Amount</th>
+                <th className="py-3.5 px-4">Payment / Due Date</th>
+                <th className="py-3.5 px-4">Transaction Ref</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {paged.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-10 text-center text-slate-500">
+                    No billing records found.
+                  </td>
+                </tr>
+              ) : (
+                paged.map((inv) => (
+                  <tr key={inv.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">{inv.id}</td>
+                    <td className="py-3.5 px-4 font-medium text-slate-800">{inv.business}</td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">{inv.plan} ({inv.cycle})</td>
+                    <td className="py-3.5 px-4 font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                      {formatINR(inv.amount)}
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
+                      <div>Paid: {inv.date}</div>
+                      {inv.dueDate && <div className="text-slate-400">Due: {inv.dueDate}</div>}
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">
+                      {inv.transactionRef || '—'}
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <Badge tone={inv.status === 'Paid' ? 'emerald' : inv.status === 'Trial' ? 'sky' : 'amber'}>
+                        {inv.status}
+                      </Badge>
+                    </td>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Eye className="w-3.5 h-3.5" />}
+                        onClick={() => setViewInvoice(inv)}
+                      >
+                        View Invoice
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
 
-        <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-sm p-6 flex flex-col">
-          <h2 className="text-base font-semibold text-slate-900">Expense Breakdown</h2>
-          <p className="text-xs text-slate-500 mb-2">Monthly cost allocation</p>
-          <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={platformFinance.expenseCategories}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={50}
-                  outerRadius={76}
-                  paddingAngle={3}
-                >
-                  {platformFinance.expenseCategories.map((c, idx) => (
-                    <Cell key={c.name} fill={DONUT_COLORS[idx % DONUT_COLORS.length]} />
-                  ))}
-                </Pie>
-                <RechartsTooltip
-                  formatter={(v) => formatINR(v)}
-                  contentStyle={{ borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12px' }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="space-y-1.5 mt-auto pt-2">
-            {platformFinance.expenseCategories.map((c, idx) => (
-              <div key={c.name} className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-2 text-slate-600">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: DONUT_COLORS[idx % DONUT_COLORS.length] }}
-                  />
-                  {c.name}
-                </span>
-                <span className="font-semibold text-slate-900 tabular-nums">{formatINR(c.value)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <DataTable
-        data={platformFinance.transactions}
-        searchKeys={['description', 'category', 'type']}
-        searchPlaceholder="Search platform ledger..."
-        columns={[
-          {
-            key: 'date',
-            label: 'Date',
-            sortable: true,
-            render: (t) => <span className="text-xs text-slate-500">{formatDate(t.date)}</span>,
-          },
-          { key: 'description', label: 'Description', sortable: true, className: 'font-medium text-slate-900' },
-          { key: 'category', label: 'Category', sortable: true },
-          {
-            key: 'type',
-            label: 'Type',
-            render: (t) => (
-              <Badge tone={t.type === 'income' ? 'emerald' : 'rose'}>
-                {t.type === 'income' ? 'Subscription' : 'Expense'}
-              </Badge>
-            ),
-          },
-          {
-            key: 'status',
-            label: 'Status',
-            render: (t) => (
-              <Badge tone={t.status === 'completed' ? 'sky' : 'amber'} dot>
-                {t.status}
-              </Badge>
-            ),
-          },
-          {
-            key: 'amount',
-            label: 'Amount',
-            sortable: true,
-            render: (t) => (
-              <span
-                className={`font-semibold tabular-nums ${
-                  t.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
-                }`}
-              >
-                {t.type === 'income' ? '+' : '-'}
-                {formatINR(t.amount)}
-              </span>
-            ),
-          },
-        ]}
-      />
-
-      <Drawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        title="Add Platform Expense"
-        subtitle="Record AskEva infrastructure, payroll, or compliance expenditure"
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
-              Cancel
+        <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <span>Showing {paged.length} of {filtered.length} invoice(s)</span>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" disabled={safePage <= 1} onClick={() => setPage((p) => p - 1)}>
+              Previous
             </Button>
-            <Button type="submit" form="add-plat-exp-form">
-              Save Expense
+            <span className="font-medium text-slate-700">Page {safePage} of {totalPages}</span>
+            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+              Next
             </Button>
-          </>
-        }
+          </div>
+        </div>
+      </div>
+
+      {/* View Invoice Modal */}
+      <Modal
+        open={Boolean(viewInvoice)}
+        onClose={() => setViewInvoice(null)}
+        title={viewInvoice ? `Invoice ${viewInvoice.id}` : ''}
       >
-        <form id="add-plat-exp-form" onSubmit={handleAddExpense} className="space-y-4">
-          <Input
-            label="Description"
-            placeholder="e.g., Cloudflare Enterprise WAF"
-            value={desc}
-            onChange={(e) => setDesc(e.target.value)}
-            required
-          />
-          <Select
-            label="Category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            options={['Cloud & Infra', 'Engineering Payroll', 'Sales & Marketing', 'SaaS & Compliance']}
-          />
-          <Input
-            label="Amount (INR)"
-            type="number"
-            min="1"
-            placeholder="25000"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            required
-          />
-        </form>
-      </Drawer>
+        {viewInvoice && (
+          <div className="space-y-3 text-xs">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div className="flex justify-between"><span className="text-slate-500">Business:</span><strong>{viewInvoice.business}</strong></div>
+              <div className="flex justify-between"><span className="text-slate-500">Plan:</span><strong>{viewInvoice.plan} ({viewInvoice.cycle})</strong></div>
+              <div className="flex justify-between"><span className="text-slate-500">Amount:</span><strong>{formatINR(viewInvoice.amount)}</strong></div>
+              <div className="flex justify-between"><span className="text-slate-500">Payment Date:</span><strong>{viewInvoice.date}</strong></div>
+              <div className="flex justify-between"><span className="text-slate-500">Due Date:</span><strong>{viewInvoice.dueDate || '—'}</strong></div>
+              <div className="flex justify-between"><span className="text-slate-500">Transaction Ref:</span><strong className="font-mono">{viewInvoice.transactionRef || '—'}</strong></div>
+              <div className="flex justify-between"><span className="text-slate-500">Status:</span><Badge tone={viewInvoice.status === 'Paid' ? 'emerald' : 'sky'}>{viewInvoice.status}</Badge></div>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Copy, Edit2, MessageSquareText, Plus } from 'lucide-react'
+import { Copy, Edit2, MessageSquareText, MoreVertical, Plus } from 'lucide-react'
 import {
   Badge,
   Button,
+  Dropdown,
   EmptyState,
   Input,
   Modal,
@@ -26,7 +27,6 @@ export default function CannedRepliesPage() {
 
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [copiedId, setCopiedId] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
 
@@ -90,9 +90,7 @@ export default function CannedRepliesPage() {
 
   const handleCopy = (item) => {
     navigator.clipboard?.writeText(item.body)
-    setCopiedId(item.id)
     addToast({ title: 'Template copied', message: item.title, type: 'info' })
-    setTimeout(() => setCopiedId(null), 1600)
   }
 
   if (loading) {
@@ -160,29 +158,34 @@ export default function CannedRepliesPage() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  leftIcon={<Edit2 className="w-3.5 h-3.5" />}
-                  onClick={() => openEdit(item)}
-                >
-                  Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  leftIcon={
-                    copiedId === item.id ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )
+              <div className="flex items-center justify-end pt-2 border-t border-slate-100">
+                <Dropdown
+                  align="right"
+                  trigger={
+                    <button
+                      type="button"
+                      aria-label={`Actions for ${item.title}`}
+                      title="Template actions"
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
                   }
-                  onClick={() => handleCopy(item)}
-                >
-                  {copiedId === item.id ? 'Copied' : 'Copy'}
-                </Button>
+                  items={[
+                    {
+                      key: 'copy',
+                      label: 'Copy Template',
+                      icon: <Copy className="w-3.5 h-3.5" />,
+                      onClick: () => handleCopy(item),
+                    },
+                    {
+                      key: 'edit',
+                      label: 'Edit Template',
+                      icon: <Edit2 className="w-3.5 h-3.5" />,
+                      onClick: () => openEdit(item),
+                    },
+                  ]}
+                />
               </div>
             </div>
           ))}

@@ -20,6 +20,7 @@ export default function FeedbackPage() {
   const navigate = useNavigate()
   const currentUser = useAuthStore((s) => s.currentUser)
   const tickets = useTicketStore((s) => s.tickets)
+  const customerApproveReview = useTicketStore((s) => s.customerApproveReview)
   const submitFeedback = useTicketStore((s) => s.submitFeedback)
   const addToast = useToastStore((s) => s.addToast)
 
@@ -56,6 +57,10 @@ export default function FeedbackPage() {
   }
 
   const handleSubmitRating = (ticketId) => {
+    const target = tickets.find((t) => t.id === ticketId)
+    if (target?.status === 'resolved') {
+      customerApproveReview(ticketId, currentUser)
+    }
     const draft = getDraft(ticketId)
     submitFeedback(ticketId, { rating: draft.rating, comment: draft.comment }, currentUser)
     setJustRatedIds((prev) => [...prev, ticketId])

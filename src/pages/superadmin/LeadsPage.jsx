@@ -1,389 +1,510 @@
-import { useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  DndContext,
-  DragOverlay,
-  PointerSensor,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core'
-import { CSS } from '@dnd-kit/utilities'
-import { Building2, Mail, Phone, Plus } from 'lucide-react'
+  ArrowRightCircle,
+  CheckCircle2,
+  Edit3,
+  Eye,
+  MoreVertical,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react'
 import {
   Badge,
   Button,
-  ConfettiCheck,
-  Drawer,
+  ConfirmDialog,
+  Dropdown,
   Input,
   Modal,
   Select,
-  Skeleton,
   Textarea,
 } from '@/components/ui'
-import { useFinanceStore } from '@/store/financeStore'
-import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { formatINR } from '@/utils/formatters'
+import { usePlatformStore } from '@/store/platformStore'
+import { formatDate } from '@/utils/formatters'
 
-const STAGES = [
-  { key: 'Lead', borderTop: 'border-t-blue-500' },
-  { key: 'Demo', borderTop: 'border-t-sky-500' },
-  { key: 'Negotiation', borderTop: 'border-t-amber-500' },
-  { key: 'Won', borderTop: 'border-t-emerald-500' },
-  { key: 'Lost', borderTop: 'border-t-rose-400' },
-]
+const LEAD_STATUSES = ['New', 'Contacted', 'Qualified', 'Converted', 'Lost']
+const LEAD_SOURCES = ['Website Demo', 'Referral', 'Outbound', 'Partner', 'Inbound Email']
+const PAGE_SIZE = 6
 
-function LeadCard({ lead, isOverlay = false }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: lead.id,
-    data: { lead },
-    disabled: isOverlay,
-  })
-  const style = transform ? { transform: CSS.Translate.toString(transform) } : undefined
-
-  return (
-    <div
-      ref={isOverlay ? undefined : setNodeRef}
-      style={style}
-      {...(isOverlay ? {} : listeners)}
-      {...(isOverlay ? {} : attributes)}
-      className={cn(
-        'bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-2 select-none cursor-grab active:cursor-grabbing hover:border-brand-300',
-        isDragging && 'opacity-40',
-        isOverlay && 'shadow-xl ring-2 ring-brand-500 rotate-[1.5deg]'
-      )}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-semibold text-slate-900 leading-snug">
-          {lead.companyName}
-        </span>
-        <Badge tone={lead.plan === 'Enterprise' ? 'purple' : lead.plan === 'Pro' ? 'indigo' : 'slate'}>
-          {lead.plan}
-        </Badge>
-      </div>
-      <div className="text-xs text-slate-600">{lead.contactName}</div>
-      <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
-        <span className="font-semibold text-emerald-700 tabular-nums">{formatINR(lead.value)}</span>
-        <span className="text-slate-400">{lead.ownerName}</span>
-      </div>
-    </div>
-  )
-}
-
-function LeadColumn({ stage, leads }) {
-  const { isOver, setNodeRef } = useDroppable({ id: stage.key })
-  const totalValue = leads.reduce((sum, l) => sum + l.value, 0)
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        'rounded-xl bg-slate-100/75 border border-slate-200 border-t-4 min-h-[480px] flex flex-col transition-colors',
-        stage.borderTop,
-        isOver && 'ring-2 ring-brand-400 bg-brand-50/40'
-      )}
-    >
-      <div className="px-3.5 py-3 border-b border-slate-200/80 space-y-1">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-800 uppercase tracking-wider">
-            {stage.key}
-          </span>
-          <Badge tone="slate">{leads.length}</Badge>
-        </div>
-        <div className="text-xs font-semibold text-slate-600 tabular-nums">
-          {formatINR(totalValue)}
-        </div>
-      </div>
-
-      <div className="p-2.5 space-y-2.5 flex-1">
-        {leads.length === 0 ? (
-          <div className="h-24 rounded-lg border border-dashed border-slate-300/80 flex items-center justify-center text-xs text-slate-400">
-            Drop lead here
-          </div>
-        ) : (
-          leads.map((l) => <LeadCard key={l.id} lead={l} />)
-        )}
-      </div>
-    </div>
-  )
+const STATUS_TONE = {
+  New: 'sky',
+  Contacted: 'amber',
+  Qualified: 'indigo',
+  Converted: 'emerald',
+  Lost: 'rose',
 }
 
 export default function LeadsPage() {
-  const leads = useFinanceStore((s) => s.leads)
-  const addLead = useFinanceStore((s) => s.addLead)
-  const moveLeadStage = useFinanceStore((s) => s.moveLeadStage)
-  const createCompany = useUserStore((s) => s.createCompany)
+  const leads = usePlatformStore((s) => s.leads)
+  const plans = usePlatformStore((s) => s.plans)
+  const addLead = usePlatformStore((s) => s.addLead)
+  const updateLead = usePlatformStore((s) => s.updateLead)
+  const deleteLead = usePlatformStore((s) => s.deleteLead)
+  const convertLeadToTenant = usePlatformStore((s) => s.convertLeadToTenant)
 
-  const [loading, setLoading] = useState(true)
-  const [activeDragLead, setActiveDragLead] = useState(null)
-  const [addModalOpen, setAddModalOpen] = useState(false)
-  const [wonLead, setWonLead] = useState(null)
-  const [onboardOpen, setOnboardOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [sourceFilter, setSourceFilter] = useState('all')
+  const [page, setPage] = useState(1)
 
-  // Add Lead form
-  const [companyName, setCompanyName] = useState('')
-  const [contactName, setContactName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
-  const [plan, setPlan] = useState('Pro')
-  const [value, setValue] = useState('149000')
-  const [notes, setNotes] = useState('')
+  const [addOpen, setAddOpen] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [form, setForm] = useState({
+    businessName: '',
+    contactPerson: '',
+    email: '',
+    phone: '',
+    leadSource: 'Website Demo',
+    status: 'New',
+    followUpDate: '',
+    remarks: '',
+  })
 
-  // Onboard from Won Lead
-  const [onboardError, setOnboardError] = useState('')
+  const [viewTarget, setViewTarget] = useState(null)
+  const [editTarget, setEditTarget] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [convertTarget, setConvertTarget] = useState(null)
+  const [convertPlanId, setConvertPlanId] = useState(plans[1]?.id || 'plan-growth')
+  const [convertError, setConvertError] = useState('')
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
-  )
-
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 400)
-    return () => clearTimeout(timer)
-  }, [])
-
-  const handleDragStart = (event) => {
-    setActiveDragLead(event.active.data.current?.lead || null)
-  }
-
-  const handleDragEnd = (event) => {
-    setActiveDragLead(null)
-    const { active, over } = event
-    if (!over) return
-    const lead = active.data.current?.lead
-    if (!lead || lead.stage === over.id) return
-    moveLeadStage(lead.id, over.id)
-    if (over.id === 'Won') {
-      setWonLead(lead)
-    }
-  }
-
-  const handleAddLead = (e) => {
-    e.preventDefault()
-    if (!companyName.trim() || !contactName.trim() || !email.trim()) return
-    addLead({ companyName, contactName, email, phone, plan, value, stage: 'Lead', notes })
-    setAddModalOpen(false)
-    setCompanyName('')
-    setContactName('')
-    setEmail('')
-    setPhone('')
-    setNotes('')
-  }
-
-  const handleCreateCompanyFromLead = (e) => {
-    e.preventDefault()
-    if (!wonLead) return
-    const res = createCompany({
-      name: wonLead.companyName,
-      plan: wonLead.plan,
-      adminName: wonLead.contactName,
-      adminEmail: wonLead.email,
-      purchaseAmount: wonLead.value,
-      startDate: new Date().toISOString().slice(0, 10),
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return (leads || []).filter((l) => {
+      if (statusFilter !== 'all' && l.status !== statusFilter) return false
+      if (sourceFilter !== 'all' && l.leadSource !== sourceFilter) return false
+      if (!q) return true
+      return (
+        l.businessName.toLowerCase().includes(q) ||
+        l.contactPerson.toLowerCase().includes(q) ||
+        l.email.toLowerCase().includes(q)
+      )
     })
+  }, [leads, search, statusFilter, sourceFilter])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+
+  const handleAdd = (e) => {
+    e.preventDefault()
+    setFormError('')
+    const res = addLead(form)
     if (!res.ok) {
-      setOnboardError(res.error)
+      setFormError(res.error)
       return
     }
-    setOnboardOpen(false)
-    setWonLead(null)
-    setOnboardError('')
+    setForm({
+      businessName: '',
+      contactPerson: '',
+      email: '',
+      phone: '',
+      leadSource: 'Website Demo',
+      status: 'New',
+      followUpDate: '',
+      remarks: '',
+    })
+    setAddOpen(false)
   }
 
-  if (loading) {
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4">
-        {STAGES.map((s) => (
-          <Skeleton key={s.key} className="h-[460px] rounded-xl" />
-        ))}
-      </div>
-    )
+  const handleEditSave = (e) => {
+    e.preventDefault()
+    if (!editTarget) return
+    updateLead(editTarget.id, editTarget)
+    setEditTarget(null)
+  }
+
+  const handleConvert = (e) => {
+    e.preventDefault()
+    if (!convertTarget) return
+    setConvertError('')
+    const res = convertLeadToTenant(convertTarget.id, { planId: convertPlanId })
+    if (!res.ok) {
+      setConvertError(res.error)
+      return
+    }
+    setConvertTarget(null)
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Sales Leads Pipeline</h1>
-          <p className="text-sm text-slate-600 mt-0.5">
-            Drag deals across stages. Dropping a lead into <strong>Won</strong> launches instant company onboarding.
+          <div className="text-xs text-slate-500 mb-1">
+            Super Admin <span className="mx-1.5 text-slate-300">/</span>{' '}
+            <span className="text-slate-800 font-medium">Leads Pipeline</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            SaaS Leads Pipeline
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Track inbound organization leads and convert qualified businesses into 14-day trial tenants
           </p>
         </div>
-        <Button leftIcon={<Plus className="w-4 h-4" />} onClick={() => setAddModalOpen(true)}>
+
+        <Button
+          leftIcon={<Plus className="w-4 h-4" />}
+          onClick={() => {
+            setFormError('')
+            setAddOpen(true)
+          }}
+        >
           Add Lead
         </Button>
       </div>
 
-      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4 items-start">
-          {STAGES.map((stage) => (
-            <LeadColumn
-              key={stage.key}
-              stage={stage}
-              leads={leads.filter((l) => l.stage === stage.key)}
-            />
+      {/* Filters */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+            placeholder="Search business, contact, or email..."
+            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value)
+            setPage(1)
+          }}
+          className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+        >
+          <option value="all">All Statuses</option>
+          {LEAD_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
           ))}
+        </select>
+        <select
+          value={sourceFilter}
+          onChange={(e) => {
+            setSourceFilter(e.target.value)
+            setPage(1)
+          }}
+          className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+        >
+          <option value="all">All Sources</option>
+          {LEAD_SOURCES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="askeva-table-head text-xs font-semibold text-slate-700 border-b border-slate-200">
+                <th className="py-3.5 px-5">Business</th>
+                <th className="py-3.5 px-5">Contact Person</th>
+                <th className="py-3.5 px-5">Source</th>
+                <th className="py-3.5 px-5">Status</th>
+                <th className="py-3.5 px-5">Follow-Up</th>
+                <th className="py-3.5 px-5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {paged.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-slate-500">
+                    No leads match your filters.
+                  </td>
+                </tr>
+              ) : (
+                paged.map((l) => (
+                  <tr key={l.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3.5 px-5">
+                      <div className="font-semibold text-slate-900 text-sm">{l.businessName}</div>
+                      <div className="text-slate-500 truncate max-w-[220px]">{l.remarks || '—'}</div>
+                    </td>
+                    <td className="py-3.5 px-5">
+                      <div className="font-medium text-slate-900">{l.contactPerson}</div>
+                      <div className="text-slate-500">
+                        {l.email} {l.phone ? `· ${l.phone}` : ''}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-5 text-slate-700">{l.leadSource}</td>
+                    <td className="py-3.5 px-5">
+                      <Badge tone={STATUS_TONE[l.status] || 'slate'}>{l.status}</Badge>
+                    </td>
+                    <td className="py-3.5 px-5 text-slate-600 whitespace-nowrap">
+                      {l.followUpDate ? formatDate(l.followUpDate) : '—'}
+                    </td>
+                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <Dropdown
+                        trigger={
+                          <button
+                            type="button"
+                            aria-label={`Actions for ${l.businessName}`}
+                            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 cursor-pointer"
+                          >
+                            <MoreVertical className="w-4 h-4" />
+                          </button>
+                        }
+                        items={[
+                          {
+                            label: 'View Lead',
+                            icon: <Eye className="w-4 h-4" />,
+                            onClick: () => setViewTarget(l),
+                          },
+                          {
+                            label: 'Edit Lead',
+                            icon: <Edit3 className="w-4 h-4" />,
+                            onClick: () => setEditTarget({ ...l }),
+                          },
+                          !l.convertedTenantId && {
+                            label: 'Convert to Tenant',
+                            icon: <ArrowRightCircle className="w-4 h-4" />,
+                            onClick: () => {
+                              setConvertError('')
+                              setConvertTarget(l)
+                            },
+                          },
+                          { divider: true },
+                          {
+                            label: 'Delete Lead',
+                            icon: <Trash2 className="w-4 h-4" />,
+                            danger: true,
+                            onClick: () => setDeleteTarget(l),
+                          },
+                        ].filter(Boolean)}
+                      />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
 
-        <DragOverlay>
-          {activeDragLead ? <LeadCard lead={activeDragLead} isOverlay /> : null}
-        </DragOverlay>
-      </DndContext>
+        {/* Pagination */}
+        <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <span>
+            Showing {paged.length} of {filtered.length} lead(s)
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </Button>
+            <span className="font-medium text-slate-700">
+              Page {safePage} of {totalPages}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      </div>
 
       {/* Add Lead Modal */}
-      <Modal
-        open={addModalOpen}
-        onClose={() => setAddModalOpen(false)}
-        title="Add Sales Lead"
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setAddModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="add-lead-form">
-              Add Lead
-            </Button>
-          </>
-        }
-      >
-        <form id="add-lead-form" onSubmit={handleAddLead} className="space-y-4">
-          <Input
-            label="Prospect Company"
-            placeholder="e.g., Horizon FinTech"
-            value={companyName}
-            onChange={(e) => setCompanyName(e.target.value)}
-            required
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add SaaS Lead">
+        <form onSubmit={handleAdd} className="space-y-4">
+          {formError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+              {formError}
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Contact Name"
-              placeholder="e.g., Rajeshwar Rao"
-              value={contactName}
-              onChange={(e) => setContactName(e.target.value)}
+              label="Business Name"
+              value={form.businessName}
+              onChange={(e) => setForm({ ...form, businessName: e.target.value })}
               required
             />
+            <Input
+              label="Contact Person"
+              value={form.contactPerson}
+              onChange={(e) => setForm({ ...form, contactPerson: e.target.value })}
+              required
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Email"
               type="email"
-              placeholder="contact@prospect.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
               required
             />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Input
               label="Phone"
-              placeholder="+91 98200 12345"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Select
+              label="Lead Source"
+              value={form.leadSource}
+              onChange={(e) => setForm({ ...form, leadSource: e.target.value })}
+              options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))}
             />
             <Select
-              label="Target Plan"
-              value={plan}
-              onChange={(e) => {
-                const p = e.target.value
-                setPlan(p)
-                setValue(p === 'Enterprise' ? '360000' : p === 'Pro' ? '149000' : '54000')
-              }}
-              options={['Basic', 'Pro', 'Enterprise']}
+              label="Status"
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value })}
+              options={LEAD_STATUSES.filter((s) => s !== 'Converted').map((s) => ({ value: s, label: s }))}
             />
             <Input
-              label="Deal Value (INR)"
-              type="number"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              required
+              label="Follow-Up Date"
+              type="date"
+              value={form.followUpDate}
+              onChange={(e) => setForm({ ...form, followUpDate: e.target.value })}
             />
           </div>
           <Textarea
-            label="Notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            label="Remarks"
+            value={form.remarks}
+            onChange={(e) => setForm({ ...form, remarks: e.target.value })}
             rows={2}
           />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit">
+              Save Lead
+            </Button>
+          </div>
         </form>
       </Modal>
 
-      {/* Deal Won Celebration Modal */}
-      <Modal
-        open={Boolean(wonLead) && !onboardOpen}
-        onClose={() => setWonLead(null)}
-        size="sm"
-      >
-        <div className="text-center space-y-4 py-2">
-          <ConfettiCheck size="lg" />
-          <div className="space-y-1">
-            <Badge tone="emerald">Deal Won</Badge>
-            <h3 className="text-lg font-semibold text-slate-900 pt-1">
-              {wonLead?.companyName} closed!
-            </h3>
-            <p className="text-sm text-slate-600">
-              {wonLead?.plan} Plan · <strong>{formatINR(wonLead?.value)}</strong>
-            </p>
+      {/* View Lead Modal */}
+      <Modal open={Boolean(viewTarget)} onClose={() => setViewTarget(null)} title={viewTarget?.businessName || 'Lead Details'}>
+        {viewTarget && (
+          <div className="space-y-2.5 text-xs">
+            <div><span className="text-slate-400">Contact Person:</span> <strong>{viewTarget.contactPerson}</strong></div>
+            <div><span className="text-slate-400">Email:</span> <strong>{viewTarget.email}</strong></div>
+            <div><span className="text-slate-400">Phone:</span> <strong>{viewTarget.phone || '—'}</strong></div>
+            <div><span className="text-slate-400">Source:</span> <strong>{viewTarget.leadSource}</strong></div>
+            <div><span className="text-slate-400">Status:</span> <strong>{viewTarget.status}</strong></div>
+            <div><span className="text-slate-400">Follow-up:</span> <strong>{viewTarget.followUpDate || '—'}</strong></div>
+            <div><span className="text-slate-400">Remarks:</span> <p className="mt-1 text-slate-700">{viewTarget.remarks || '—'}</p></div>
           </div>
-          <div className="flex flex-col gap-2 pt-2">
-            <Button
-              leftIcon={<Building2 className="w-4 h-4" />}
-              onClick={() => {
-                setOnboardError('')
-                setOnboardOpen(true)
-              }}
-            >
-              Create Company from This Lead
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setWonLead(null)}>
-              Maybe Later
-            </Button>
-          </div>
-        </div>
+        )}
       </Modal>
 
-      {/* Pre-filled Onboarding Drawer */}
-      <Drawer
-        open={onboardOpen}
-        onClose={() => setOnboardOpen(false)}
-        title="Onboard Won Lead"
-        subtitle="Confirm tenant details to provision workspace and admin account."
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setOnboardOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="onboard-lead-form">
-              Provision Company
-            </Button>
-          </>
-        }
-      >
-        {wonLead && (
-          <form id="onboard-lead-form" onSubmit={handleCreateCompanyFromLead} className="space-y-4">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-              <div className="font-semibold text-slate-900 text-sm">{wonLead.companyName}</div>
-              <div className="flex items-center gap-2 text-slate-600">
-                <Mail className="w-3.5 h-3.5" /> {wonLead.email}
-              </div>
-              <div className="flex items-center gap-2 text-slate-600">
-                <Phone className="w-3.5 h-3.5" /> {wonLead.phone}
-              </div>
-              <div className="pt-1 flex items-center gap-2">
-                <Badge tone="indigo">{wonLead.plan} Plan</Badge>
-                <span className="font-semibold text-emerald-700">{formatINR(wonLead.value)}</span>
-              </div>
+      {/* Edit Lead Modal */}
+      <Modal open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title="Edit Lead">
+        {editTarget && (
+          <form onSubmit={handleEditSave} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Business Name"
+                value={editTarget.businessName}
+                onChange={(e) => setEditTarget({ ...editTarget, businessName: e.target.value })}
+                required
+              />
+              <Input
+                label="Contact Person"
+                value={editTarget.contactPerson}
+                onChange={(e) => setEditTarget({ ...editTarget, contactPerson: e.target.value })}
+                required
+              />
             </div>
-            <p className="text-xs text-slate-600">
-              Primary admin <strong>{wonLead.contactName}</strong> ({wonLead.email}) will be created automatically.
-            </p>
-            {onboardError && (
-              <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">
-                {onboardError}
-              </p>
-            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Select
+                label="Source"
+                value={editTarget.leadSource}
+                onChange={(e) => setEditTarget({ ...editTarget, leadSource: e.target.value })}
+                options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))}
+              />
+              <Select
+                label="Status"
+                value={editTarget.status}
+                onChange={(e) => setEditTarget({ ...editTarget, status: e.target.value })}
+                options={LEAD_STATUSES.map((s) => ({ value: s, label: s }))}
+              />
+              <Input
+                label="Follow-Up Date"
+                type="date"
+                value={editTarget.followUpDate || ''}
+                onChange={(e) => setEditTarget({ ...editTarget, followUpDate: e.target.value })}
+              />
+            </div>
+            <Textarea
+              label="Remarks"
+              value={editTarget.remarks || ''}
+              onChange={(e) => setEditTarget({ ...editTarget, remarks: e.target.value })}
+              rows={2}
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" type="button" onClick={() => setEditTarget(null)}>
+                Cancel
+              </Button>
+              <Button variant="primary" type="submit">
+                Update Lead
+              </Button>
+            </div>
           </form>
         )}
-      </Drawer>
+      </Modal>
+
+      {/* Convert Qualified Lead to Tenant Modal */}
+      <Modal
+        open={Boolean(convertTarget)}
+        onClose={() => setConvertTarget(null)}
+        title="Convert Lead to 14-Day Trial Tenant"
+        description={`Onboard ${convertTarget?.businessName} and create Business Owner login for ${convertTarget?.email}.`}
+      >
+        {convertTarget && (
+          <form onSubmit={handleConvert} className="space-y-4">
+            {convertError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                {convertError}
+              </div>
+            )}
+            <Select
+              label="Select Initial 14-Day Trial Plan"
+              value={convertPlanId}
+              onChange={(e) => setConvertPlanId(e.target.value)}
+              options={plans.map((p) => ({ value: p.id, label: p.name }))}
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" type="button" onClick={() => setConvertTarget(null)}>
+                Cancel
+              </Button>
+              <Button variant="primary" type="submit" leftIcon={<CheckCircle2 className="w-4 h-4" />}>
+                Convert &amp; Onboard
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Delete Lead Confirmation */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deleteLead(deleteTarget.id)
+          setDeleteTarget(null)
+        }}
+        title={`Delete lead ${deleteTarget?.businessName}?`}
+        description="This action cannot be undone."
+        confirmLabel="Delete Lead"
+        variant="danger"
+      />
     </div>
   )
 }
