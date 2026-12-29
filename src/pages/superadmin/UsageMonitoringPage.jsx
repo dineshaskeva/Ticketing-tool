@@ -1,80 +1,75 @@
 import { useMemo, useState } from 'react'
 import { AlertCircle, AlertTriangle, CheckCircle2, Search } from 'lucide-react'
 import { Badge } from '@/components/ui'
-import { normalizeRole } from '@/services/permissions'
+import { isAgentRole, normalizeRole } from '@/services/permissions'
 import { getTrialStatus } from '@/services/tenantService'
 import { usePlatformStore } from '@/store/platformStore'
+import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
+import { cn } from '@/utils/cn'
 
 export default function UsageMonitoringPage() {
   const tenants = usePlatformStore((s) => s.tenants)
   const plans = usePlatformStore((s) => s.plans)
-  const moduleUsage = usePlatformStore((s) => s.moduleUsage)
   const users = useUserStore((s) => s.users)
+  const tickets = useTicketStore((s) => s.tickets)
 
+  const [activeTab, setActiveTab] = useState('subscriptions') // subscriptions | trials
   const [search, setSearch] = useState('')
   const [alertFilter, setAlertFilter] = useState('all')
 
+  const allRows = useMemo(() => {
+    return tenants.map((t) => {
+      const plan = plans.find((p) => p.id === t.planId) || plans[0]
+      const trial = getTrialStatus(t)
+      const isTrialAccount = t.status === 'trial' || trial.isTrial || trial.isExpired
+
+      const tenantUsers = users.filter((u) => u.companyId === t.id && u.status === 'active')
+      const agents = tenantUsers.filter((u) => isAgentRole(normalizeRole(u.role, u.tier))).length
+      const managers = tenantUsers.filter((u) => normalizeRole(u.role, u.tier) === 'MANAGER').length
+      const customers = tenantUsers.filter((u) => normalizeRole(u.role, u.tier) === 'CUSTOMER').length
+
+      const tenantTicketsCount = tickets.filter((tk) => tk.companyId === t.id).length
+      const maxTicketsPerMonth = plan?.maxTicketsPerMonth || t.maxTicketsPerMonth || 1000
+      const maxAgents = plan?.maxAgents || t.maxAgents || 15
+
+      const ticketPct = Math.round((tenantTicketsCount / Math.max(1, maxTicketsPerMonth)) * 100)
+
+      const alertState =
+        ticketPct >= 100 ? 'Quota Exceeded' : ticketPct >= 80 ? 'Near Limit' : 'Healthy'
+
+      return {
+        t,
+        plan,
+        trial,
+        isTrialAccount,
+        agents,
+        managers,
+        customers,
+        tenantTicketsCount,
+        maxTicketsPerMonth,
+        maxAgents,
+        quotaPct: Math.min(100, ticketPct),
+        alertState,
+      }
+    })
+  }, [tenants, plans, users, tickets])
+
+  const tabCounts = useMemo(() => ({
+    subscriptions: allRows.filter((r) => !r.isTrialAccount).length,
+    trials: allRows.filter((r) => r.isTrialAccount).length,
+  }), [allRows])
+
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return tenants
-      .map((t) => {
-        const plan = plans.find((p) => p.id === t.planId) || plans[0]
-        const trial = getTrialStatus(t)
-        const tenantUsers = users.filter((u) => u.companyId === t.id && u.status === 'active')
-        const l1Agents = tenantUsers.filter((u) => normalizeRole(u.role, u.tier) === 'L1_AGENT').length
-        const l2Agents = tenantUsers.filter((u) => normalizeRole(u.role, u.tier) === 'L2_AGENT').length
-        const totalAgents = l1Agents + l2Agents
-        const managers = tenantUsers.filter((u) => normalizeRole(u.role, u.tier) === 'MANAGER').length
-
-        const enabledModules = plan?.enabledModules || []
-        const tenantModUsage = moduleUsage?.[t.id] || {}
-        const trackedModulesCount = Object.keys(tenantModUsage).length
-        const totalModuleAccesses = Object.values(tenantModUsage).reduce(
-          (sum, entry) => sum + (entry?.count || 0),
-          0
-        )
-
-        const maxAgents = plan?.maxAgents || t.maxAgents || 15
-        const maxDepts = plan?.maxDepartments || t.maxDepartments || 5
-        const maxQueues = plan?.maxQueues || t.maxQueues || 5
-        const departmentsUsed = t.departmentsUsed || 1
-        const queuesUsed = t.queuesUsed || 1
-
-        const agentPct = Math.round((totalAgents / Math.max(1, maxAgents)) * 100)
-        const deptPct = Math.round((departmentsUsed / Math.max(1, maxDepts)) * 100)
-        const peak = Math.max(agentPct, deptPct)
-
-        const alertState =
-          peak >= 100 ? 'Quota Exceeded' : peak >= 80 ? 'Near Limit' : 'Healthy'
-
-        return {
-          t,
-          plan,
-          trial,
-          l1Agents,
-          l2Agents,
-          totalAgents,
-          managers,
-          maxAgents,
-          availableAgents: Math.max(0, maxAgents - totalAgents),
-          enabledModules,
-          trackedModulesCount,
-          totalModuleAccesses,
-          departmentsUsed,
-          maxDepts,
-          queuesUsed,
-          maxQueues,
-          agentPct: Math.min(100, agentPct),
-          alertState,
-        }
-      })
-      .filter((r) => {
-        if (alertFilter !== 'all' && r.alertState !== alertFilter) return false
-        if (!q) return true
-        return r.t.name.toLowerCase().includes(q) || (r.plan?.name || '').toLowerCase().includes(q)
-      })
-  }, [tenants, plans, users, moduleUsage, search, alertFilter])
+    return allRows.filter((r) => {
+      if (activeTab === 'subscriptions' && r.isTrialAccount) return false
+      if (activeTab === 'trials' && !r.isTrialAccount) return false
+      if (alertFilter !== 'all' && r.alertState !== alertFilter) return false
+      if (!q) return true
+      return r.t.name.toLowerCase().includes(q) || (r.plan?.name || '').toLowerCase().includes(q)
+    })
+  }, [allRows, activeTab, alertFilter, search])
 
   const warningCount = rows.filter((r) => r.alertState !== 'Healthy').length
 
@@ -89,8 +84,30 @@ export default function UsageMonitoringPage() {
           Usage Monitoring
         </h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Monitor enabled modules, recorded module activity, active Managers, L1/L2 agents, and plan quotas
+          Monitor subscription and trial usage across businesses, logins, tickets, and quota limits
         </p>
+      </div>
+
+      {/* Subscriptions / Trials Tabs */}
+      <div className="flex items-center gap-6 border-b border-slate-200">
+        {[
+          { key: 'subscriptions', label: `Subscriptions (${tabCounts.subscriptions})` },
+          { key: 'trials', label: `Trials (${tabCounts.trials})` },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
+            className={cn(
+              'pb-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer',
+              activeTab === tab.key
+                ? 'border-brand-600 text-brand-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900'
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Warning Alert Banner */}
@@ -125,95 +142,89 @@ export default function UsageMonitoringPage() {
         </select>
       </div>
 
-      {/* Quota Table */}
+      {/* Tabular Usage Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="askeva-table-head text-xs font-semibold text-slate-700 border-b border-slate-200">
-                <th className="py-3.5 px-4">Business &amp; Plan</th>
-                <th className="py-3.5 px-4">Trial / Sub Status</th>
-                <th className="py-3.5 px-4">Active Managers / L1 / L2</th>
-                <th className="py-3.5 px-4">Enabled Modules &amp; Usage</th>
-                <th className="py-3.5 px-4 min-w-[180px]">Agent Quota vs Limit</th>
-                <th className="py-3.5 px-4">Depts / Queues</th>
-                <th className="py-3.5 px-4">Quota Status</th>
+                <th className="py-3.5 px-4">Business</th>
+                <th className="py-3.5 px-4">Plan</th>
+                <th className="py-3.5 px-4">Customers / Agents / Managers</th>
+                <th className="py-3.5 px-4">Tickets (Plan-wise)</th>
+                <th className="py-3.5 px-4 min-w-[200px]">Quota Limit</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
-              {rows.map((r) => (
-                <tr key={r.t.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-4 px-4">
-                    <div className="font-semibold text-slate-900 text-sm">{r.t.name}</div>
-                    <div className="text-slate-500 mt-0.5">{r.plan?.name || r.t.plan} Plan</div>
-                  </td>
-                  <td className="py-4 px-4 whitespace-nowrap">
-                    <Badge tone={r.trial.isExpired ? 'amber' : r.trial.isTrial ? 'sky' : 'emerald'}>
-                      {r.trial.isExpired
-                        ? 'Expired Trial'
-                        : r.trial.isTrial
-                        ? `Trial (${r.trial.daysRemaining}d left)`
-                        : r.t.status === 'active'
-                        ? 'Active Subscription'
-                        : 'Suspended'}
-                    </Badge>
-                  </td>
-                  <td className="py-4 px-4 text-slate-700 space-y-0.5 whitespace-nowrap">
-                    <div>
-                      <strong>{r.managers}</strong> Manager · <strong>{r.l1Agents}</strong> L1 ·{' '}
-                      <strong>{r.l2Agents}</strong> L2
-                    </div>
-                    <div className="text-slate-500">Total active agents: {r.totalAgents}</div>
-                  </td>
-                  <td className="py-4 px-4">
-                    <div className="font-medium text-slate-800">
-                      {r.enabledModules.length} modules enabled
-                    </div>
-                    <div className="text-slate-500 mt-0.5">
-                      {r.totalModuleAccesses > 0
-                        ? `${r.totalModuleAccesses} session(s) across ${r.trackedModulesCount} module(s)`
-                        : 'Module activity: Not recorded yet'}
-                    </div>
-                  </td>
-                  <td className="py-4 px-4">
-                    <div className="font-medium text-slate-800 tabular-nums">
-                      {r.totalAgents} / {r.maxAgents} ({r.availableAgents} avail)
-                    </div>
-                    <div className="flex items-center gap-2 mt-1.5">
-                      <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            r.agentPct >= 100 ? 'bg-rose-500' : r.agentPct >= 80 ? 'bg-amber-500' : 'bg-[#28a735]'
-                          }`}
-                          style={{ width: `${Math.max(4, r.agentPct)}%` }}
-                        />
-                      </div>
-                      <span className="text-[11px] font-medium text-slate-600 tabular-nums w-8 text-right">
-                        {r.agentPct}%
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-4 px-4 whitespace-nowrap text-slate-700">
-                    <div>{r.departmentsUsed}/{r.maxDepts} depts</div>
-                    <div className="text-slate-500">{r.queuesUsed}/{r.maxQueues} queues</div>
-                  </td>
-                  <td className="py-4 px-4 whitespace-nowrap">
-                    {r.alertState === 'Quota Exceeded' ? (
-                      <Badge tone="rose">
-                        <AlertTriangle className="w-3 h-3 mr-1 inline" /> Quota Exceeded
-                      </Badge>
-                    ) : r.alertState === 'Near Limit' ? (
-                      <Badge tone="amber">
-                        <AlertCircle className="w-3 h-3 mr-1 inline" /> Near Limit
-                      </Badge>
-                    ) : (
-                      <Badge tone="emerald">
-                        <CheckCircle2 className="w-3 h-3 mr-1 inline" /> Healthy
-                      </Badge>
-                    )}
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-slate-500">
+                    No {activeTab} records match your filters.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                rows.map((r) => (
+                  <tr key={r.t.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-4 px-4">
+                      <div className="font-semibold text-slate-900 text-sm">{r.t.name}</div>
+                    </td>
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      {r.isTrialAccount ? (
+                        <Badge tone="sky">
+                          14-Day Trial ({r.trial.daysRemaining}d left)
+                        </Badge>
+                      ) : (
+                        <Badge tone="emerald">{r.plan?.name || r.t.plan}</Badge>
+                      )}
+                    </td>
+                    <td className="py-4 px-4 text-slate-700 whitespace-nowrap">
+                      <strong>{r.customers}</strong> Customers · <strong>{r.agents}</strong> Agents ·{' '}
+                      <strong>{r.managers}</strong> Manager
+                    </td>
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <span className="font-semibold text-slate-900">
+                        {r.tenantTicketsCount}
+                      </span>{' '}
+                      <span className="text-slate-500">/ {r.maxTicketsPerMonth}</span>
+                    </td>
+                    <td className="py-4 px-4">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-700">
+                            {r.tenantTicketsCount}/{r.maxTicketsPerMonth} tickets ({r.quotaPct}%)
+                          </span>
+                          <Badge
+                            tone={
+                              r.alertState === 'Quota Exceeded'
+                                ? 'rose'
+                                : r.alertState === 'Near Limit'
+                                ? 'amber'
+                                : 'emerald'
+                            }
+                          >
+                            {r.alertState === 'Healthy' && <CheckCircle2 className="w-3 h-3 mr-1 inline" />}
+                            {r.alertState === 'Near Limit' && <AlertTriangle className="w-3 h-3 mr-1 inline" />}
+                            {r.alertState === 'Quota Exceeded' && <AlertCircle className="w-3 h-3 mr-1 inline" />}
+                            {r.alertState}
+                          </Badge>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              r.quotaPct >= 100
+                                ? 'bg-rose-500'
+                                : r.quotaPct >= 80
+                                ? 'bg-amber-500'
+                                : 'bg-brand-600'
+                            }`}
+                            style={{ width: `${Math.max(4, r.quotaPct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

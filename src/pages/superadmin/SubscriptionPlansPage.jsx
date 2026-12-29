@@ -1,24 +1,58 @@
 import { useState } from 'react'
-import { CheckCircle2, Edit3, GitBranch, Power, XCircle } from 'lucide-react'
+import { Check, CheckCircle2, Edit3, Plus, Power, XCircle } from 'lucide-react'
 import { Badge, Button, ConfirmDialog, Input, Modal } from '@/components/ui'
 import { DEFAULT_INTEGRATIONS, DEFAULT_TICKETING_MODULES, usePlatformStore } from '@/store/platformStore'
 import { cn } from '@/utils/cn'
 import { formatINR } from '@/utils/formatters'
 
-const EDIT_TABS = [
-  { key: 'basics', label: 'Basics & Pricing' },
-  { key: 'limits', label: 'Limits' },
-  { key: 'modules', label: 'Modules' },
-  { key: 'integrations', label: 'Integrations' },
+const MODULE_GROUPS = [
+  {
+    title: 'TICKET OPERATIONS',
+    items: [
+      'Ticket Queue & Triage',
+      'Kanban Board',
+      'SLA Escalations & Alerts',
+      'Manager L2-to-L1 Escalation Approvals',
+      'Business Hours & Holidays',
+    ],
+  },
+  {
+    title: 'SELF-SERVICE & COMMUNICATION',
+    items: [
+      'Customer Portal',
+      'Knowledge Base & FAQs',
+      'Canned Replies & Macros',
+      'Email & WhatsApp Routing',
+      'CSAT & Feedback',
+    ],
+  },
+  {
+    title: 'ANALYTICS & GOVERNANCE',
+    items: [
+      'Reports & SLA Analytics',
+      'Audit Logs',
+      'Custom Roles & Permissions',
+      'White-Label Branding',
+    ],
+  },
+]
+
+const CORE_MODULES = [
+  'Ticket Queue & Triage',
+  'Customer Portal',
+  'Knowledge Base & FAQs',
+  'Canned Replies & Macros',
+  'Audit Logs',
 ]
 
 export default function SubscriptionPlansPage() {
   const plans = usePlatformStore((s) => s.plans)
   const tenants = usePlatformStore((s) => s.tenants)
+  const addPlan = usePlatformStore((s) => s.addPlan)
   const updatePlan = usePlatformStore((s) => s.updatePlan)
   const togglePlanStatus = usePlatformStore((s) => s.togglePlanStatus)
 
-  const [planTreeOpen, setPlanTreeOpen] = useState(false)
+  const [isAddMode, setIsAddMode] = useState(false)
   const [editingPlan, setEditingPlan] = useState(null)
   const [editTab, setEditTab] = useState('basics')
   const [toggleTarget, setToggleTarget] = useState(null)
@@ -39,7 +73,27 @@ export default function SubscriptionPlansPage() {
 
   const integrationNames = DEFAULT_INTEGRATIONS.map((i) => i.name)
 
+  const openAdd = () => {
+    setIsAddMode(true)
+    setEditingPlan({ id: 'new', name: 'New Plan' })
+    setEditTab('basics')
+    setEditForm({
+      name: '',
+      tagline: '',
+      monthlyPrice: '0',
+      annualPrice: '0',
+      maxAgents: '10',
+      maxDepartments: '3',
+      maxQueues: '3',
+      maxTicketsPerMonth: '500',
+      maxMessagesPerMonth: '2000',
+      enabledModules: [...CORE_MODULES],
+      enabledIntegrations: ['Razorpay'],
+    })
+  }
+
   const openEdit = (plan) => {
+    setIsAddMode(false)
     setEditingPlan(plan)
     setEditTab('basics')
     setEditForm({
@@ -59,8 +113,8 @@ export default function SubscriptionPlansPage() {
           : plan.id === 'plan-enterprise'
           ? integrationNames
           : plan.id === 'plan-growth'
-          ? ['Gmail', 'WhatsApp Business API', 'Website Lead Form', 'CSV / Excel Import', 'Razorpay']
-          : ['CSV / Excel Import', 'Razorpay'],
+          ? ['Gmail', 'WhatsApp Business API', 'Website Lead Form', 'Razorpay']
+          : ['Razorpay'],
     })
   }
 
@@ -85,7 +139,7 @@ export default function SubscriptionPlansPage() {
   const handleSave = (e) => {
     e.preventDefault()
     if (!editingPlan) return
-    updatePlan(editingPlan.id, {
+    const payload = {
       name: editForm.name.trim() || editingPlan.name,
       tagline: editForm.tagline.trim(),
       monthlyPrice: Number(editForm.monthlyPrice) || 0,
@@ -97,9 +151,22 @@ export default function SubscriptionPlansPage() {
       maxMessagesPerMonth: Number(editForm.maxMessagesPerMonth) || 1,
       enabledModules: editForm.enabledModules,
       enabledIntegrations: editForm.enabledIntegrations,
-    })
+    }
+    if (isAddMode) {
+      addPlan(payload)
+    } else {
+      updatePlan(editingPlan.id, payload)
+    }
     setEditingPlan(null)
+    setIsAddMode(false)
   }
+
+  const editTabs = [
+    { key: 'basics', label: '1. Basics & Pricing' },
+    { key: 'limits', label: '2. Limits (5)' },
+    { key: 'modules', label: `3. Modules (${editForm.enabledModules.length}/${DEFAULT_TICKETING_MODULES.length})` },
+    { key: 'integrations', label: `4. Integrations (${editForm.enabledIntegrations.length}/${integrationNames.length})` },
+  ]
 
   return (
     <div className="space-y-6">
@@ -116,18 +183,18 @@ export default function SubscriptionPlansPage() {
           </p>
         </div>
         <Button
-          variant="secondary"
-          leftIcon={<GitBranch className="w-4 h-4" />}
-          onClick={() => setPlanTreeOpen(true)}
+          variant="primary"
+          leftIcon={<Plus className="w-4 h-4" />}
+          onClick={openAdd}
         >
-          Plan Tree
+          Add Plan Tree
         </Button>
       </div>
 
-      {/* 3 Plan Cards */}
+      {/* Plan Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {plans.slice(0, 3).map((plan) => {
-          const tenantCount = tenants.filter((t) => t.planId === plan.id).length
+        {plans.map((plan) => {
+          const ownerCount = tenants.filter((t) => t.planId === plan.id).length
           const isActive = plan.status !== 'inactive'
           const enabledSet = new Set(plan.enabledModules || [])
 
@@ -147,8 +214,8 @@ export default function SubscriptionPlansPage() {
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">{plan.tagline}</p>
                   </div>
-                  <span className="text-xs font-semibold text-brand-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/70">
-                    {tenantCount} org(s)
+                  <span className="text-xs font-semibold text-brand-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/70 whitespace-nowrap">
+                    {ownerCount} {ownerCount === 1 ? 'Owner' : 'Owners'}
                   </span>
                 </div>
 
@@ -219,95 +286,34 @@ export default function SubscriptionPlansPage() {
         })}
       </div>
 
-      {/* Plan Tree Modal */}
-      <Modal
-        open={planTreeOpen}
-        onClose={() => setPlanTreeOpen(false)}
-        title="Subscription Plan Tree"
-        description="Tier-wise hierarchy of pricing, quotas, modules, and integrations across all 3 plans."
-        size="xl"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {plans.slice(0, 3).map((plan, idx) => {
-            const ints =
-              Array.isArray(plan.enabledIntegrations)
-                ? plan.enabledIntegrations
-                : plan.id === 'plan-enterprise'
-                ? integrationNames
-                : plan.id === 'plan-growth'
-                ? ['Gmail', 'WhatsApp Business API', 'Website Lead Form', 'CSV / Excel Import', 'Razorpay']
-                : ['CSV / Excel Import', 'Razorpay']
-
-            return (
-              <div key={plan.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-brand-700">
-                      Tier {idx + 1}
-                    </div>
-                    <div className="text-base font-bold text-slate-900">{plan.name}</div>
-                  </div>
-                  <Badge tone={plan.status === 'inactive' ? 'slate' : 'emerald'}>
-                    {formatINR(plan.monthlyPrice)}/mo
-                  </Badge>
-                </div>
-
-                <div className="text-xs space-y-1 bg-white rounded-lg p-2.5 border border-slate-200">
-                  <div>Agents: <strong>{plan.maxAgents}</strong> · Depts: <strong>{plan.maxDepartments}</strong></div>
-                  <div>Queues: <strong>{plan.maxQueues}</strong> · Tickets: <strong>{plan.maxTicketsPerMonth}/mo</strong></div>
-                  <div>Messages: <strong>{plan.maxMessagesPerMonth}/mo</strong></div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-bold text-slate-700 mb-1">
-                    Modules ({(plan.enabledModules || []).length})
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {(plan.enabledModules || []).map((m) => (
-                      <span key={m} className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-medium">
-                        {m}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-bold text-slate-700 mb-1">
-                    Integrations ({ints.length})
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {ints.map((intName) => (
-                      <span key={intName} className="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/70 text-[10px] font-medium">
-                        {intName}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </Modal>
-
-      {/* Edit Plan Modal (4 Tabs: Basics & Pricing, Limits, Modules, Integrations) */}
+      {/* Configure / Add Plan Modal (Reference UI style: 4 underline tabs + grouped module cards) */}
       <Modal
         open={Boolean(editingPlan)}
-        onClose={() => setEditingPlan(null)}
-        title={editingPlan ? `Edit ${editingPlan.name} Plan` : ''}
-        size="lg"
+        onClose={() => {
+          setEditingPlan(null)
+          setIsAddMode(false)
+        }}
+        title={
+          isAddMode
+            ? 'Add Plan Tree'
+            : editingPlan
+            ? `Configure ${editingPlan.name} Plan`
+            : ''
+        }
+        size="xl"
       >
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
-            {EDIT_TABS.map((t) => (
+          <div className="flex flex-wrap items-center gap-6 border-b border-slate-200">
+            {editTabs.map((t) => (
               <button
                 key={t.key}
                 type="button"
                 onClick={() => setEditTab(t.key)}
                 className={cn(
-                  'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer',
+                  'pb-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap',
                   editTab === t.key
-                    ? 'bg-brand-600 text-white border-brand-600'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300'
+                    ? 'border-brand-600 text-brand-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-900'
                 )}
               >
                 {t.label}
@@ -316,8 +322,8 @@ export default function SubscriptionPlansPage() {
           </div>
 
           {editTab === 'basics' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-4 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
                   label="Plan Name"
                   value={editForm.name}
@@ -330,7 +336,7 @@ export default function SubscriptionPlansPage() {
                   onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })}
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
                   label="Monthly Price (INR)"
                   type="number"
@@ -350,7 +356,7 @@ export default function SubscriptionPlansPage() {
           )}
 
           {editTab === 'limits' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <Input
                 label="Max Agents"
                 type="number"
@@ -390,48 +396,110 @@ export default function SubscriptionPlansPage() {
           )}
 
           {editTab === 'modules' && (
-            <div>
-              <div className="text-xs font-semibold text-slate-700 mb-2">
-                Feature Entitlements ({editForm.enabledModules.length}/{DEFAULT_TICKETING_MODULES.length})
+            <div className="space-y-3">
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      enabledModules: [...DEFAULT_TICKETING_MODULES],
+                    }))
+                  }
+                >
+                  Enable All
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      enabledModules: [...CORE_MODULES],
+                    }))
+                  }
+                >
+                  Core Only
+                </Button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-3 rounded-xl border border-slate-200 bg-slate-50">
-                {DEFAULT_TICKETING_MODULES.map((mod) => (
-                  <label key={mod} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editForm.enabledModules.includes(mod)}
-                      onChange={() => toggleModule(mod)}
-                      className="rounded border-slate-300 text-brand-600"
-                    />
-                    <span>{mod}</span>
-                  </label>
+
+              <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                {MODULE_GROUPS.map((group) => (
+                  <div
+                    key={group.title}
+                    className="rounded-xl border border-brand-200/70 bg-brand-50/35 p-4 space-y-2.5"
+                  >
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      {group.title}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {group.items.map((mod) => {
+                        const checked = editForm.enabledModules.includes(mod)
+                        return (
+                          <button
+                            key={mod}
+                            type="button"
+                            onClick={() => toggleModule(mod)}
+                            className="flex items-center gap-2.5 text-left text-xs font-medium text-slate-800 cursor-pointer"
+                          >
+                            <span
+                              className={cn(
+                                'w-4 h-4 rounded-md flex items-center justify-center border shrink-0 transition-colors',
+                                checked
+                                  ? 'bg-brand-600 border-brand-600 text-white'
+                                  : 'bg-white border-slate-300'
+                              )}
+                            >
+                              {checked && <Check className="w-3 h-3 stroke-[3]" />}
+                            </span>
+                            <span>{mod}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
           )}
 
           {editTab === 'integrations' && (
-            <div>
-              <div className="text-xs font-semibold text-slate-700 mb-2">
-                Plan Integrations ({editForm.enabledIntegrations.length}/{integrationNames.length})
+            <div className="rounded-xl border border-brand-200/70 bg-brand-50/35 p-4 space-y-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                PLATFORM INTEGRATIONS
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-3 rounded-xl border border-slate-200 bg-slate-50">
-                {integrationNames.map((intName) => (
-                  <label key={intName} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editForm.enabledIntegrations.includes(intName)}
-                      onChange={() => toggleIntegration(intName)}
-                      className="rounded border-slate-300 text-brand-600"
-                    />
-                    <span>{intName}</span>
-                  </label>
-                ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {integrationNames.map((intName) => {
+                  const checked = editForm.enabledIntegrations.includes(intName)
+                  return (
+                    <button
+                      key={intName}
+                      type="button"
+                      onClick={() => toggleIntegration(intName)}
+                      className="flex items-center gap-2.5 text-left text-xs font-medium text-slate-800 cursor-pointer"
+                    >
+                      <span
+                        className={cn(
+                          'w-4 h-4 rounded-md flex items-center justify-center border shrink-0 transition-colors',
+                          checked
+                            ? 'bg-brand-600 border-brand-600 text-white'
+                            : 'bg-white border-slate-300'
+                        )}
+                      >
+                        {checked && <Check className="w-3 h-3 stroke-[3]" />}
+                      </span>
+                      <span>{intName}</span>
+                    </button>
+                  )
+                })}
               </div>
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <Button variant="secondary" type="button" onClick={() => setEditingPlan(null)}>
               Cancel
             </Button>

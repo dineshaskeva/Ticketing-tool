@@ -64,7 +64,6 @@ const InternalSupportTeamPage = lazy(() => import('@/pages/superadmin/InternalSu
 const PlatformSettingsPage = lazy(() => import('@/pages/superadmin/PlatformSettingsPage'))
 const PlatformIntegrationsPage = lazy(() => import('@/pages/superadmin/PlatformIntegrationsPage'))
 const PlatformAuditLogsPage = lazy(() => import('@/pages/superadmin/PlatformAuditLogsPage'))
-const ManageAdminsPage = lazy(() => import('@/pages/superadmin/ManageAdminsPage'))
 const LeadsPage = lazy(() => import('@/pages/superadmin/LeadsPage'))
 const PlatformFinancePage = lazy(() => import('@/pages/superadmin/PlatformFinancePage'))
 const AccessControlPage = lazy(() => import('@/pages/superadmin/AccessControlPage'))
@@ -317,8 +316,8 @@ export default function App() {
               >
                 <Route index element={<SuperadminDashboardPage />} />
                 <Route path="companies" element={<CompaniesPage />} />
-                <Route path="owners" element={<ManageAdminsPage />} />
-                <Route path="admins" element={<Navigate to="/superadmin/owners" replace />} />
+                <Route path="owners" element={<Navigate to="/superadmin/companies" replace />} />
+                <Route path="admins" element={<Navigate to="/superadmin/companies" replace />} />
                 <Route path="leads" element={<LeadsPage />} />
                 <Route path="analytics" element={<PlatformAnalyticsPage />} />
                 <Route path="usage" element={<UsageMonitoringPage />} />

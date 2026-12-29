@@ -382,15 +382,6 @@ export const DEFAULT_INTEGRATIONS = [
     configured: false,
     config: { formId: '', sheetSyncEmail: '' },
   },
-  {
-    id: 'int-csv-import',
-    name: 'CSV / Excel Import',
-    category: 'lead_gen',
-    purpose: 'Bulk import existing business leads from CSV or Excel files',
-    enabled: true,
-    configured: true,
-    config: { duplicateHandling: 'Skip duplicate emails', defaultStatus: 'New' },
-  },
   // Payment Gateway
   {
     id: 'int-razorpay',
@@ -436,6 +427,7 @@ export const usePlatformStore = create(
       leads: SEED_PLATFORM_LEADS,
       subscriptionRequests: SEED_SUBSCRIPTION_REQUESTS,
       paymentVerifications: SEED_PAYMENT_VERIFICATIONS,
+      integrationRequests: [],
       trialFeedbacks: SEED_TRIAL_FEEDBACK,
       supportEmployees: SEED_SUPPORT_EMPLOYEES,
       supportTickets: SEED_SUPPORT_TICKETS,
@@ -673,8 +665,13 @@ export const usePlatformStore = create(
       toggleTenantStatus: (tenantId) => {
         const t = get().tenants.find((x) => x.id === tenantId)
         if (!t) return
-        const nextStatus = t.status === 'suspended' ? 'active' : 'suspended'
-        const updated = { ...t, status: nextStatus }
+        const isSuspending = t.status !== 'suspended'
+        const nextStatus = isSuspending ? 'suspended' : t.statusBeforeSuspend || 'active'
+        const updated = {
+          ...t,
+          status: nextStatus,
+          statusBeforeSuspend: isSuspending ? t.status : undefined,
+        }
         set((s) => ({
           tenants: s.tenants.map((x) => (x.id === tenantId ? updated : x)),
         }))
@@ -830,6 +827,87 @@ export const usePlatformStore = create(
         set((s) => ({ plans: [...s.plans, newPlan] }))
         get().logAudit('Platform Super Admin', 'SUPER_ADMIN', `Created plan tier ${newPlan.name}`, 'Subscription Plans')
         useToastStore.getState().addToast({ title: 'Plan tier created', message: newPlan.name, type: 'success' })
+      },
+
+      requestIntegrationAddon: ({ tenantId, integrationName, notes = '', requestedBy }) => {
+        const tenant = get().tenants.find((t) => t.id === tenantId)
+        if (!tenant || !integrationName?.trim()) return { ok: false, error: 'Invalid request.' }
+        const existing = (get().integrationRequests || []).find(
+          (r) => r.tenantId === tenantId && r.integrationName === integrationName && r.status === 'pending'
+        )
+        if (existing) return { ok: false, error: 'A pending request for this integration already exists.' }
+        const req = {
+          id: `IREQ-${Date.now().toString(36).toUpperCase()}`,
+          tenantId,
+          businessName: tenant.name,
+          ownerName: requestedBy || tenant.ownerName,
+          ownerEmail: tenant.ownerEmail,
+          integrationName: integrationName.trim(),
+          notes: notes.trim(),
+          status: 'pending',
+          createdAt: new Date().toISOString().slice(0, 10),
+        }
+        set((s) => ({ integrationRequests: [req, ...(s.integrationRequests || [])] }))
+        get().logAudit(
+          req.ownerName,
+          'BUSINESS_OWNER',
+          `Requested integration add-on: ${req.integrationName}`,
+          tenant.name
+        )
+        useNotificationStore.getState().addNotification({
+          companyId: 'platform',
+          roleTarget: ['SUPER_ADMIN'],
+          title: `Integration Add-on Request — ${tenant.name}`,
+          message: `Requested ${req.integrationName}.`,
+        })
+        useToastStore.getState().addToast({
+          title: 'Integration request submitted',
+          message: `${req.integrationName} sent to Super Admin for approval.`,
+          type: 'success',
+        })
+        return { ok: true, request: req }
+      },
+
+      resolveIntegrationRequest: (requestId, decision = 'approved', remarks = '') => {
+        const list = get().integrationRequests || []
+        const req = list.find((r) => r.id === requestId)
+        if (!req) return { ok: false }
+        set((s) => ({
+          integrationRequests: (s.integrationRequests || []).map((r) =>
+            r.id === requestId ? { ...r, status: decision, remarks } : r
+          ),
+          tenants:
+            decision === 'approved'
+              ? s.tenants.map((t) =>
+                  t.id === req.tenantId
+                    ? {
+                        ...t,
+                        approvedIntegrations: Array.from(
+                          new Set([...(t.approvedIntegrations || []), req.integrationName])
+                        ),
+                      }
+                    : t
+                )
+              : s.tenants,
+        }))
+        get().logAudit(
+          'Platform Super Admin',
+          'SUPER_ADMIN',
+          `${decision === 'approved' ? 'Approved' : 'Rejected'} ${req.integrationName} add-on for ${req.businessName}`,
+          req.id
+        )
+        useNotificationStore.getState().addNotification({
+          companyId: req.tenantId,
+          roleTarget: ['BUSINESS_OWNER'],
+          title: `Integration Request ${decision === 'approved' ? 'Approved' : 'Rejected'}`,
+          message: `${req.integrationName} was ${decision}.`,
+        })
+        useToastStore.getState().addToast({
+          title: `Integration ${decision}`,
+          message: `${req.integrationName} (${req.businessName})`,
+          type: decision === 'approved' ? 'success' : 'info',
+        })
+        return { ok: true }
       },
 
       updatePlan: (planId, patch) => {

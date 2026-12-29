@@ -170,16 +170,9 @@ export default function SuperadminDashboardPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="text-xs text-slate-500 mb-1">
-            Super Admin <span className="mx-1.5 text-slate-300">/</span>{' '}
-            <span className="text-slate-800 font-medium">Dashboard</span>
-          </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             ASKEVA Platform Dashboard
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            SaaS business growth, 14-day trial pipeline, and platform adoption overview
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5">

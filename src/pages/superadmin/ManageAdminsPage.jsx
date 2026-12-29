@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Download,
   Edit3,
   Eye,
   FileText,
@@ -33,7 +34,7 @@ import { formatDate, formatINR } from '@/utils/formatters'
 
 const PAGE_SIZE = 6
 
-export default function ManageAdminsPage() {
+export default function ManageAdminsPage({ embedded = false }) {
   const users = useUserStore((s) => s.users)
   const updateUser = useUserStore((s) => s.updateUser)
   const toggleStatus = useUserStore((s) => s.toggleStatus)
@@ -45,6 +46,7 @@ export default function ManageAdminsPage() {
   const trialFeedbacks = usePlatformStore((s) => s.trialFeedbacks)
   const assignTenantPlan = usePlatformStore((s) => s.assignTenantPlan)
   const updateTenant = usePlatformStore((s) => s.updateTenant)
+  const deleteTenant = usePlatformStore((s) => s.deleteTenant)
   const logAudit = usePlatformStore((s) => s.logAudit)
 
   const [search, setSearch] = useState('')
@@ -54,6 +56,9 @@ export default function ManageAdminsPage() {
   const [drawerState, setDrawerState] = useState(null) // { owner, tenant, tab }
   const [editTarget, setEditTarget] = useState(null)
   const [confirmToggle, setConfirmToggle] = useState(null)
+  const [confirmDelete, setConfirmDelete] = useState(null)
+  const [changePlanRow, setChangePlanRow] = useState(null)
+  const [nextPlanId, setNextPlanId] = useState('')
   const [confirmApproveReq, setConfirmApproveReq] = useState(null)
 
   const rows = useMemo(() => {
@@ -142,24 +147,53 @@ export default function ManageAdminsPage() {
     setEditTarget(null)
   }
 
+  const handleExportCsv = () => {
+    const headers = ['Business Owner', 'Email', 'Organization', 'Plan', 'Plan Start', 'Plan End', 'Agents', 'Managers', 'Status']
+    const csvRows = [
+      headers.join(','),
+      ...filtered.map((r) =>
+        [
+          `"${(r.owner.name || '').replace(/"/g, '""')}"`,
+          `"${(r.owner.email || '').replace(/"/g, '""')}"`,
+          `"${(r.tenant?.name || '').replace(/"/g, '""')}"`,
+          `"${(r.plan?.name || r.tenant?.plan || '').replace(/"/g, '""')}"`,
+          `"${formatDate(r.planStartDate)}"`,
+          `"${formatDate(r.planEndDate)}"`,
+          r.agentCount,
+          r.managerCount,
+          r.isPlanActive ? 'Active' : 'Inactive',
+        ].join(',')
+      ),
+    ]
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'business-owners-lifecycle.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="space-y-5">
-      <div>
-        <div className="text-xs text-slate-500 mb-1">
-          Super Admin <span className="mx-1.5 text-slate-300">/</span>{' '}
-          <span className="text-slate-800 font-medium">Business Owner Management</span>
+      {!embedded && (
+        <div>
+          <div className="text-xs text-slate-500 mb-1">
+            Super Admin <span className="mx-1.5 text-slate-300">/</span>{' '}
+            <span className="text-slate-800 font-medium">Business Owners</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            Business Owners
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Manage Business Owner accounts, trial &amp; subscription lifecycles, usage, feedback, and plan approvals
+          </p>
         </div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-          Business Owner Management
-        </h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Manage Business Owner accounts, trial &amp; subscription lifecycles, usage, feedback, and plan approvals
-        </p>
-      </div>
+      )}
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full sm:w-56">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
           <input
             type="text"
@@ -168,8 +202,8 @@ export default function ManageAdminsPage() {
               setSearch(e.target.value)
               setPage(1)
             }}
-            placeholder="Search Business Owner, email, or organization..."
-            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+            placeholder="Search owner, email..."
+            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
         <select
@@ -178,12 +212,20 @@ export default function ManageAdminsPage() {
             setStatusFilter(e.target.value)
             setPage(1)
           }}
-          className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+          className="h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-600 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
         >
-          <option value="all">All Plans</option>
+          <option value="all">Status</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
         </select>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="ml-auto inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Export
+        </button>
       </div>
 
       {/* Table */}
@@ -192,8 +234,8 @@ export default function ManageAdminsPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="askeva-table-head text-xs font-semibold text-slate-700 border-b border-slate-200">
-                <th className="py-3.5 px-4">Business Owner</th>
-                <th className="py-3.5 px-4">Organization &amp; Plan</th>
+                <th className="py-3.5 px-4">Business Owner &amp; Organization</th>
+                <th className="py-3.5 px-4">Plan</th>
                 <th className="py-3.5 px-4">Plan Start &amp; End Date</th>
                 <th className="py-3.5 px-4">Team &amp; Module Usage</th>
                 <th className="py-3.5 px-4">Status</th>
@@ -231,14 +273,14 @@ export default function ManageAdminsPage() {
                           <div>
                             <div className="font-semibold text-slate-900 text-sm">{owner.name}</div>
                             <div className="text-slate-500">{owner.email}</div>
+                            <div className="text-[11px] font-semibold text-brand-700 mt-0.5">
+                              {tenant?.name || '—'}
+                            </div>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900">{tenant?.name || '—'}</div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <Badge tone="emerald">{plan?.name || tenant?.plan || 'Growth'}</Badge>
-                        </div>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <Badge tone="emerald">{plan?.name || tenant?.plan || 'Growth'}</Badge>
                       </td>
                       <td className="py-3.5 px-4 text-slate-600 space-y-0.5 whitespace-nowrap">
                         <div>Start: {formatDate(planStartDate)}</div>
@@ -275,49 +317,22 @@ export default function ManageAdminsPage() {
                           }
                           items={[
                             {
-                              label: 'View Complete Profile',
+                              label: 'View Profile',
                               icon: <Eye className="w-4 h-4" />,
                               onClick: () => setDrawerState({ row, tab: 'profile' }),
                             },
                             {
-                              label: 'Edit Details',
+                              label: 'Edit Profile',
                               icon: <Edit3 className="w-4 h-4" />,
                               onClick: () => setEditTarget({ ...owner }),
                             },
                             {
-                              label: 'View Current Plan',
+                              label: 'Change Plan',
                               icon: <CreditCard className="w-4 h-4" />,
-                              onClick: () => setDrawerState({ row, tab: 'plan' }),
-                            },
-                            {
-                              label: 'View Usage',
-                              icon: <Activity className="w-4 h-4" />,
-                              onClick: () => setDrawerState({ row, tab: 'usage' }),
-                            },
-                            {
-                              label: 'View Subscription History',
-                              icon: <History className="w-4 h-4" />,
-                              onClick: () => setDrawerState({ row, tab: 'history' }),
-                            },
-                            {
-                              label: 'View Trial Feedback',
-                              icon: <MessageSquareQuote className="w-4 h-4" />,
-                              onClick: () => setDrawerState({ row, tab: 'feedback' }),
-                            },
-                            {
-                              label: 'View Payment History',
-                              icon: <FileText className="w-4 h-4" />,
-                              onClick: () => setDrawerState({ row, tab: 'payments' }),
-                            },
-                            {
-                              label: 'View Invoices',
-                              icon: <Receipt className="w-4 h-4" />,
-                              onClick: () => setDrawerState({ row, tab: 'invoices' }),
-                            },
-                            pendingReq && {
-                              label: `Approve Plan (${pendingReq.requestedPlanName})`,
-                              icon: <ShieldCheck className="w-4 h-4" />,
-                              onClick: () => setConfirmApproveReq({ row, req: pendingReq }),
+                              onClick: () => {
+                                setNextPlanId(tenant?.planId || plans[1]?.id || '')
+                                setChangePlanRow(row)
+                              },
                             },
                             { divider: true },
                             {
@@ -331,7 +346,13 @@ export default function ManageAdminsPage() {
                               danger: owner.status === 'active',
                               onClick: () => setConfirmToggle(owner),
                             },
-                          ].filter(Boolean)}
+                            {
+                              label: 'Delete Account',
+                              icon: <Ban className="w-4 h-4" />,
+                              danger: true,
+                              onClick: () => setConfirmDelete(row),
+                            },
+                          ]}
                         />
                       </td>
                     </tr>
@@ -556,6 +577,65 @@ export default function ManageAdminsPage() {
         description={`Approve ${confirmApproveReq?.req.requestedPlanName} plan for ${confirmApproveReq?.row.tenant?.name}?`}
         confirmLabel="Approve Plan"
         variant="primary"
+      />
+
+      {/* Change Plan Modal */}
+      <Modal
+        open={Boolean(changePlanRow)}
+        onClose={() => setChangePlanRow(null)}
+        title={`Change Plan — ${changePlanRow?.tenant?.name || changePlanRow?.owner?.name || ''}`}
+      >
+        {changePlanRow && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (changePlanRow.tenant?.id && nextPlanId) {
+                assignTenantPlan(changePlanRow.tenant.id, nextPlanId)
+              }
+              setChangePlanRow(null)
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Select Plan</label>
+              <select
+                value={nextPlanId}
+                onChange={(e) => setNextPlanId(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+              >
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — ₹{p.monthlyPrice}/mo
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" type="button" onClick={() => setChangePlanRow(null)}>
+                Cancel
+              </Button>
+              <Button variant="primary" type="submit">
+                Update Plan
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Delete Account Confirmation */}
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          if (confirmDelete?.tenant?.id) {
+            deleteTenant(confirmDelete.tenant.id)
+          }
+          setConfirmDelete(null)
+        }}
+        title={`Delete ${confirmDelete?.owner?.name}?`}
+        description="This permanently deletes this Business Owner account and its organization data."
+        confirmLabel="Delete Account"
+        variant="danger"
       />
     </div>
   )

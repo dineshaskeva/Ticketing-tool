@@ -38,10 +38,6 @@ export const DEMO_PERSONAS = [
   { key: 'L2_AGENT', role: 'L2_AGENT', tier: 'L2', label: 'L2 Support Agent' },
   { key: 'CUSTOMER', role: 'CUSTOMER', label: 'Customer Portal' },
   { key: 'PLATFORM_SUPPORT', role: 'PLATFORM_SUPPORT', label: 'Platform Support' },
-  { key: 'INTERNAL_SUPPORT', role: 'INTERNAL_SUPPORT', label: 'Internal Support' },
-  { key: 'INTERNAL_SUPPORT_MANAGER', role: 'INTERNAL_SUPPORT_MANAGER', label: 'Internal Mgr' },
-  { key: 'INTERNAL_SUPPORT_L1', role: 'INTERNAL_SUPPORT_L1', label: 'Internal L1' },
-  { key: 'INTERNAL_SUPPORT_L2', role: 'INTERNAL_SUPPORT_L2', label: 'Internal L2' },
 ]
 
 /**

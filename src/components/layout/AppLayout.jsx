@@ -72,7 +72,6 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
         icon: Store,
         children: [
           { to: '/superadmin/companies', label: 'Business Owners', icon: Store },
-          { to: '/superadmin/owners', label: 'Business Owner Management', icon: UserCheck },
           { to: '/superadmin/leads', label: 'Leads Pipeline', icon: Target },
           { to: '/superadmin/usage', label: 'Usage Monitoring', icon: Activity },
         ],
@@ -83,9 +82,8 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
         icon: CreditCard,
         children: [
           { to: '/superadmin/plans', label: 'Subscription Plans', icon: LayoutGrid },
-          { to: '/superadmin/trials', label: 'Trial Management', icon: Calendar },
+          { to: '/superadmin/subscriptions', label: 'Subscriptions', icon: CreditCard },
           { to: '/superadmin/approvals', label: 'Subscription Approvals', icon: CheckSquare },
-          { to: '/superadmin/payments', label: 'Payment Verification', icon: ShieldCheck },
           { to: '/superadmin/finance', label: 'Billing & Payments', icon: Wallet },
         ],
       },
@@ -127,7 +125,6 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
 
   if (canonical === 'BUSINESS_OWNER') {
     return [
-      { header: 'WORKSPACE OVERVIEW' },
       { to: '/owner', label: 'Dashboard', icon: LayoutDashboard, end: true },
       {
         id: 'owner_tickets',
@@ -136,10 +133,9 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
         children: [
           { to: '/owner/tickets', label: 'Ticket Lifecycle', icon: Ticket, end: true },
           { to: '/owner/tickets/calendar', label: 'Calendar', icon: Calendar },
+          { to: '/owner/settings', label: 'Ticket Settings', icon: SlidersHorizontal },
         ],
       },
-      { header: 'PEOPLE & ACCESS' },
-      { to: '/owner/team', label: 'Team & Tiers', icon: Users },
       can('user.manageCustomers') && {
         id: 'owner_customers',
         groupLabel: 'Customer Management',
@@ -149,15 +145,13 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
           { to: '/owner/customers/followups', label: 'Follow-ups', icon: Calendar },
         ],
       },
-      { header: 'OPERATIONS & BILLING' },
-      can('finance.company') && { to: '/owner/finance', label: 'Company Finance', icon: Wallet },
-      { to: '/owner/settings', label: 'Ticket Settings', icon: SlidersHorizontal },
       { to: '/owner/business-settings', label: 'Business Settings', icon: Settings },
       { to: '/owner/subscription', label: 'Subscription & Trial', icon: CreditCard },
       { header: 'SUPPORT & GOVERNANCE' },
       { to: '/owner/help', label: 'ASKEVA Support', icon: HelpCircle },
       { to: '/owner/notifications', label: 'Notifications', icon: Bell, badge: unreadNotifCount },
       can('audit.view') && { to: '/owner/audit', label: 'Audit Log', icon: FileText },
+      { to: '/owner/team', label: 'Team & Tiers', icon: Users },
     ].filter(Boolean)
   }
 
@@ -453,12 +447,9 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [expandedGroups, setExpandedGroups] = useState({
     platform_overview: true,
-    owner_tickets: true,
-    internal_dashboard: true,
-    mgr_ticket_ops: true,
   })
   const toggleGroup = (groupId) =>
-    setExpandedGroups((prev) => ({ [groupId]: !prev[groupId] }))
+    setExpandedGroups((prev) => (prev[groupId] ? {} : { [groupId]: true }))
   const [globalSearch, setGlobalSearch] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
   const [slaAlertsOpen, setSlaAlertsOpen] = useState(false)
@@ -525,6 +516,19 @@ export function AppLayout() {
       }),
     [currentUser?.role, currentUser?.companyId, can, queueCount, approvalCount, unreadNotifCount]
   )
+
+  useEffect(() => {
+    const activeGroup = navItems.find(
+      (item) =>
+        item.children &&
+        item.children.some((c) =>
+          c.end ? location.pathname === c.to : location.pathname.startsWith(c.to)
+        )
+    )
+    if (activeGroup) {
+      setExpandedGroups({ [activeGroup.id]: true })
+    }
+  }, [location.pathname, navItems])
 
   const flatNavItems = navItems.flatMap((item) => (item.children ? item.children : [item]))
   const activeNav = flatNavItems.find(
@@ -653,7 +657,7 @@ export function AppLayout() {
           {navItems.map((item, idx) => {
             if (item.children) {
               const GroupIcon = item.icon
-              const isOpen = expandedGroups[item.id] !== false
+              const isOpen = Boolean(expandedGroups[item.id])
               const hasActiveChild = item.children.some((c) =>
                 c.end ? location.pathname === c.to : location.pathname.startsWith(c.to)
               )

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import {
   CheckCircle2,
   CreditCard,
-  FileSpreadsheet,
   Globe,
   Mail,
   MessageSquare,
@@ -31,7 +30,6 @@ const ICON_MAP = {
   'int-meta-lead': Target,
   'int-linkedin-lead': Target,
   'int-google-forms': Globe,
-  'int-csv-import': FileSpreadsheet,
   'int-razorpay': CreditCard,
 }
 
@@ -54,8 +52,6 @@ const FIELD_LABELS = {
   organizationUrn: 'LinkedIn Organization URN',
   formId: 'Form ID',
   sheetSyncEmail: 'Google Sync Account Email',
-  duplicateHandling: 'Duplicate Handling Rule',
-  defaultStatus: 'Default Lead Status',
   mode: 'Environment Mode (Test / Live)',
   keyId: 'Razorpay Key ID',
   webhookSecret: 'Razorpay Webhook Secret',

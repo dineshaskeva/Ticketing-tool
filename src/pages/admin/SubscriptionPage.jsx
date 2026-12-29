@@ -14,7 +14,7 @@ import { Badge, Button, Input, Modal, Select, Textarea } from '@/components/ui'
 import { isAgentRole, normalizeRole } from '@/services/permissions'
 import { getTrialStatus } from '@/services/tenantService'
 import { useAuthStore } from '@/store/authStore'
-import { usePlatformStore } from '@/store/platformStore'
+import { DEFAULT_INTEGRATIONS, usePlatformStore } from '@/store/platformStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
 import { formatDate, formatINR } from '@/utils/formatters'
@@ -28,6 +28,11 @@ export default function SubscriptionPage() {
   const trialFeedbacks = usePlatformStore((s) => s.trialFeedbacks)
   const submitTrialFeedback = usePlatformStore((s) => s.submitTrialFeedback)
   const submitPlanChangeRequest = usePlatformStore((s) => s.submitPlanChangeRequest)
+  const requestIntegrationAddon = usePlatformStore((s) => s.requestIntegrationAddon)
+  const integrationRequests = usePlatformStore((s) => s.integrationRequests) || []
+
+  const [addonIntegration, setAddonIntegration] = useState(DEFAULT_INTEGRATIONS[0]?.name || 'Gmail')
+  const [addonNotes, setAddonNotes] = useState('')
 
   const users = useUserStore((s) => s.users)
   const tickets = useTicketStore((s) => s.tickets)
@@ -323,6 +328,67 @@ export default function SubscriptionPage() {
                 </div>
               )
             })}
+          </div>
+        )}
+      </div>
+
+      {/* Integration Add-on Requests */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div>
+          <div className="text-sm font-bold text-slate-900">Integration Add-on Requests</div>
+          <div className="text-xs text-slate-500">
+            Request additional platform integrations for your organization.
+          </div>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!tenant) return
+            const res = requestIntegrationAddon({
+              tenantId: tenant.id,
+              integrationName: addonIntegration,
+              notes: addonNotes,
+              requestedBy: currentUser?.name,
+            })
+            if (res?.ok) setAddonNotes('')
+          }}
+          className="flex flex-col sm:flex-row gap-3"
+        >
+          <Select
+            wrapperClassName="sm:w-64"
+            value={addonIntegration}
+            onChange={(e) => setAddonIntegration(e.target.value)}
+            options={DEFAULT_INTEGRATIONS.map((i) => ({ value: i.name, label: i.name }))}
+          />
+          <Input
+            value={addonNotes}
+            onChange={(e) => setAddonNotes(e.target.value)}
+            placeholder="Optional business use-case note..."
+          />
+          <Button type="submit" className="shrink-0">
+            Request Add-on
+          </Button>
+        </form>
+
+        {integrationRequests.filter((r) => r.tenantId === tenant?.id).length > 0 && (
+          <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+            {integrationRequests
+              .filter((r) => r.tenantId === tenant?.id)
+              .map((r) => (
+                <div key={r.id} className="px-4 py-2.5 flex items-center justify-between">
+                  <div>
+                    <span className="font-semibold text-slate-900">{r.integrationName}</span>
+                    {r.notes && <span className="text-slate-500"> · {r.notes}</span>}
+                  </div>
+                  <Badge
+                    tone={
+                      r.status === 'approved' ? 'emerald' : r.status === 'rejected' ? 'rose' : 'amber'
+                    }
+                  >
+                    {r.status}
+                  </Badge>
+                </div>
+              ))}
           </div>
         )}
       </div>

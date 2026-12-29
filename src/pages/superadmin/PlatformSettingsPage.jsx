@@ -5,14 +5,6 @@ import { Button, ConfirmDialog, Toggle } from '@/components/ui'
 import { cleanDemoBusinessData } from '@/services/demoCleanupService'
 import { usePlatformStore } from '@/store/platformStore'
 
-const ROLLOUT_ITEMS = [
-  { key: 'whatsappTicketIntake', label: 'WhatsApp-First Ticket Intake' },
-  { key: 'autoRoundRobin', label: 'Auto-Assign L1/L2 Round Robin' },
-  { key: 'slaRiskEscalations', label: 'SLA Risk Escalation Alerts' },
-  { key: 'autoCloseReminder24h', label: 'Customer Auto-Close Reminder (24h)' },
-  { key: 'aiSupportAssistant', label: 'AI Support Assistant (Beta)' },
-]
-
 export default function PlatformSettingsPage() {
   const navigate = useNavigate()
   const settings = usePlatformStore((s) => s.settings)
@@ -27,7 +19,6 @@ export default function PlatformSettingsPage() {
   const [timezone, setTimezone] = useState(settings.timezone)
   const [trialDays, setTrialDays] = useState(String(settings.trialDays))
   const [allowSelfServe, setAllowSelfServe] = useState(settings.allowSelfServe)
-  const [rollouts, setRollouts] = useState(settings.rollouts)
   const [newIndustry, setNewIndustry] = useState('')
   const [cleanConfirmOpen, setCleanConfirmOpen] = useState(false)
 
@@ -38,7 +29,6 @@ export default function PlatformSettingsPage() {
       timezone,
       trialDays: Number(trialDays) || 14,
       allowSelfServe,
-      rollouts,
     })
   }
 
@@ -58,7 +48,7 @@ export default function PlatformSettingsPage() {
         </div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Platform Settings</h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Global defaults, dynamic departments, and feature flags
+          Global defaults and industry catalog
         </p>
       </div>
 
@@ -73,7 +63,7 @@ export default function PlatformSettingsPage() {
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          Defaults &amp; Rollouts
+          Global Defaults
         </button>
         <button
           type="button"
@@ -89,94 +79,74 @@ export default function PlatformSettingsPage() {
       </div>
 
       {tab === 'defaults' ? (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Global SaaS Defaults */}
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
-              <h2 className="text-base font-bold text-slate-900">Global SaaS Defaults</h2>
+        <div className="space-y-5 max-w-3xl">
+          {/* Global SaaS Defaults */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+            <h2 className="text-base font-bold text-slate-900">Global SaaS Defaults</h2>
 
-              <div className="space-y-4">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <span className="text-rose-500 mr-1">*</span>Platform Brand Name
+                </label>
+                <input
+                  type="text"
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    <span className="text-rose-500 mr-1">*</span>Platform Brand Name
+                    Default Currency
                   </label>
-                  <input
-                    type="text"
-                    value={brandName}
-                    onChange={(e) => setBrandName(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  />
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
+                  >
+                    <option>INR (₹) — India-First</option>
+                    <option>USD ($) — Global</option>
+                    <option>AED (د.إ) — UAE</option>
+                  </select>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Default Currency
-                    </label>
-                    <select
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
-                    >
-                      <option>INR (₹) — India-First</option>
-                      <option>USD ($) — Global</option>
-                      <option>AED (د.إ) — UAE</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Default Timezone
-                    </label>
-                    <select
-                      value={timezone}
-                      onChange={(e) => setTimezone(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
-                    >
-                      <option>Asia/Kolkata (IST)</option>
-                      <option>UTC</option>
-                      <option>Asia/Dubai (GST)</option>
-                    </select>
-                  </div>
-                </div>
-
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Free Trial Duration (Days)
+                    Default Timezone
                   </label>
-                  <input
-                    type="number"
-                    value={trialDays}
-                    onChange={(e) => setTrialDays(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  />
-                </div>
-
-                <div className="pt-1 space-y-2">
-                  <div className="text-xs font-semibold text-slate-700">
-                    Allow Self-Serve Business Onboarding
-                  </div>
-                  <Toggle checked={allowSelfServe} onChange={setAllowSelfServe} />
+                  <select
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
+                  >
+                    <option>Asia/Kolkata (IST)</option>
+                    <option>UTC</option>
+                    <option>Asia/Dubai (GST)</option>
+                  </select>
                 </div>
               </div>
-            </div>
 
-            {/* Controlled Feature Rollouts */}
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
-              <h2 className="text-base font-bold text-slate-900">Controlled Feature Rollouts</h2>
-
-              <div className="space-y-4">
-                {ROLLOUT_ITEMS.map((item) => (
-                  <div key={item.key} className="space-y-1.5">
-                    <div className="text-xs font-semibold text-slate-700">{item.label}</div>
-                    <Toggle
-                      checked={Boolean(rollouts[item.key])}
-                      onChange={(val) =>
-                        setRollouts((prev) => ({ ...prev, [item.key]: val }))
-                      }
-                    />
-                  </div>
-                ))}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Free Trial Duration (Days)
+                </label>
+                <input
+                  type="number"
+                  value={trialDays}
+                  onChange={(e) => setTrialDays(e.target.value)}
+                  className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
               </div>
+
+              <div className="pt-1 space-y-2">
+                <div className="text-xs font-semibold text-slate-700">
+                  Allow Self-Serve Business Onboarding
+                </div>
+                <Toggle checked={allowSelfServe} onChange={setAllowSelfServe} />
+              </div>
+
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-semibold text-slate-800">Internal Support Team</div>

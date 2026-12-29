@@ -141,11 +141,11 @@ export default function CustomerFollowUpsPage() {
       </div>
 
       {/* 4-Column Board (Overdue / Today / Upcoming / Completed) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
         {columns.map((col) => (
           <div
             key={col.key}
-            className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3 min-h-[420px]"
+            className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3 min-h-[420px] min-w-0 flex flex-col"
           >
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -161,7 +161,7 @@ export default function CustomerFollowUpsPage() {
                 No {col.title.toLowerCase()} tickets
               </div>
             ) : (
-              <div className="space-y-3 max-h-[560px] overflow-y-auto pr-0.5">
+              <div className="space-y-3 max-h-[560px] overflow-y-auto overflow-x-hidden pr-0.5 min-w-0">
                 {col.items.map((t) => {
                   const cust = companyUsers.find((u) => u.id === t.customerId)
                   const ticketNotes = messages
@@ -172,27 +172,29 @@ export default function CustomerFollowUpsPage() {
                     <div
                       key={t.id}
                       onClick={() => setActiveTicketId(t.id)}
-                      className="rounded-xl border border-slate-200 p-3.5 space-y-2.5 hover:border-brand-300 transition-colors cursor-pointer bg-white"
+                      className="rounded-xl border border-slate-200 p-3.5 space-y-2.5 hover:border-brand-300 transition-colors cursor-pointer bg-white min-w-0 overflow-hidden"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-brand-700">{t.id}</span>
-                        <div className="flex items-center gap-1">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="font-mono text-xs font-bold text-brand-700 whitespace-nowrap shrink-0">
+                          {t.id}
+                        </span>
+                        <div className="flex items-center gap-1 flex-wrap justify-end min-w-0">
                           <StatusBadge status={t.status} />
                           <PriorityBadge priority={t.priority} />
                         </div>
                       </div>
 
-                      <div className="text-sm font-semibold text-slate-900 leading-snug">
+                      <div className="text-sm font-semibold text-slate-900 leading-snug break-words">
                         {t.title}
                       </div>
 
-                      <div className={cn('text-[11px] font-medium flex items-center gap-1', col.tone)}>
+                      <div className={cn('text-[11px] font-medium flex items-center gap-1 min-w-0', col.tone)}>
                         {col.key === 'completed' ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                         ) : (
-                          <Clock className="w-3.5 h-3.5" />
+                          <Clock className="w-3.5 h-3.5 shrink-0" />
                         )}
-                        <span>
+                        <span className="truncate">
                           {cust?.name || t.customerName || 'Customer'} · {formatRelativeTime(t.createdAt)}
                         </span>
                       </div>
@@ -200,7 +202,7 @@ export default function CustomerFollowUpsPage() {
                       {ticketNotes.length > 0 && (
                         <div className="pt-2 border-t border-dashed border-slate-200 space-y-1.5">
                           {ticketNotes.map((n) => (
-                            <div key={n.id} className="text-[11px] text-slate-600 line-clamp-2">
+                            <div key={n.id} className="text-[11px] text-slate-600 line-clamp-2 break-words">
                               <span className="font-semibold text-slate-800">{n.authorName}:</span>{' '}
                               {n.body}
                             </div>
@@ -211,7 +213,7 @@ export default function CustomerFollowUpsPage() {
                       <form
                         onSubmit={(e) => handleLogFollowUp(e, t.id)}
                         onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-1.5 pt-1"
+                        className="flex items-center gap-1.5 pt-1 min-w-0"
                       >
                         <input
                           type="text"
@@ -220,7 +222,7 @@ export default function CustomerFollowUpsPage() {
                             setNoteDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))
                           }
                           placeholder="Add follow-up note..."
-                          className="flex-1 h-8 px-2.5 rounded-full border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+                          className="flex-1 min-w-0 h-8 px-2.5 rounded-full border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
                         />
                         <button
                           type="submit"
