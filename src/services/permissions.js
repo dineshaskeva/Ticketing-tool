@@ -89,7 +89,7 @@ export const ROLE_HOME_ROUTES = {
   MANAGER: '/manager',
   L1_AGENT: '/l1',
   L2_AGENT: '/l2',
-  CUSTOMER: '/portal/tickets',
+  CUSTOMER: '/customer',
   PLATFORM_SUPPORT: '/platform-support',
   INTERNAL_SUPPORT: '/internal/support',
   INTERNAL_SUPPORT_MANAGER: '/internal/manager',

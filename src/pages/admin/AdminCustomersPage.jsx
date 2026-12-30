@@ -57,7 +57,6 @@ export default function AdminCustomersPage() {
   const [acctPlan, setAcctPlan] = useState('Standard')
   const [acctSlaTier, setAcctSlaTier] = useState('Standard')
   const [acctError, setAcctError] = useState('')
-  const [inlineAccountName, setInlineAccountName] = useState('')
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 400)
@@ -562,63 +561,6 @@ export default function AdminCustomersPage() {
             onChange={(e) => setEmail(e.target.value)}
             required
           />
-          <div className="space-y-2">
-            <Select
-              label="Account (Company)"
-              value={accountId}
-              onChange={(e) => {
-                const id = e.target.value
-                setAccountId(id)
-                const found = getAccountById(id)
-                if (found) setOrganization(found.name)
-              }}
-              placeholder="Select existing account or add below..."
-              options={companyAccounts.map((a) => ({
-                value: a.id,
-                label: `${a.name} (${a.slaTier || 'Standard'} SLA)`,
-              }))}
-            />
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={inlineAccountName}
-                onChange={(e) => setInlineAccountName(e.target.value)}
-                placeholder="Type new account name..."
-                className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  const trimmed = inlineAccountName.trim()
-                  if (!trimmed) return
-                  const existing = companyAccounts.find(
-                    (a) => a.name.toLowerCase() === trimmed.toLowerCase()
-                  )
-                  if (existing) {
-                    setAccountId(existing.id)
-                    setOrganization(existing.name)
-                    setInlineAccountName('')
-                    return
-                  }
-                  const created = createAccount({
-                    companyId: currentUser.companyId,
-                    name: trimmed,
-                    plan: 'Standard',
-                    slaTier: 'Standard',
-                  })
-                  if (created) {
-                    setAccountId(created.id)
-                    setOrganization(created.name)
-                    setInlineAccountName('')
-                  }
-                }}
-              >
-                Add
-              </Button>
-            </div>
-          </div>
           <Input
             label="Organization Name"
             placeholder="e.g., BrightRetail India"

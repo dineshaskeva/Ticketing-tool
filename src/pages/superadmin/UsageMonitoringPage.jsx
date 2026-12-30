@@ -118,32 +118,31 @@ export default function UsageMonitoringPage() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search business or plan..."
-            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
-          />
-        </div>
-        <select
-          value={alertFilter}
-          onChange={(e) => setAlertFilter(e.target.value)}
-          className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
-        >
-          <option value="all">All Quota States</option>
-          <option value="Healthy">Healthy</option>
-          <option value="Near Limit">Near Limit (&ge;80%)</option>
-          <option value="Quota Exceeded">Quota Exceeded</option>
-        </select>
-      </div>
-
-      {/* Tabular Usage Table */}
+      {/* Tabular Usage Table with Inline Toolbar (Image 4 style) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="p-3.5 border-b border-slate-200 flex flex-wrap items-center gap-3">
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search business or plan..."
+              className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+          <select
+            value={alertFilter}
+            onChange={(e) => setAlertFilter(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+          >
+            <option value="all">All Quota States</option>
+            <option value="Healthy">Healthy</option>
+            <option value="Near Limit">Near Limit (&ge;80%)</option>
+            <option value="Quota Exceeded">Quota Exceeded</option>
+          </select>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

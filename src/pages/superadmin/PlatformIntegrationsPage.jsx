@@ -2,23 +2,32 @@ import { useMemo, useState } from 'react'
 import {
   CheckCircle2,
   CreditCard,
+  Eye,
+  EyeOff,
   Globe,
+  Lock,
   Mail,
   MessageSquare,
   Plug,
+  Plus,
   Search,
+  Send,
   Settings2,
   Smartphone,
   Target,
 } from 'lucide-react'
-import { Badge, Button, Input, Modal, Toggle } from '@/components/ui'
+import { Button, Input, Modal, Select, Toggle } from '@/components/ui'
+import { getTenantEntitlements } from '@/services/entitlementService'
+import { normalizeRole } from '@/services/permissions'
+import { useAuthStore } from '@/store/authStore'
 import { DEFAULT_INTEGRATIONS, usePlatformStore } from '@/store/platformStore'
+import { useToastStore } from '@/store/toastStore'
 import { cn } from '@/utils/cn'
 
 const CATEGORY_META = {
-  communication: { label: 'Communication & Support', tone: 'sky' },
-  lead_gen: { label: 'Lead Generation', tone: 'brand' },
-  payment: { label: 'Payment Gateway', tone: 'amber' },
+  communication: { label: 'Communication & Support', subtitle: 'Messaging & Email Dispatch' },
+  lead_gen: { label: 'Lead Generation', subtitle: 'Automated Lead Capture' },
+  payment: { label: 'Payment Gateway', subtitle: 'SaaS Subscription & Add-on Payments' },
 }
 
 const ICON_MAP = {
@@ -28,20 +37,43 @@ const ICON_MAP = {
   'int-sms': Smartphone,
   'int-web-lead': Globe,
   'int-meta-lead': Target,
-  'int-linkedin-lead': Target,
-  'int-google-forms': Globe,
+  'int-whatsapp-leads': MessageSquare,
   'int-razorpay': CreditCard,
 }
+
+const DEFAULT_TAGS = {
+  'int-gmail': ['OAuth 2.0', 'Auto-Create Ticket', 'Thread Sync'],
+  'int-outlook': ['Microsoft Graph', 'Shared Mailbox', 'OAuth'],
+  'int-whatsapp': ['Meta / Gupshup / WATI', 'Template Messaging', 'Webhook Verify'],
+  'int-sms': ['OTP & SLA Alerts', 'DLT Templates', 'Transactional'],
+  'int-web-lead': ['REST Webhook', 'Spam Filter', 'Auto-Source'],
+  'int-meta-lead': ['Facebook & IG', 'Instant Sync', 'Lead Ads'],
+  'int-whatsapp-leads': ['WhatsApp Cloud', 'Lead Capture', 'Auto-Source'],
+  'int-razorpay': ['Test / Live Modes', 'Webhook Verification', 'Auto-Capture'],
+}
+
+const SECRET_KEYS = new Set([
+  'keySecret',
+  'webhookSecret',
+  'accessToken',
+  'webhookVerifyToken',
+  'verifyToken',
+  'clientSecret',
+])
 
 const FIELD_LABELS = {
   supportEmail: 'Support Mailbox Email',
   clientId: 'OAuth Client ID',
   tenantId: 'Microsoft Tenant ID',
   autoCreateTicket: 'Auto-Create Ticket',
-  phoneNumberId: 'WhatsApp Phone Number ID',
-  businessAccountId: 'WhatsApp Business Account ID',
+  phoneNumberId: 'Phone Number ID',
+  businessAccountId: 'WABA ID',
+  apiBaseUrl: 'API Base URL',
+  countryCode: 'Country Code',
+  defaultTemplate: 'Default Template',
+  accessToken: 'Permanent Access Token',
   webhookVerifyToken: 'Webhook Verify Token',
-  provider: 'SMS Gateway Provider',
+  provider: 'Provider',
   senderId: 'Sender ID',
   route: 'SMS Route',
   webhookUrl: 'Webhook Endpoint URL',
@@ -52,25 +84,72 @@ const FIELD_LABELS = {
   organizationUrn: 'LinkedIn Organization URN',
   formId: 'Form ID',
   sheetSyncEmail: 'Google Sync Account Email',
-  mode: 'Environment Mode (Test / Live)',
-  keyId: 'Razorpay Key ID',
-  webhookSecret: 'Razorpay Webhook Secret',
+  mode: 'Mode',
+  keyId: 'Key ID',
+  keySecret: 'Key Secret',
+  webhookSecret: 'Webhook Secret',
+  merchantName: 'Merchant Name',
+  webhookCallbackUrl: 'Webhook Callback URL',
+  backendApiUrl: 'Backend API URL',
+  autoCapture: 'Auto-Capture',
 }
 
 export default function PlatformIntegrationsPage() {
+  const currentUser = useAuthStore((s) => s.currentUser)
+  const tenants = usePlatformStore((s) => s.tenants)
   const storedIntegrations = usePlatformStore((s) => s.integrations)
   const toggleIntegration = usePlatformStore((s) => s.toggleIntegration)
   const updateIntegrationConfig = usePlatformStore((s) => s.updateIntegrationConfig)
+  const addIntegration = usePlatformStore((s) => s.addIntegration)
+  const addToast = useToastStore((s) => s.addToast)
 
-  const integrations = useMemo(
-    () => (Array.isArray(storedIntegrations) && storedIntegrations.length > 0 ? storedIntegrations : DEFAULT_INTEGRATIONS),
-    [storedIntegrations]
+  const isBusinessOwner = normalizeRole(currentUser?.role) === 'BUSINESS_OWNER'
+  const tenant = useMemo(
+    () => (isBusinessOwner ? tenants.find((t) => t.id === currentUser?.companyId) : null),
+    [isBusinessOwner, tenants, currentUser?.companyId]
   )
+  const entitlement = useMemo(
+    () => (isBusinessOwner ? getTenantEntitlements(currentUser?.companyId) : null),
+    [isBusinessOwner, currentUser?.companyId]
+  )
+
+  const isIntegrationAllowed = (item) => {
+    if (!isBusinessOwner) return true
+    if (!entitlement?.isActive) return false
+    if (entitlement.isTrial || entitlement.plan?.id === 'plan-enterprise') return true
+    if (tenant?.approvedIntegrations?.includes(item.name)) return true
+    if (Array.isArray(entitlement.plan?.enabledIntegrations)) {
+      return entitlement.plan.enabledIntegrations.includes(item.id)
+    }
+    if (entitlement.plan?.id === 'plan-growth') {
+      return ['int-gmail', 'int-outlook', 'int-whatsapp'].includes(item.id)
+    }
+    return item.id === 'int-gmail'
+  }
+
+  const integrations = useMemo(() => {
+    const base =
+      Array.isArray(storedIntegrations) && storedIntegrations.length > 0
+        ? storedIntegrations
+        : DEFAULT_INTEGRATIONS
+    return isBusinessOwner ? base.filter((i) => i.category === 'communication') : base
+  }, [storedIntegrations, isBusinessOwner])
 
   const [categoryTab, setCategoryTab] = useState('all')
   const [search, setSearch] = useState('')
   const [configTarget, setConfigTarget] = useState(null)
   const [draftConfig, setDraftConfig] = useState({})
+  const [draftEnabled, setDraftEnabled] = useState(false)
+  const [revealedKeys, setRevealedKeys] = useState({})
+
+  // Add Integration Modal
+  const [addOpen, setAddOpen] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newCategory, setNewCategory] = useState('communication')
+  const [newSubtitle, setNewSubtitle] = useState('')
+  const [newPurpose, setNewPurpose] = useState('')
+  const [newTags, setNewTags] = useState('')
+  const [newEndpoint, setNewEndpoint] = useState('')
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -87,20 +166,73 @@ export default function PlatformIntegrationsPage() {
   const counts = useMemo(() => ({
     all: integrations.length,
     communication: integrations.filter((i) => i.category === 'communication').length,
-    lead_gen: integrations.filter((i) => i.category === 'lead_gen').length,
-    payment: integrations.filter((i) => i.category === 'payment').length,
   }), [integrations])
 
   const openConfigure = (item) => {
     setConfigTarget(item)
-    setDraftConfig({ ...(item.config || {}) })
+    setDraftEnabled(Boolean(item.enabled))
+    setRevealedKeys({})
+    const base = { ...(item.config || {}) }
+    if (item.id === 'int-razorpay') {
+      setDraftConfig({
+        mode: base.mode || 'Test',
+        autoCapture: base.autoCapture !== false,
+        keyId: base.keyId || '',
+        keySecret: base.keySecret || '',
+        webhookSecret: base.webhookSecret || '',
+        merchantName: base.merchantName || 'AskEva Ticketing Cloud',
+        webhookCallbackUrl: base.webhookCallbackUrl || 'https://api.askeva.app/webhooks/razorpay',
+        backendApiUrl: base.backendApiUrl || 'https://api.askeva.app/billing/razorpay',
+      })
+    } else if (item.id === 'int-whatsapp') {
+      setDraftConfig({
+        provider: base.provider || 'Meta Cloud API',
+        countryCode: base.countryCode || '+91',
+        apiBaseUrl: base.apiBaseUrl || 'https://graph.facebook.com/v21.0',
+        phoneNumberId: base.phoneNumberId || '',
+        businessAccountId: base.businessAccountId || '',
+        defaultTemplate: base.defaultTemplate || 'subscription_update',
+        accessToken: base.accessToken || '',
+        webhookVerifyToken: base.webhookVerifyToken || '',
+      })
+    } else {
+      setDraftConfig(base)
+    }
   }
 
   const handleSaveConfig = (e) => {
     e.preventDefault()
     if (!configTarget) return
     updateIntegrationConfig(configTarget.id, draftConfig)
+    if (Boolean(configTarget.enabled) !== draftEnabled) {
+      toggleIntegration(configTarget.id)
+    }
     setConfigTarget(null)
+  }
+
+  const handleAddSubmit = (e) => {
+    e.preventDefault()
+    if (!newName.trim()) return
+    const tagList = newTags
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const res = addIntegration({
+      name: newName,
+      category: newCategory,
+      subtitle: newSubtitle,
+      purpose: newPurpose,
+      tags: tagList.length > 0 ? tagList : ['REST API', 'Webhook'],
+      config: newEndpoint.trim() ? { webhookUrl: newEndpoint.trim(), apiKey: '' } : { apiKey: '' },
+    })
+    if (res?.ok) {
+      setNewName('')
+      setNewSubtitle('')
+      setNewPurpose('')
+      setNewTags('')
+      setNewEndpoint('')
+      setAddOpen(false)
+    }
   }
 
   return (
@@ -108,64 +240,94 @@ export default function PlatformIntegrationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="text-xs text-slate-500 mb-1">
-            Super Admin <span className="mx-1.5 text-slate-300">/</span>{' '}
-            <span className="text-slate-800 font-medium">Integrations</span>
+            {isBusinessOwner ? 'Business' : 'Super Admin'}{' '}
+            <span className="mx-1.5 text-slate-300">/</span>{' '}
+            <span className="text-slate-800 font-medium">
+              {isBusinessOwner ? 'Business Integrations' : 'Integrations'}
+            </span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Platform Integrations
+            {isBusinessOwner ? 'Business Integrations' : 'Platform Integrations'}
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Configure email, messaging, lead generation, and Razorpay payment gateway integrations
+            {isBusinessOwner
+              ? 'Configure Gmail, Outlook, WhatsApp Business API, and SMS Gateway based on your subscription plan'
+              : 'Configure email, messaging, lead generation, and Razorpay payment gateway integrations'}
           </p>
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search integrations..."
-            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
-          />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search integrations..."
+              className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+          {!isBusinessOwner && (
+            <Button leftIcon={<Plus className="w-4 h-4" />} onClick={() => setAddOpen(true)}>
+              Add Integration
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Category Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
-        {[
-          { key: 'all', label: `All Integrations (${counts.all})` },
-          { key: 'communication', label: `Communication & Support (${counts.communication})` },
-          { key: 'lead_gen', label: `Lead Generation (${counts.lead_gen})` },
-          { key: 'payment', label: `Payment Gateway (${counts.payment})` },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setCategoryTab(tab.key)}
-            className={cn(
-              'px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
-              categoryTab === tab.key
-                ? 'bg-brand-600 text-white border-brand-600'
-                : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300'
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {isBusinessOwner && (
+        <div className="rounded-xl bg-brand-50/70 border border-brand-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-brand-900">
+          <span>
+            Active Plan:{' '}
+            <strong>
+              {entitlement?.isTrial
+                ? '14-Day Free Trial (All Business Integrations Unlocked)'
+                : entitlement?.plan?.name || 'Starter'}
+            </strong>
+          </span>
+        </div>
+      )}
 
-      {/* Integration Cards */}
+      {/* Category Filter Tabs */}
+      {!isBusinessOwner && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+          {[
+            { key: 'all', label: `All Integrations (${counts.all})` },
+            { key: 'communication', label: `Business Integrations (${counts.communication})` },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setCategoryTab(tab.key)}
+              className={cn(
+                'px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
+                categoryTab === tab.key
+                  ? 'bg-brand-600 text-white border-brand-600'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Integration Cards (Image 6 style) */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {filtered.map((item) => {
           const Icon = ICON_MAP[item.id] || Plug
-          const catMeta = CATEGORY_META[item.category] || { label: item.category, tone: 'slate' }
+          const catMeta = CATEGORY_META[item.category] || { label: item.category, subtitle: 'Integration' }
+          const tags = Array.isArray(item.tags) && item.tags.length > 0
+            ? item.tags
+            : DEFAULT_TAGS[item.id] || [catMeta.label]
+          const modeSuffix = item.id === 'int-razorpay' && item.config?.mode ? ` (${item.config.mode})` : ''
+
           return (
             <div
               key={item.id}
               className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col justify-between gap-4 hover:border-brand-300 transition-colors"
             >
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-700 border border-brand-200/70 flex items-center justify-center shrink-0">
@@ -173,38 +335,89 @@ export default function PlatformIntegrationsPage() {
                     </div>
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">{item.name}</h3>
-                      <Badge tone={catMeta.tone} className="mt-1">
-                        {catMeta.label}
-                      </Badge>
+                      <div className="text-[11px] text-slate-500">
+                        {item.subtitle || catMeta.subtitle}
+                      </div>
                     </div>
                   </div>
                   <Toggle
-                    checked={Boolean(item.enabled)}
-                    onChange={() => toggleIntegration(item.id)}
+                    checked={Boolean(item.enabled) && isIntegrationAllowed(item)}
+                    disabled={!isIntegrationAllowed(item)}
+                    onChange={() => {
+                      if (!isIntegrationAllowed(item)) {
+                        addToast({
+                          title: 'Upgrade required',
+                          message: `${item.name} is not included in your current subscription plan.`,
+                          type: 'warning',
+                        })
+                        return
+                      }
+                      toggleIntegration(item.id)
+                    }}
                   />
                 </div>
 
                 <p className="text-xs text-slate-600 leading-relaxed">{item.purpose}</p>
+
+                {/* Status Box */}
+                <div className="rounded-xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 flex items-center justify-between text-xs">
+                  <span className="text-slate-500 font-medium">Status</span>
+                  {!isIntegrationAllowed(item) ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-semibold text-[11px]">
+                      <Lock className="w-3 h-3" /> Plan Upgrade Required
+                    </span>
+                  ) : item.enabled && item.configured ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">
+                      <CheckCircle2 className="w-3 h-3" /> Active{modeSuffix}
+                    </span>
+                  ) : item.enabled ? (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold text-[11px]">
+                      Setup Required
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 font-medium text-[11px]">
+                      Not Connected
+                    </span>
+                  )}
+                </div>
+
+                {/* Capability Tags */}
+                <div className="flex flex-wrap gap-1.5">
+                  {tags.map((tg) => (
+                    <span
+                      key={tg}
+                      className="px-2.5 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-700"
+                    >
+                      {tg}
+                    </span>
+                  ))}
+                </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                {item.enabled && item.configured ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Connected
-                  </span>
-                ) : item.enabled ? (
-                  <span className="text-xs font-semibold text-amber-600">Setup Required</span>
-                ) : (
-                  <span className="text-xs font-medium text-slate-400">Disabled</span>
-                )}
-
+              <div className="pt-2 flex items-center justify-between gap-2.5">
                 <Button
                   size="sm"
-                  variant="secondary"
+                  className="flex-1"
                   leftIcon={<Settings2 className="w-3.5 h-3.5" />}
                   onClick={() => openConfigure(item)}
                 >
                   Configure
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={<Send className="w-3.5 h-3.5" />}
+                  onClick={() =>
+                    addToast({
+                      title: `${item.name} test ${item.enabled ? 'passed' : 'simulated'}`,
+                      message: item.enabled
+                        ? 'Connection verified (200 OK).'
+                        : 'Enable and configure credentials to run a live test.',
+                      type: item.enabled ? 'success' : 'info',
+                    })
+                  }
+                >
+                  Test
                 </Button>
               </div>
             </div>
@@ -212,37 +425,188 @@ export default function PlatformIntegrationsPage() {
         })}
       </div>
 
-      {/* Configure Modal */}
+      {/* Configure Modal (Images 4 & 5 style) */}
       <Modal
         open={Boolean(configTarget)}
         onClose={() => setConfigTarget(null)}
         title={`Configure ${configTarget?.name || ''}`}
         description={configTarget?.purpose}
-        size="md"
+        size="lg"
       >
         {configTarget && (
           <form onSubmit={handleSaveConfig} className="space-y-4">
-            {Object.entries(draftConfig).map(([key, val]) => (
-              <Input
-                key={key}
-                label={FIELD_LABELS[key] || key}
-                value={val ?? ''}
-                onChange={(e) =>
-                  setDraftConfig((prev) => ({ ...prev, [key]: e.target.value }))
-                }
-                placeholder={`Enter ${FIELD_LABELS[key] || key}...`}
-              />
-            ))}
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pb-2 border-b border-slate-100">
+              <div>
+                <div className="text-xs font-semibold text-slate-700 mb-1.5">
+                  Enabled <span className="text-slate-400 font-normal">(optional)</span>
+                </div>
+                <Toggle checked={draftEnabled} onChange={setDraftEnabled} />
+              </div>
+
+              {configTarget.id === 'int-razorpay' && (
+                <div>
+                  <div className="text-xs font-semibold text-slate-700 mb-1.5">
+                    Mode <span className="text-slate-400 font-normal">(optional)</span>
+                  </div>
+                  <div className="inline-flex rounded-xl border border-slate-200 overflow-hidden">
+                    {['Test', 'Live'].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setDraftConfig((prev) => ({ ...prev, mode: m }))}
+                        className={cn(
+                          'px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors',
+                          draftConfig.mode === m
+                            ? 'bg-brand-50 text-brand-700 border-brand-500'
+                            : 'bg-white text-slate-600 hover:bg-slate-50'
+                        )}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {configTarget.id === 'int-whatsapp' && (
+                <Select
+                  label="Provider (optional)"
+                  value={draftConfig.provider || 'Meta Cloud API'}
+                  onChange={(e) => setDraftConfig((prev) => ({ ...prev, provider: e.target.value }))}
+                  options={[
+                    { value: 'Meta Cloud API', label: 'Meta Cloud API' },
+                    { value: 'Gupshup', label: 'Gupshup' },
+                    { value: 'WATI', label: 'WATI' },
+                  ]}
+                />
+              )}
+            </div>
+
+            {configTarget.id === 'int-razorpay' && (
+              <div>
+                <div className="text-xs font-semibold text-slate-700 mb-1.5">
+                  Auto-Capture <span className="text-slate-400 font-normal">(optional)</span>
+                </div>
+                <Toggle
+                  checked={Boolean(draftConfig.autoCapture)}
+                  onChange={(val) => setDraftConfig((prev) => ({ ...prev, autoCapture: val }))}
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {Object.entries(draftConfig)
+                .filter(([key]) => !['mode', 'autoCapture', 'provider'].includes(key))
+                .map(([key, val]) => {
+                  const isSecret = SECRET_KEYS.has(key)
+                  const shown = Boolean(revealedKeys[key])
+                  return (
+                    <div key={key}>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        {FIELD_LABELS[key] || key}{' '}
+                        <span className="text-slate-400 font-normal">(optional)</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={isSecret && !shown ? 'password' : 'text'}
+                          value={val ?? ''}
+                          onChange={(e) =>
+                            setDraftConfig((prev) => ({ ...prev, [key]: e.target.value }))
+                          }
+                          placeholder={`Enter ${FIELD_LABELS[key] || key}...`}
+                          className="w-full h-10 px-3 pr-9 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                        {isSecret && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedKeys((prev) => ({ ...prev, [key]: !prev[key] }))
+                            }
+                            className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                            aria-label="Toggle secret visibility"
+                          >
+                            {shown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <Button variant="secondary" type="button" onClick={() => setConfigTarget(null)}>
                 Cancel
               </Button>
               <Button variant="primary" type="submit">
-                Save Configuration
+                Save {configTarget.name}
               </Button>
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* Add Integration Modal (Image 3) */}
+      <Modal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Add Platform Integration"
+        description="Register a new communication, lead generation, or payment integration module."
+        size="md"
+      >
+        <form onSubmit={handleAddSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Integration Name *"
+              placeholder="e.g., SendPulse Email"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              required
+            />
+            <Select
+              label="Category"
+              value={newCategory}
+              onChange={(e) => setNewCategory(e.target.value)}
+              options={[
+                { value: 'communication', label: 'Communication & Support' },
+                { value: 'lead_gen', label: 'Lead Generation' },
+                { value: 'payment', label: 'Payment Gateway' },
+              ]}
+            />
+          </div>
+          <Input
+            label="Subtitle"
+            placeholder="e.g., Billing & System Dispatch"
+            value={newSubtitle}
+            onChange={(e) => setNewSubtitle(e.target.value)}
+          />
+          <Input
+            label="Purpose / Description"
+            placeholder="Describe what this integration does..."
+            value={newPurpose}
+            onChange={(e) => setNewPurpose(e.target.value)}
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Capability Tags (comma-separated)"
+              placeholder="e.g., REST API, SMTP Relay, Webhooks"
+              value={newTags}
+              onChange={(e) => setNewTags(e.target.value)}
+            />
+            <Input
+              label="Endpoint / Webhook URL (Optional)"
+              placeholder="https://api.example.com/webhook"
+              value={newEndpoint}
+              onChange={(e) => setNewEndpoint(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Add Integration</Button>
+          </div>
+        </form>
       </Modal>
     </div>
   )

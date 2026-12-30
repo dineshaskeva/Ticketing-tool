@@ -8,6 +8,7 @@ import {
   SEED_TICKETS,
 } from '@/data/mockData'
 import { checkQuota } from '@/services/entitlementService'
+import { normalizeRole } from '@/services/permissions'
 import {
   canTransition,
   getTransitionError,
@@ -53,7 +54,7 @@ export const useTicketStore = create(
       cannedReplies: SEED_CANNED_REPLIES,
       starredIds: [],
       spamIds: [],
-      nextTicketNum: 101,
+      nextTicketNum: 410,
       nextJiraNum: 1,
       activeViewers: {},
 
@@ -879,6 +880,31 @@ export const useTicketStore = create(
               message: `${sender.name}: ${body.trim().slice(0, 90)}`,
             })
           }
+        }
+
+        if (type === 'internal' && senderId !== 'system') {
+          const companyStaff = useUserStore
+            .getState()
+            .users.filter(
+              (u) =>
+                u.companyId === ticket.companyId &&
+                u.id !== senderId &&
+                normalizeRole(u.role, u.tier) !== 'CUSTOMER'
+            )
+          const lowerBody = body.toLowerCase()
+          const mentioned = companyStaff.filter((u) =>
+            lowerBody.includes(`@${u.name.toLowerCase()}`)
+          )
+          mentioned.forEach((u) => {
+            useNotificationStore.getState().addNotification({
+              companyId: ticket.companyId,
+              roleTarget: [normalizeRole(u.role, u.tier) || 'agent'],
+              userId: u.id,
+              ticketId,
+              title: `You were mentioned on ${ticketId}`,
+              message: `${sender?.name || 'Teammate'}: ${body.trim().slice(0, 90)}`,
+            })
+          })
         }
 
         return newMsg
@@ -2066,6 +2092,92 @@ export const useTicketStore = create(
         return { ok: true }
       },
 
+      rescheduleTicket: (ticketId, targetDateKey, actor) => {
+        const target = get().tickets.find((t) => t.id === ticketId)
+        if (!target) return { ok: false, error: 'Ticket not found.' }
+        if (actor?.companyId && target.companyId !== actor.companyId) {
+          return { ok: false, error: 'Tenant isolation check failed.' }
+        }
+        const nowIso = new Date().toISOString()
+        const oldDate = (target.scheduledAt || target.createdAt || '').slice(0, 10)
+        const scheduledIso = `${targetDateKey}T09:00:00.000Z`
+        set((s) => ({
+          tickets: s.tickets.map((t) =>
+            t.id === ticketId ? { ...t, scheduledAt: scheduledIso, updatedAt: nowIso } : t
+          ),
+          activityLog: [
+            {
+              id: nextUid('act', actSeq++),
+              ticketId,
+              companyId: target.companyId,
+              actorId: actor?.id || 'system',
+              action: 'rescheduled',
+              from: oldDate,
+              to: targetDateKey,
+              reason: `Rescheduled on calendar from ${oldDate || 'unscheduled'} to ${targetDateKey}`,
+              createdAt: nowIso,
+            },
+            ...s.activityLog,
+          ],
+        }))
+        get().addAuditEntry({
+          companyId: target.companyId,
+          actorId: actor?.id || 'system',
+          actorName: actor?.name || 'System',
+          action: 'Ticket rescheduled',
+          detail: `${ticketId} moved to ${targetDateKey}`,
+          ticketId,
+        })
+        useToastStore.getState().addToast({
+          title: `${ticketId} rescheduled`,
+          message: `Moved to ${targetDateKey}`,
+          type: 'success',
+        })
+        return { ok: true }
+      },
+
+      bulkUpdateStatus: (ticketIds = [], toStatus, actor) => {
+        let updated = 0
+        let skipped = 0
+        ticketIds.forEach((id) => {
+          const t = get().tickets.find((tk) => tk.id === id)
+          if (!t || (actor?.companyId && t.companyId !== actor.companyId)) {
+            skipped += 1
+            return
+          }
+          const res = get().moveTicket(
+            id,
+            toStatus,
+            actor,
+            `Bulk status update to ${toStatus}`
+          )
+          if (res?.ok) updated += 1
+          else skipped += 1
+        })
+        useToastStore.getState().addToast({
+          title: `Updated ${updated} ticket(s)`,
+          message: skipped > 0 ? `${skipped} ticket(s) skipped due to transition rules.` : 'Bulk status update complete.',
+          type: updated > 0 ? 'success' : 'warning',
+        })
+        return { updated, skipped }
+      },
+
+      bulkAssignTickets: (ticketIds = [], assigneeId, actor) => {
+        let updated = 0
+        ticketIds.forEach((id) => {
+          const t = get().tickets.find((tk) => tk.id === id)
+          if (!t || (actor?.companyId && t.companyId !== actor.companyId)) return
+          const res = get().assignTicket(id, assigneeId, actor)
+          if (res?.ok) updated += 1
+        })
+        useToastStore.getState().addToast({
+          title: `Reassigned ${updated} ticket(s)`,
+          message: 'Selected tickets have been assigned.',
+          type: 'success',
+        })
+        return { updated }
+      },
+
       requestOrCancelTicket: (ticketId, { reason = '', remarks = '' } = {}, actor, policy = {}) => {
         const target = get().tickets.find((t) => t.id === ticketId)
         if (!target) return { ok: false, error: 'Ticket not found.' }
@@ -2199,20 +2311,30 @@ export const useTicketStore = create(
     }),
     {
       name: TICKET_STORAGE_KEY,
-      version: 2,
+      version: 3,
       storage: getSafeStorage('local'),
       migrate: (persisted, version) => {
         if (version < 2) {
           return {
-            tickets: [],
-            messages: [],
-            activityLog: [],
-            approvals: [],
+            tickets: SEED_TICKETS,
+            messages: SEED_MESSAGES,
+            activityLog: SEED_ACTIVITY_LOG,
+            approvals: SEED_APPROVALS,
             cannedReplies: SEED_CANNED_REPLIES,
             starredIds: [],
             spamIds: [],
-            nextTicketNum: 101,
+            nextTicketNum: 110,
             nextJiraNum: 1,
+          }
+        }
+        if (version < 3) {
+          const existing = Array.isArray(persisted?.tickets) ? persisted.tickets : []
+          const existingIds = new Set(existing.map((t) => t.id))
+          const missing = SEED_TICKETS.filter((t) => !existingIds.has(t.id))
+          return {
+            ...persisted,
+            tickets: [...existing, ...missing],
+            nextTicketNum: Math.max(persisted?.nextTicketNum || 110, 110),
           }
         }
         return persisted

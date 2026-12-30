@@ -899,7 +899,7 @@ export function QuickReplyConfigPage({
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700">
+              <tr className="askeva-table-head border-b border-brand-700/20 font-semibold text-white">
                 <th className="py-3 px-4">Title</th>
                 <th className="py-3 px-4">Message</th>
                 <th className="py-3 px-4 text-right">Category</th>
@@ -1113,7 +1113,7 @@ export function VideoNoteConfigPage({
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700">
+              <tr className="askeva-table-head border-b border-brand-700/20 font-semibold text-white">
                 <th className="py-3 px-4">Title</th>
                 <th className="py-3 px-4">Description</th>
                 <th className="py-3 px-4">Created</th>

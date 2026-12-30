@@ -62,23 +62,22 @@ export default function HelpCenterPage() {
         </Button>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5">
-        <div className="relative max-w-sm">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search your platform support tickets..."
-            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
-          />
-        </div>
-      </div>
-
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2 text-sm font-bold text-slate-900">
-          <Headphones className="w-4 h-4 text-brand-600" />
-          <span>Your ASKEVA Software Support Tickets</span>
+        <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <Headphones className="w-4 h-4 text-brand-600" />
+            <span>Your ASKEVA Software Support Tickets</span>
+          </div>
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search your platform support tickets..."
+              className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
         </div>
         {myPlatformTickets.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-500">

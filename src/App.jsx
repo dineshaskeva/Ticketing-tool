@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { CustomerLayout } from '@/components/layout/CustomerLayout'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { SkeletonCard, SkeletonTable, ToastContainer } from '@/components/ui'
 import { ProtectedRoute } from '@/routes/ProtectedRoute'
@@ -14,10 +15,17 @@ const NotificationsPage = lazy(() => import('@/pages/common/NotificationsPage'))
 
 // Customer Portal (Public / Customer Workspace)
 const PublicSupportPortalPage = lazy(() => import('@/pages/portal/PublicSupportPortalPage'))
+const CustomerMyTicketsPage = lazy(() => import('@/pages/customer/MyTicketsPage'))
+const CustomerAllTicketsPage = lazy(() => import('@/pages/customer/AllTicketsPage'))
+const CustomerRaiseTicketPage = lazy(() => import('@/pages/customer/RaiseTicketPage'))
+const CustomerTrackTicketPage = lazy(() => import('@/pages/customer/TrackTicketPage'))
+const CustomerFeedbackPage = lazy(() => import('@/pages/customer/FeedbackPage'))
+const CustomerTicketProfilePage = lazy(() => import('@/pages/customer/TicketProfilePage'))
 
 // Business Owner pages
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'))
 const AdminTeamPage = lazy(() => import('@/pages/admin/AdminTeamPage'))
+const UserManagementPage = lazy(() => import('@/pages/admin/UserManagementPage'))
 const AdminCustomersPage = lazy(() => import('@/pages/admin/AdminCustomersPage'))
 const AdminTicketsPage = lazy(() => import('@/pages/admin/AdminTicketsPage'))
 const TicketCalendarPage = lazy(() => import('@/pages/admin/TicketCalendarPage'))
@@ -124,8 +132,23 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/portal" element={<PublicSupportPortalPage />} />
               <Route path="/portal/tickets" element={<PublicSupportPortalPage />} />
-              <Route path="/customer" element={<Navigate to="/portal/tickets" replace />} />
-              <Route path="/customer/*" element={<Navigate to="/portal/tickets" replace />} />
+              <Route
+                path="/customer"
+                element={
+                  <ProtectedRoute allow={['CUSTOMER']}>
+                    <CustomerLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<CustomerMyTicketsPage />} />
+                <Route path="all-tickets" element={<CustomerAllTicketsPage />} />
+                <Route path="profile" element={<CustomerTicketProfilePage />} />
+                <Route path="raise" element={<CustomerRaiseTicketPage />} />
+                <Route path="track" element={<CustomerTrackTicketPage />} />
+                <Route path="feedback" element={<CustomerFeedbackPage />} />
+                <Route path="help" element={<HelpCenterPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
+              </Route>
               <Route path="/track" element={<Navigate to="/portal/tickets" replace />} />
               <Route path="/track/:id" element={<Navigate to="/portal/tickets" replace />} />
 
@@ -143,6 +166,7 @@ export default function App() {
                 <Route path="tickets" element={<AdminTicketsPage />} />
                 <Route path="tickets/calendar" element={<TicketCalendarPage />} />
                 <Route path="team" element={<AdminTeamPage />} />
+                <Route path="users" element={<UserManagementPage />} />
                 <Route
                   path="customers"
                   element={
@@ -168,6 +192,7 @@ export default function App() {
                   }
                 />
                 <Route path="settings" element={<TicketSettingsPage />} />
+                <Route path="integrations" element={<PlatformIntegrationsPage />} />
                 <Route path="business-settings" element={<BusinessSettingsPage />} />
                 <Route path="settings/business-profile" element={<BusinessProfileSettingsPage />} />
                 <Route path="settings/branding" element={<BrandingAppearancePage />} />
@@ -211,6 +236,7 @@ export default function App() {
                 <Route path="escalations" element={<ApprovalsPage />} />
                 <Route path="approvals" element={<Navigate to="/manager/escalations" replace />} />
                 <Route path="team" element={<AdminTeamPage />} />
+                <Route path="users" element={<UserManagementPage />} />
                 <Route
                   path="customers"
                   element={

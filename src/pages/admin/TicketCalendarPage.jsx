@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, Download, Search } from 'lucide-react'
 import { TicketDrawer } from '@/components/tickets/TicketDrawer'
-import { Badge, PriorityBadge, Select, StatusBadge } from '@/components/ui'
+import { Badge, Button, Modal, PriorityBadge, StatusBadge } from '@/components/ui'
+import { isAgentRole, normalizeRole } from '@/services/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
+import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
 import { cn } from '@/utils/cn'
 import { getSlaStatus } from '@/utils/sla'
@@ -31,15 +33,24 @@ function toDateKey(d) {
 export default function TicketCalendarPage() {
   const currentUser = useAuthStore((s) => s.currentUser)
   const tickets = useTicketStore((s) => s.tickets)
+  const rescheduleTicket = useTicketStore((s) => s.rescheduleTicket)
   const users = useUserStore((s) => s.users)
+  const addToast = useToastStore((s) => s.addToast)
 
   const today = new Date()
   const [cursorDate, setCursorDate] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1))
   const [selectedDateKey, setSelectedDateKey] = useState(() => toDateKey(today))
   const [viewMode, setViewMode] = useState('month') // month | week | day
   const [statusTab, setStatusTab] = useState('all') // all | pending | review | complete
+  const [search, setSearch] = useState('')
   const [customerFilter, setCustomerFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('')
+  const [assigneeFilter, setAssigneeFilter] = useState('')
+  const [teamFilter, setTeamFilter] = useState('')
+  const [dragOverDateKey, setDragOverDateKey] = useState('')
+  const [exportOpen, setExportOpen] = useState(false)
+  const [exportStart, setExportStart] = useState(() => toDateKey(new Date(today.getFullYear(), today.getMonth(), 1)))
+  const [exportEnd, setExportEnd] = useState(() => toDateKey(new Date(today.getFullYear(), today.getMonth() + 1, 0)))
   const [activeTicketId, setActiveTicketId] = useState(null)
 
   const companyUsers = useMemo(
@@ -47,22 +58,50 @@ export default function TicketCalendarPage() {
     [users, currentUser?.companyId]
   )
 
+  const staffAssignees = useMemo(
+    () =>
+      companyUsers.filter((u) => {
+        const r = normalizeRole(u.role, u.tier)
+        return isAgentRole(r) || r === 'MANAGER'
+      }),
+    [companyUsers]
+  )
+
   const companyTickets = useMemo(() => {
     return tickets.filter((t) => {
       if (t.companyId !== currentUser?.companyId) return false
       if (customerFilter && t.customerId !== customerFilter) return false
       if (priorityFilter && t.priority !== priorityFilter) return false
+      if (assigneeFilter && t.assigneeId !== assigneeFilter) return false
+      if (teamFilter) {
+        const ag = companyUsers.find((u) => u.id === t.assigneeId)
+        const role = ag ? normalizeRole(ag.role, ag.tier) : ''
+        if (teamFilter === 'L1' && role !== 'L1_AGENT') return false
+        if (teamFilter === 'L2' && role !== 'L2_AGENT') return false
+        if (teamFilter === 'MANAGER' && role !== 'MANAGER') return false
+      }
       if (statusTab === 'pending' && ['resolved', 'closed'].includes(t.status)) return false
       if (statusTab === 'review' && t.status !== 'resolved') return false
       if (statusTab === 'complete' && t.status !== 'closed') return false
+      if (search.trim()) {
+        const q = search.trim().toLowerCase()
+        const cust = companyUsers.find((u) => u.id === t.customerId)
+        if (
+          !(t.id || '').toLowerCase().includes(q) &&
+          !(t.title || '').toLowerCase().includes(q) &&
+          !(cust?.name || t.customerName || '').toLowerCase().includes(q)
+        ) {
+          return false
+        }
+      }
       return true
     })
-  }, [tickets, currentUser?.companyId, customerFilter, priorityFilter, statusTab])
+  }, [tickets, currentUser?.companyId, customerFilter, priorityFilter, assigneeFilter, teamFilter, companyUsers, statusTab, search])
 
   const ticketsByDate = useMemo(() => {
     const map = {}
     companyTickets.forEach((t) => {
-      const key = toDateKey(t.createdAt)
+      const key = toDateKey(t.scheduledAt || t.createdAt)
       if (!key) return
       if (!map[key]) map[key] = []
       map[key].push(t)
@@ -163,50 +202,91 @@ export default function TicketCalendarPage() {
         </p>
       </div>
 
-      {/* Top Filter Strip (Image 3 style) */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex items-center rounded-full bg-white border border-slate-200 p-1 shadow-sm">
-          {[
-            { key: 'all', label: 'All Tickets' },
-            { key: 'pending', label: 'Pending Tickets' },
-            { key: 'review', label: 'Review' },
-            { key: 'complete', label: 'Complete' },
-          ].map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setStatusTab(t.key)}
-              className={cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer',
-                statusTab === t.key ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
+      {/* Single-Row Filter Toolbar (Image 2 style) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3 flex flex-wrap items-center gap-2">
+        <div className="relative w-44 sm:w-48">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search..."
+            className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
         </div>
 
-        <Select
-          wrapperClassName="w-auto"
-          className="w-40 h-9 text-xs rounded-full"
+        <select
+          aria-label="Filter status"
+          value={statusTab}
+          onChange={(e) => setStatusTab(e.target.value)}
+          className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        >
+          <option value="all">All Tickets</option>
+          <option value="pending">Pending Tickets</option>
+          <option value="review">Review</option>
+          <option value="complete">Complete</option>
+        </select>
+
+        <select
+          aria-label="Filter customer"
           value={customerFilter}
           onChange={(e) => setCustomerFilter(e.target.value)}
-          placeholder="All customers"
-          options={customerOptions}
-        />
+          className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        >
+          <option value="">All customers</option>
+          {customerOptions.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
 
-        <Select
-          wrapperClassName="w-auto"
-          className="w-36 h-9 text-xs rounded-full"
+        <select
+          aria-label="Filter priority"
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value)}
-          placeholder="All priorities"
-          options={[
-            { value: 'high', label: 'High' },
-            { value: 'medium', label: 'Medium' },
-            { value: 'low', label: 'Low' },
-          ]}
-        />
+          className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        >
+          <option value="">All priorities</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+
+        <select
+          aria-label="Filter assignee"
+          value={assigneeFilter}
+          onChange={(e) => setAssigneeFilter(e.target.value)}
+          className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        >
+          <option value="">All assignees</option>
+          {staffAssignees.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}{a.tier ? ` (${a.tier})` : ''}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filter team"
+          value={teamFilter}
+          onChange={(e) => setTeamFilter(e.target.value)}
+          className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        >
+          <option value="">All teams</option>
+          <option value="L1">L1 Support</option>
+          <option value="L2">L2 Support</option>
+          <option value="MANAGER">Managers</option>
+        </select>
+
+        <button
+          type="button"
+          onClick={() => setExportOpen(true)}
+          className="ml-auto inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Export
+        </button>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -296,15 +376,32 @@ export default function TicketCalendarPage() {
               {visibleCells.map((cell) => {
                 const dayTickets = ticketsByDate[cell.key] || []
                 const isSelected = cell.key === selectedDateKey
+                const isDragTarget = dragOverDateKey === cell.key
                 return (
-                  <button
+                  <div
                     key={cell.key}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelectedDateKey(cell.key)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') setSelectedDateKey(cell.key)
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      setDragOverDateKey(cell.key)
+                    }}
+                    onDragLeave={() => setDragOverDateKey('')}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      setDragOverDateKey('')
+                      const draggedId = e.dataTransfer.getData('text/plain')
+                      if (draggedId) rescheduleTicket(draggedId, cell.key, currentUser)
+                    }}
                     className={cn(
                       'min-h-[104px] p-2 text-left flex flex-col gap-1 transition-colors cursor-pointer bg-white hover:bg-brand-50/30',
                       !cell.inMonth && 'bg-slate-50/60 text-slate-400',
-                      isSelected && 'ring-2 ring-inset ring-brand-500 bg-brand-50/40'
+                      isSelected && 'ring-2 ring-inset ring-brand-500 bg-brand-50/40',
+                      isDragTarget && 'ring-2 ring-inset ring-emerald-500 bg-emerald-50/60'
                     )}
                   >
                     <span className={cn('text-xs font-semibold', isSelected ? 'text-brand-700' : 'text-slate-700')}>
@@ -316,8 +413,18 @@ export default function TicketCalendarPage() {
                         return (
                           <div
                             key={tk.id}
+                            draggable
+                            onDragStart={(e) => {
+                              e.stopPropagation()
+                              e.dataTransfer.setData('text/plain', tk.id)
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setActiveTicketId(tk.id)
+                            }}
+                            title="Click to quick view · Drag to reschedule"
                             className={cn(
-                              'px-1.5 py-0.5 rounded text-[10px] font-semibold border truncate',
+                              'px-1.5 py-0.5 rounded text-[10px] font-semibold border truncate cursor-pointer hover:opacity-85',
                               style.chip
                             )}
                           >
@@ -331,7 +438,7 @@ export default function TicketCalendarPage() {
                         </div>
                       )}
                     </div>
-                  </button>
+                  </div>
                 )
               })}
             </div>
@@ -390,6 +497,82 @@ export default function TicketCalendarPage() {
       </div>
 
       <TicketDrawer open={Boolean(activeTicketId)} ticketId={activeTicketId} onClose={() => setActiveTicketId(null)} />
+
+      <Modal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Export Calendar Schedule"
+        description="Download scheduled tickets for the selected date range as CSV."
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setExportOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              leftIcon={<Download className="w-3.5 h-3.5" />}
+              onClick={() => {
+                const rangeTickets = companyTickets.filter((t) => {
+                  const k = toDateKey(t.scheduledAt || t.createdAt)
+                  if (!k) return false
+                  if (exportStart && k < exportStart) return false
+                  if (exportEnd && k > exportEnd) return false
+                  return true
+                })
+                const headers = ['Date', 'Ticket ID', 'Subject', 'Status', 'Priority', 'Assignee']
+                const rows = rangeTickets.map((t) => {
+                  const ag = companyUsers.find((u) => u.id === t.assigneeId)
+                  return [
+                    toDateKey(t.scheduledAt || t.createdAt),
+                    t.id,
+                    `"${(t.title || '').replace(/"/g, '""')}"`,
+                    t.status,
+                    t.priority,
+                    `"${(ag?.name || 'Unassigned').replace(/"/g, '""')}"`,
+                  ].join(',')
+                })
+                const csv = [headers.join(','), ...rows].join('\n')
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+                const url = URL.createObjectURL(blob)
+                const a = document.createElement('a')
+                a.href = url
+                a.download = `askeva-calendar-${exportStart || 'all'}-to-${exportEnd || 'all'}.csv`
+                a.click()
+                URL.revokeObjectURL(url)
+                setExportOpen(false)
+                addToast({
+                  title: 'Calendar exported',
+                  message: `${rangeTickets.length} scheduled ticket(s) downloaded.`,
+                  type: 'success',
+                })
+              }}
+            >
+              Download CSV
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Start Date</label>
+            <input
+              type="date"
+              value={exportStart}
+              onChange={(e) => setExportStart(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs text-slate-800"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">End Date</label>
+            <input
+              type="date"
+              value={exportEnd}
+              onChange={(e) => setExportEnd(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs text-slate-800"
+            />
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

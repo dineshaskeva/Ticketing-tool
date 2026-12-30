@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { CheckCircle2, Eye, MoreVertical, Search, XCircle } from 'lucide-react'
+import { CheckCircle2, Eye, FileText, MoreVertical, Search, ShieldCheck, XCircle } from 'lucide-react'
+import { ProformaBuilderPage, loadCompanyProformaSettings } from '@/components/superadmin/ProformaInvoiceStudio'
 import { Badge, Button, ConfirmDialog, Dropdown, Modal, Textarea } from '@/components/ui'
 import { usePlatformStore } from '@/store/platformStore'
 import { formatDate, formatINR } from '@/utils/formatters'
@@ -9,6 +10,7 @@ const PAGE_SIZE = 6
 export default function SubscriptionApprovalsPage() {
   const subscriptionRequests = usePlatformStore((s) => s.subscriptionRequests)
   const tenants = usePlatformStore((s) => s.tenants)
+  const generateAndSendPlanInvoice = usePlatformStore((s) => s.generateAndSendPlanInvoice)
   const approveSubscriptionRequest = usePlatformStore((s) => s.approveSubscriptionRequest)
   const rejectSubscriptionRequest = usePlatformStore((s) => s.rejectSubscriptionRequest)
 
@@ -17,6 +19,8 @@ export default function SubscriptionApprovalsPage() {
   const [page, setPage] = useState(1)
 
   const [viewReq, setViewReq] = useState(null)
+  const [proofReq, setProofReq] = useState(null)
+  const [proformaTarget, setProformaTarget] = useState(null)
   const [approveTarget, setApproveTarget] = useState(null)
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
@@ -44,6 +48,10 @@ export default function SubscriptionApprovalsPage() {
   const safePage = Math.min(page, totalPages)
   const paged = rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
+  const openProformaModal = (req, tenant) => {
+    setProformaTarget({ req, tenant })
+  }
+
   const handleRejectSubmit = (e) => {
     e.preventDefault()
     if (!rejectTarget) return
@@ -55,6 +63,49 @@ export default function SubscriptionApprovalsPage() {
     setRejectTarget(null)
     setRejectReason('')
     setRejectError('')
+  }
+
+  if (proformaTarget) {
+    const { req, tenant } = proformaTarget
+    const companySettings = loadCompanyProformaSettings()
+    return (
+      <ProformaBuilderPage
+        companySettings={companySettings}
+        tenants={tenants}
+        initialProforma={{
+          id: `pi-${req.id}`,
+          proformaNumber: `ASK/PI/${new Date().getFullYear()}/${String(Date.now()).slice(-3)}`,
+          date: new Date().toISOString().slice(0, 10),
+          heading: req.requestType || 'SUBSCRIPTION',
+          projectTenantId: tenant?.id || '',
+          customerName: tenant?.name || req.tenantId,
+          billingAddress: tenant?.location || tenant?.ownerEmail || '',
+          items: [
+            {
+              description: `${req.requestedPlanName} (${req.cycle})`,
+              amount: Number(req.amount || 0),
+            },
+          ],
+          discount: 0,
+          taxName: 'GST',
+          taxPercent: 18,
+          note: req.notes || '',
+          status: 'Draft',
+          companyOverride: { ...companySettings },
+        }}
+        onBack={() => setProformaTarget(null)}
+        onSendProforma={(sentDoc) => {
+          generateAndSendPlanInvoice(req.id, {
+            invoiceNumber: sentDoc.proformaNumber,
+            amount: Number(sentDoc.taxable ?? sentDoc.subtotal ?? req.amount ?? 0),
+            taxRate: Number(sentDoc.taxPercent ?? 18),
+            dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+            notes: sentDoc.note || '',
+          })
+          setProformaTarget(null)
+        }}
+      />
+    )
   }
 
   return (
@@ -73,38 +124,39 @@ export default function SubscriptionApprovalsPage() {
         </p>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
+      {/* Table Card with Inline Search & Filter Toolbar */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="p-4 border-b border-slate-200 flex flex-wrap items-center gap-3">
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              placeholder="Search business, owner, or requested plan..."
+              className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+          <select
+            value={statusFilter}
             onChange={(e) => {
-              setSearch(e.target.value)
+              setStatusFilter(e.target.value)
               setPage(1)
             }}
-            placeholder="Search business, owner, or requested plan..."
-            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
-          />
+            className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+          >
+            <option value="all">All Statuses</option>
+            <option value="pending">Pending Invoice</option>
+            <option value="invoice_sent">Invoice Sent</option>
+            <option value="proof_submitted">Proof Submitted</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value)
-            setPage(1)
-          }}
-          className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
-        >
-          <option value="all">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-        </select>
-      </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -156,11 +208,24 @@ export default function SubscriptionApprovalsPage() {
                             ? 'emerald'
                             : req.status === 'rejected'
                             ? 'rose'
+                            : req.status === 'proof_submitted'
+                            ? 'sky'
                             : 'amber'
                         }
                       >
-                        {req.status}
+                        {req.status === 'pending'
+                          ? 'Pending Invoice'
+                          : req.status === 'invoice_sent'
+                          ? 'Invoice Sent'
+                          : req.status === 'proof_submitted'
+                          ? 'Proof Submitted'
+                          : req.status}
                       </Badge>
+                      {req.invoiceId && (
+                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                          {req.invoiceId}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <Dropdown
@@ -178,12 +243,25 @@ export default function SubscriptionApprovalsPage() {
                             icon: <Eye className="w-4 h-4" />,
                             onClick: () => setViewReq({ req, tenant }),
                           },
+                          (req.proofImageUrl || req.transactionRef) && {
+                            label: 'View Proof',
+                            icon: <ShieldCheck className="w-4 h-4" />,
+                            onClick: () => setProofReq({ req, tenant }),
+                          },
                           req.status === 'pending' && {
-                            label: 'Approve Request',
+                            label: 'Generate & Send Invoice',
+                            icon: <FileText className="w-4 h-4" />,
+                            onClick: () => openProformaModal(req, tenant),
+                          },
+                          ['proof_submitted', 'invoice_sent'].includes(req.status) && {
+                            label:
+                              req.requestType === 'Integration Add-on'
+                                ? 'Approve & Activate Integration'
+                                : 'Approve & Activate Plan',
                             icon: <CheckCircle2 className="w-4 h-4" />,
                             onClick: () => setApproveTarget(req),
                           },
-                          req.status === 'pending' && {
+                          !['approved', 'rejected'].includes(req.status) && {
                             label: 'Reject Request',
                             icon: <XCircle className="w-4 h-4" />,
                             danger: true,
@@ -229,13 +307,96 @@ export default function SubscriptionApprovalsPage() {
             <div><span className="text-slate-400">Type:</span> <strong>{viewReq.req.requestType}</strong></div>
             <div><span className="text-slate-400">Requested Plan:</span> <strong>{viewReq.req.requestedPlanName} ({viewReq.req.cycle})</strong></div>
             <div><span className="text-slate-400">Amount:</span> <strong>{formatINR(viewReq.req.amount)}</strong></div>
+            <div><span className="text-slate-400">Invoice #:</span> <strong className="font-mono">{viewReq.req.invoiceId || 'Not generated yet'}</strong></div>
             <div><span className="text-slate-400">Status:</span> <strong>{viewReq.req.status}</strong></div>
+            {viewReq.req.transactionRef && (
+              <div><span className="text-slate-400">Transaction / UTR Ref:</span> <strong className="font-mono">{viewReq.req.transactionRef}</strong></div>
+            )}
+            {viewReq.req.proofImageUrl && (
+              <div className="pt-1">
+                <span className="text-slate-400 block mb-1">Payment Proof ({viewReq.req.proofName || 'receipt'}):</span>
+                <img
+                  src={viewReq.req.proofImageUrl}
+                  alt="Payment proof"
+                  className="max-h-44 rounded-lg border border-slate-200 object-contain"
+                />
+              </div>
+            )}
             {viewReq.req.rejectionReason && (
               <div className="p-2.5 rounded-lg bg-rose-50 text-rose-700">
                 Rejection Reason: {viewReq.req.rejectionReason}
               </div>
             )}
             <div><span className="text-slate-400">Notes:</span> <p className="mt-1 text-slate-700">{viewReq.req.notes || '—'}</p></div>
+          </div>
+        )}
+      </Modal>
+
+      {/* View Payment Proof Modal */}
+      <Modal
+        open={Boolean(proofReq)}
+        onClose={() => setProofReq(null)}
+        title="Payment Proof Verification"
+        description="Inspect the uploaded payment proof and activate the subscription or integration."
+      >
+        {proofReq && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Business:</span>
+                <strong className="text-slate-900">{proofReq.tenant?.name}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Requested:</span>
+                <strong className="text-slate-900">
+                  {proofReq.req.requestedPlanName} ({proofReq.req.cycle})
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Invoice #:</span>
+                <strong className="font-mono text-slate-900">{proofReq.req.invoiceId || '—'}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Transaction / UTR Ref:</span>
+                <strong className="font-mono text-slate-900">{proofReq.req.transactionRef || '—'}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Amount:</span>
+                <strong className="text-[#28a735]">{formatINR(proofReq.req.amount)}</strong>
+              </div>
+            </div>
+            {proofReq.req.proofImageUrl ? (
+              <div className="rounded-xl border border-slate-200 p-3 bg-white text-center">
+                <img
+                  src={proofReq.req.proofImageUrl}
+                  alt="Uploaded payment proof"
+                  className="max-h-64 mx-auto rounded-lg object-contain"
+                />
+                <div className="text-[11px] text-slate-500 mt-1.5">{proofReq.req.proofName}</div>
+              </div>
+            ) : (
+              <div className="p-6 text-center rounded-xl border border-dashed border-slate-200 text-slate-500">
+                No image attached ({proofReq.req.proofName || 'reference only'})
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button variant="secondary" type="button" onClick={() => setProofReq(null)}>
+                Close
+              </Button>
+              {['proof_submitted', 'invoice_sent'].includes(proofReq.req.status) && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    approveSubscriptionRequest(proofReq.req.id)
+                    setProofReq(null)
+                  }}
+                >
+                  {proofReq.req.requestType === 'Integration Add-on'
+                    ? 'Approve & Activate Integration'
+                    : 'Approve & Activate Plan'}
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </Modal>

@@ -185,6 +185,7 @@ export default function PublicSupportPortalPage() {
   const isMyTicketsView = location.pathname.includes('/tickets')
 
   const currentUser = useAuthStore((s) => s.currentUser)
+  const logout = useAuthStore((s) => s.logout)
   const companies = useUserStore((s) => s.companies)
   const users = useUserStore((s) => s.users)
   const tickets = useTicketStore((s) => s.tickets)
@@ -646,15 +647,6 @@ export default function PublicSupportPortalPage() {
     setFeedbackRating(5)
   }
 
-  const handleBackToHub = () => {
-    const role = currentUser ? normalizeRole(currentUser.role, currentUser.tier) : null
-    if (role && role !== 'CUSTOMER') {
-      navigate(ROLE_HOME_ROUTES[role] || '/login')
-    } else {
-      navigate('/login')
-    }
-  }
-
   return (
     <div
       className="min-h-screen text-slate-900"
@@ -708,28 +700,29 @@ export default function PublicSupportPortalPage() {
               <span className="md:hidden">WhatsApp</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => navigate(isMyTicketsView ? '/portal' : '/portal/tickets')}
-              className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer',
-                isMyTicketsView
-                  ? 'border-brand-600 bg-brand-50 text-brand-800'
-                  : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-              )}
-            >
-              <Ticket className="w-3.5 h-3.5" />
-              <span>{isMyTicketsView ? 'Service Portal' : 'My Tickets'}</span>
-            </button>
+            {!isMyTicketsView && (
+              <button
+                type="button"
+                onClick={() => navigate('/portal/tickets')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Ticket className="w-3.5 h-3.5" />
+                <span>My Tickets</span>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={handleBackToHub}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              onClick={() => {
+                if (currentUser) {
+                  logout()
+                }
+                navigate('/login')
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">
-                {currentUser && currentUser.role !== 'customer' ? 'Hub' : 'Staff Login'}
+                {currentUser ? 'Sign out' : 'Sign In'}
               </span>
             </button>
           </div>
@@ -742,7 +735,7 @@ export default function PublicSupportPortalPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                My Tickets &amp; Self-Service Portal
+                My Tickets Portal 
               </h1>
               <p className="text-sm text-slate-600 mt-1">
                 View raised tickets, track status, verify fixes, reopen, or rate your experience —
@@ -2349,6 +2342,63 @@ export default function PublicSupportPortalPage() {
       >
         {detailTicket && (
           <div className="space-y-4">
+            {/* 4-Step Ticket Tracking Stepper (Image 7 style) */}
+            {(() => {
+              const stepIdx =
+                detailTicket.status === 'new'
+                  ? 0
+                  : detailTicket.status === 'assigned'
+                  ? 1
+                  : ['in_progress', 'on_hold', 'approval', 'jira_dev'].includes(detailTicket.status)
+                  ? 2
+                  : 3
+              const steps = [
+                { num: '01', label: 'Ticket Raised' },
+                { num: '02', label: 'Assigned / To Do' },
+                { num: '03', label: 'In Progress' },
+                { num: '04', label: 'Resolved / Complete' },
+              ]
+              return (
+                <div className="py-2 px-1">
+                  <div className="flex items-start justify-between gap-1">
+                    {steps.map((st, idx) => {
+                      const done = idx <= stepIdx
+                      return (
+                        <div key={st.num} className="flex-1 flex flex-col items-center text-center relative">
+                          {idx < steps.length - 1 && (
+                            <div
+                              className={cn(
+                                'absolute top-4 left-1/2 w-full border-t-2 border-dashed',
+                                idx < stepIdx ? 'border-[#28a735]' : 'border-slate-300'
+                              )}
+                            />
+                          )}
+                          <div
+                            className={cn(
+                              'relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-colors',
+                              done
+                                ? 'bg-[#28a735] border-[#28a735] text-white'
+                                : 'bg-white border-slate-300 text-slate-500'
+                            )}
+                          >
+                            {st.num}
+                          </div>
+                          <span
+                            className={cn(
+                              'mt-1.5 text-[11px] font-semibold leading-tight',
+                              done ? 'text-slate-900' : 'text-slate-400'
+                            )}
+                          >
+                            {st.label}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })()}
+
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={detailTicket.status} />
               <PriorityBadge priority={detailTicket.priority} />

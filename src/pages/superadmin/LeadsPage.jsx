@@ -23,7 +23,12 @@ import { usePlatformStore } from '@/store/platformStore'
 import { formatDate } from '@/utils/formatters'
 
 const LEAD_STATUSES = ['New', 'Contacted', 'Qualified', 'Converted', 'Lost']
-const LEAD_SOURCES = ['Website Demo', 'Referral', 'Outbound', 'Partner', 'Inbound Email']
+const DEFAULT_LEAD_SOURCES = [
+  'Referral',
+  'Partner',
+  'WhatsApp Business',
+  'Social Media'
+]
 const PAGE_SIZE = 6
 
 const STATUS_TONE = {
@@ -43,6 +48,8 @@ export default function LeadsPage() {
   const convertLeadToTenant = usePlatformStore((s) => s.convertLeadToTenant)
 
   const [search, setSearch] = useState('')
+  const [leadSources, setLeadSources] = useState(DEFAULT_LEAD_SOURCES)
+  const [newSourceInput, setNewSourceInput] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [sourceFilter, setSourceFilter] = useState('all')
   const [page, setPage] = useState(1)
@@ -191,7 +198,7 @@ export default function LeadsPage() {
           className="h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white"
         >
           <option value="all">All Sources</option>
-          {LEAD_SOURCES.map((s) => (
+          {leadSources.map((s) => (
             <option key={s} value={s}>
               {s}
             </option>
@@ -353,12 +360,39 @@ export default function LeadsPage() {
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Select
-              label="Lead Source"
-              value={form.leadSource}
-              onChange={(e) => setForm({ ...form, leadSource: e.target.value })}
-              options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))}
-            />
+            <div className="space-y-2">
+              <Select
+                label="Lead Source"
+                value={form.leadSource}
+                onChange={(e) => setForm({ ...form, leadSource: e.target.value })}
+                options={leadSources.map((s) => ({ value: s, label: s }))}
+              />
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={newSourceInput}
+                  onChange={(e) => setNewSourceInput(e.target.value)}
+                  placeholder="Add lead source..."
+                  className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const clean = newSourceInput.trim()
+                    if (!clean) return
+                    if (!leadSources.some((s) => s.toLowerCase() === clean.toLowerCase())) {
+                      setLeadSources((prev) => [...prev, clean])
+                    }
+                    setForm((prev) => ({ ...prev, leadSource: clean }))
+                    setNewSourceInput('')
+                  }}
+                >
+                  Add
+                </Button>
+              </div>
+            </div>
             <Select
               label="Status"
               value={form.status}
@@ -427,7 +461,7 @@ export default function LeadsPage() {
                 label="Source"
                 value={editTarget.leadSource}
                 onChange={(e) => setEditTarget({ ...editTarget, leadSource: e.target.value })}
-                options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))}
+                options={leadSources.map((s) => ({ value: s, label: s }))}
               />
               <Select
                 label="Status"

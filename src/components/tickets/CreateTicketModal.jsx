@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
-import { Paperclip, Upload, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, CheckCircle2, Paperclip, Save, Upload, X } from 'lucide-react'
 import { Button, CreatableSelect, Modal, Select } from '@/components/ui'
 import { isAgentRole, normalizeRole } from '@/services/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
 import { useTicketStore } from '@/store/ticketStore'
+import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
 import { cn } from '@/utils/cn'
 
@@ -21,9 +22,12 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
   const ticketSettingsMap = useFinanceStore((s) => s.ticketSettings)
   const getTicketSettings = useFinanceStore((s) => s.getTicketSettings)
   const addDepartment = useFinanceStore((s) => s.addDepartment)
+  const tickets = useTicketStore((s) => s.tickets)
   const createTicket = useTicketStore((s) => s.createTicket)
+  const addToast = useToastStore((s) => s.addToast)
 
   const companyId = currentUser?.companyId || 'comp-nexora'
+  const draftStorageKey = `askeva-ticket-draft-${companyId}-${currentUser?.id || 'anon'}`
   const fileInputRef = useRef(null)
 
   const settings = useMemo(
@@ -83,6 +87,65 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
   const [subDept, setSubDept] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [errors, setErrors] = useState({})
+  const [showCustomerSuggestions, setShowCustomerSuggestions] = useState(false)
+  const [mobileMatchedCustomer, setMobileMatchedCustomer] = useState(null)
+  const [hasRestoredDraft, setHasRestoredDraft] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    try {
+      const raw = localStorage.getItem(draftStorageKey)
+      if (!raw) {
+        setHasRestoredDraft(false)
+        return
+      }
+      const d = JSON.parse(raw)
+      if (d && typeof d === 'object') {
+        if (d.department) setDepartment(d.department)
+        if (d.assigneeId) setAssigneeId(d.assigneeId)
+        if (d.priority) setPriority(d.priority)
+        if (d.customerName) setCustomerName(d.customerName)
+        if (d.countryCode) setCountryCode(d.countryCode)
+        if (d.mobileNumber) setMobileNumber(d.mobileNumber)
+        if (d.companyName) setCompanyName(d.companyName)
+        if (d.description) setDescription(d.description)
+        if (d.subject) setSubject(d.subject)
+        if (d.testField) setTestField(d.testField)
+        if (d.subDept) setSubDept(d.subDept)
+        setHasRestoredDraft(true)
+      }
+    } catch {
+      setHasRestoredDraft(false)
+    }
+  }, [open, draftStorageKey])
+
+  const customerSuggestions = useMemo(() => {
+    const q = customerName.trim().toLowerCase()
+    if (!q) return companyCustomers.slice(0, 6)
+    return companyCustomers
+      .filter(
+        (c) =>
+          (c.name || '').toLowerCase().includes(q) ||
+          (c.email || '').toLowerCase().includes(q) ||
+          (c.phone || '').includes(q)
+      )
+      .slice(0, 6)
+  }, [companyCustomers, customerName])
+
+  const similarOpenTickets = useMemo(() => {
+    const q = subject.trim().toLowerCase()
+    if (q.length < 4) return []
+    const tokens = q.split(/\s+/).filter((w) => w.length >= 3)
+    return tickets
+      .filter((t) => {
+        if (t.companyId !== companyId) return false
+        if (['resolved', 'closed'].includes(t.status)) return false
+        const title = (t.title || t.subject || '').toLowerCase()
+        if (title.includes(q)) return true
+        return tokens.length > 0 && tokens.filter((tok) => title.includes(tok)).length >= Math.min(2, tokens.length)
+      })
+      .slice(0, 3)
+  }, [subject, tickets, companyId])
 
   const resetForm = () => {
     setDepartment('')
@@ -98,6 +161,47 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
     setTestField('')
     setSubDept('')
     setErrors({})
+    setShowCustomerSuggestions(false)
+    setMobileMatchedCustomer(null)
+    setHasRestoredDraft(false)
+  }
+
+  const handleDiscardDraft = () => {
+    try {
+      localStorage.removeItem(draftStorageKey)
+    } catch {
+      // ignore storage error
+    }
+    resetForm()
+    addToast({ title: 'Draft discarded', message: 'Cleared saved ticket draft.', type: 'info' })
+  }
+
+  const handleSaveDraft = () => {
+    const payload = {
+      department,
+      assigneeId,
+      priority,
+      customerName,
+      countryCode,
+      mobileNumber,
+      companyName,
+      description,
+      subject,
+      testField,
+      subDept,
+      savedAt: new Date().toISOString(),
+    }
+    try {
+      localStorage.setItem(draftStorageKey, JSON.stringify(payload))
+      addToast({
+        title: 'Draft saved',
+        message: 'You can resume this ticket anytime from Create Ticket.',
+        type: 'success',
+      })
+      onClose?.()
+    } catch {
+      addToast({ title: 'Could not save draft', message: 'Storage quota exceeded.', type: 'error' })
+    }
   }
 
   const handleClose = () => {
@@ -106,19 +210,46 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
     onClose?.()
   }
 
+  const applyCustomerRecord = (matched) => {
+    if (!matched) return
+    setCustomerName(matched.name || '')
+    if (matched.phone) {
+      const digits = matched.phone.replace(/\D/g, '').slice(-10)
+      if (digits) setMobileNumber(digits)
+    }
+    if (matched.organization) setCompanyName(matched.organization)
+    setMobileMatchedCustomer(matched)
+    setShowCustomerSuggestions(false)
+    setErrors((prev) => ({ ...prev, customerName: '', mobileNumber: '' }))
+  }
+
   const handleCustomerNameChange = (value) => {
     setCustomerName(value)
+    setShowCustomerSuggestions(true)
     setErrors((prev) => ({ ...prev, customerName: '' }))
     const matched = companyCustomers.find(
       (c) => c.name.toLowerCase() === value.trim().toLowerCase()
     )
-    if (matched) {
-      if (matched.phone) {
-        const digits = matched.phone.replace(/\D/g, '').slice(-10)
-        if (digits) setMobileNumber(digits)
+    if (matched) applyCustomerRecord(matched)
+  }
+
+  const handleMobileNumberChange = (raw) => {
+    const digits = raw.replace(/\D/g, '')
+    setMobileNumber(digits)
+    setErrors((prev) => ({ ...prev, mobileNumber: '' }))
+    if (digits.length >= 7) {
+      const matched = companyCustomers.find((c) => {
+        const custDigits = (c.phone || '').replace(/\D/g, '')
+        return custDigits && (custDigits.endsWith(digits) || digits.endsWith(custDigits.slice(-10)))
+      })
+      if (matched) {
+        setMobileMatchedCustomer(matched)
+        if (!customerName.trim()) setCustomerName(matched.name || '')
+        if (!companyName.trim() && matched.organization) setCompanyName(matched.organization)
+        return
       }
-      if (matched.organization) setCompanyName(matched.organization)
     }
+    setMobileMatchedCustomer(null)
   }
 
   const handleFilesSelected = (fileList) => {
@@ -176,6 +307,11 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
         attachments,
         testField: testField.trim(),
       })
+      try {
+        localStorage.removeItem(draftStorageKey)
+      } catch {
+        // ignore
+      }
       setSubmitting(false)
       resetForm()
       onSuccess?.(created)
@@ -189,17 +325,40 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
       title="Create New Ticket"
       size="2xl"
       footer={
-        <>
+        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
           <Button type="button" variant="secondary" onClick={handleClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button type="submit" form="create-new-ticket-modal-form" loading={submitting}>
-            Create Ticket
-          </Button>
-        </>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              leftIcon={<Save className="w-3.5 h-3.5" />}
+              onClick={handleSaveDraft}
+              disabled={submitting}
+            >
+              Save as Draft
+            </Button>
+            <Button type="submit" form="create-new-ticket-modal-form" loading={submitting}>
+              Create Ticket
+            </Button>
+          </div>
+        </div>
       }
     >
       <form id="create-new-ticket-modal-form" onSubmit={handleSubmit} className="space-y-4">
+        {hasRestoredDraft && (
+          <div className="rounded-xl bg-brand-50 border border-brand-200 px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-brand-800">
+            <span>Restored your saved ticket draft.</span>
+            <button
+              type="button"
+              onClick={handleDiscardDraft}
+              className="font-semibold text-rose-600 hover:underline cursor-pointer"
+            >
+              Discard Draft
+            </button>
+          </div>
+        )}
         {/* Row 1: Department / Assign To / Priority */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <CreatableSelect
@@ -259,26 +418,42 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
 
         {/* Row 2: Customer Name / Mobile Number */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
+          <div className="relative">
             <label className="block text-sm font-medium text-slate-700 mb-1.5">
               <span className="text-rose-500 mr-1">*</span>Customer Name
             </label>
             <input
               type="text"
-              list="create-ticket-customer-list"
               placeholder="Enter customer name"
               value={customerName}
+              onFocus={() => setShowCustomerSuggestions(true)}
+              onBlur={() => setTimeout(() => setShowCustomerSuggestions(false), 150)}
               onChange={(e) => handleCustomerNameChange(e.target.value)}
               className={cn(
                 'w-full h-10 px-3 rounded-lg border bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500',
                 errors.customerName ? 'border-rose-500' : 'border-slate-200'
               )}
             />
-            <datalist id="create-ticket-customer-list">
-              {companyCustomers.map((c) => (
-                <option key={c.id} value={c.name} />
-              ))}
-            </datalist>
+            {showCustomerSuggestions && customerSuggestions.length > 0 && (
+              <div className="absolute z-30 left-0 right-0 mt-1 rounded-xl border border-slate-200 bg-white shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100">
+                {customerSuggestions.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      applyCustomerRecord(c)
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-brand-50/60 transition-colors cursor-pointer"
+                  >
+                    <div className="text-xs font-semibold text-slate-900">{c.name}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {c.phone || c.email} {c.organization ? `· ${c.organization}` : ''}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
             {errors.customerName && (
               <p className="mt-1 text-xs text-rose-600">{errors.customerName}</p>
             )}
@@ -306,16 +481,20 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
                 placeholder="Enter 10 digit number"
                 maxLength={10}
                 value={mobileNumber}
-                onChange={(e) => {
-                  setMobileNumber(e.target.value.replace(/\D/g, ''))
-                  setErrors((prev) => ({ ...prev, mobileNumber: '' }))
-                }}
+                onChange={(e) => handleMobileNumberChange(e.target.value)}
                 className={cn(
                   'w-full h-10 px-3 rounded-r-lg border bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500',
                   errors.mobileNumber ? 'border-rose-500' : 'border-slate-200'
                 )}
               />
             </div>
+            {mobileMatchedCustomer && (
+              <p className="mt-1 text-xs text-emerald-700 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Linked customer: {mobileMatchedCustomer.name}
+                {mobileMatchedCustomer.organization ? ` (${mobileMatchedCustomer.organization})` : ''}
+              </p>
+            )}
             {errors.mobileNumber && (
               <p className="mt-1 text-xs text-rose-600">{errors.mobileNumber}</p>
             )}
@@ -390,6 +569,21 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
           </div>
           {errors.subject && (
             <p className="mt-1 text-xs text-rose-600">{errors.subject}</p>
+          )}
+          {similarOpenTickets.length > 0 && (
+            <div className="mt-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-1">
+              <div className="font-semibold flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                Possible duplicate open ticket(s) found:
+              </div>
+              <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-amber-800">
+                {similarOpenTickets.map((tk) => (
+                  <li key={tk.id}>
+                    <span className="font-mono font-semibold">{tk.id}</span> — {tk.title} ({tk.status})
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
 

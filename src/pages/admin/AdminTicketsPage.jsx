@@ -2,14 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Calendar,
+  CheckCircle2,
+  Clock,
   Download,
   Eye,
   FileText,
   Filter,
+  Layers,
   MoreVertical,
   Paperclip,
   Plus,
-  Search,
   Trash2,
   User,
 } from 'lucide-react'
@@ -21,6 +23,7 @@ import {
   ConfirmDialog,
   Drawer,
   Dropdown,
+  Modal,
   PriorityBadge,
   RequirePermission,
   StatusBadge,
@@ -52,12 +55,13 @@ export default function AdminTicketsPage() {
   const currentUser = useAuthStore((s) => s.currentUser)
   const tickets = useTicketStore((s) => s.tickets)
   const deleteTicket = useTicketStore((s) => s.deleteTicket)
+  const bulkUpdateStatus = useTicketStore((s) => s.bulkUpdateStatus)
+  const bulkAssignTickets = useTicketStore((s) => s.bulkAssignTickets)
   const users = useUserStore((s) => s.users)
   const getCompanySettings = useFinanceStore((s) => s.getCompanySettings)
   const addToast = useToastStore((s) => s.addToast)
 
   const [activeTab, setActiveTab] = useState('open')
-  const [search, setSearch] = useState('')
   const [viewMode, setViewMode] = useState('table') // 'table' | 'card' | 'kanban'
 
   // Applied filters
@@ -78,6 +82,22 @@ export default function AdminTicketsPage() {
   const [draftEndDate, setDraftEndDate] = useState('')
 
   const [selectedIds, setSelectedIds] = useState([])
+  const [bulkStatus, setBulkStatus] = useState('in_progress')
+  const [bulkAssignee, setBulkAssignee] = useState('')
+  const [exportModalOpen, setExportModalOpen] = useState(false)
+  const [exportColumns, setExportColumns] = useState([
+    'sno',
+    'id',
+    'assignee',
+    'customerName',
+    'mobile',
+    'status',
+    'dueDate',
+    'subject',
+    'department',
+    'document',
+    'createdAt',
+  ])
   const [createOpen, setCreateOpen] = useState(false)
   const [confirmDeleteTicket, setConfirmDeleteTicket] = useState(null)
   const [activeTicketId, setActiveTicketId] = useState(() => searchParams.get('ticket'))
@@ -131,8 +151,9 @@ export default function AdminTicketsPage() {
       all: allCompanyTickets.length,
       starting: allCompanyTickets.filter((t) => t.status === 'new').length,
       pending: allCompanyTickets.filter((t) =>
-        ['assigned', 'in_progress', 'on_hold'].includes(t.status)
+        ['assigned', 'in_progress'].includes(t.status)
       ).length,
+      hold: allCompanyTickets.filter((t) => t.status === 'on_hold').length,
       review: allCompanyTickets.filter((t) => t.status === 'resolved').length,
       complete: allCompanyTickets.filter((t) => t.status === 'closed').length,
       reopen: allCompanyTickets.filter(isReopenedTicket).length,
@@ -140,7 +161,6 @@ export default function AdminTicketsPage() {
   }, [allCompanyTickets])
 
   const filteredTickets = useMemo(() => {
-    const q = search.trim().toLowerCase()
     const startMs = startDate ? new Date(`${startDate}T00:00:00`).getTime() : 0
     const endMs = endDate ? new Date(`${endDate}T23:59:59`).getTime() : 0
 
@@ -148,8 +168,9 @@ export default function AdminTicketsPage() {
       if (activeTab === 'open' && !['new', 'assigned', 'in_progress', 'on_hold'].includes(t.status))
         return false
       if (activeTab === 'starting' && t.status !== 'new') return false
-      if (activeTab === 'pending' && !['assigned', 'in_progress', 'on_hold'].includes(t.status))
+      if (activeTab === 'pending' && !['assigned', 'in_progress'].includes(t.status))
         return false
+      if (activeTab === 'hold' && t.status !== 'on_hold') return false
       if (activeTab === 'review' && t.status !== 'resolved') return false
       if (activeTab === 'complete' && t.status !== 'closed') return false
       if (activeTab === 'reopen' && !isReopenedTicket(t)) return false
@@ -165,19 +186,6 @@ export default function AdminTicketsPage() {
         if (endMs && createdMs > endMs) return false
       }
 
-      if (q) {
-        const cust = getUser(t.customerId)
-        const ag = getUser(t.assigneeId)
-        const matches =
-          (t.id || '').toLowerCase().includes(q) ||
-          (t.title || '').toLowerCase().includes(q) ||
-          (t.department || t.category || '').toLowerCase().includes(q) ||
-          (cust?.name || t.customerName || '').toLowerCase().includes(q) ||
-          (cust?.phone || '').toLowerCase().includes(q) ||
-          (ag?.name || '').toLowerCase().includes(q)
-        if (!matches) return false
-      }
-
       return true
     })
   }, [
@@ -189,8 +197,6 @@ export default function AdminTicketsPage() {
     priorityFilter,
     startDate,
     endDate,
-    search,
-    companyUsers,
   ])
 
   const activeFilterCount = [
@@ -238,38 +244,53 @@ export default function AdminTicketsPage() {
     setFilterDrawerOpen(false)
   }
 
+  const EXPORT_COLUMN_DEFS = [
+    { key: 'sno', label: 'S.No', get: (_, idx) => idx + 1 },
+    { key: 'id', label: 'Ticket ID', get: (t) => t.id },
+    {
+      key: 'assignee',
+      label: 'Assigned To',
+      get: (t) => `"${(getUser(t.assigneeId)?.name || 'Unassigned').replace(/"/g, '""')}"`,
+    },
+    {
+      key: 'customerName',
+      label: 'Customer Name',
+      get: (t) =>
+        `"${(getUser(t.customerId)?.name || t.customerName || 'Customer').replace(/"/g, '""')}"`,
+    },
+    {
+      key: 'mobile',
+      label: 'Mobile Number',
+      get: (t) =>
+        `"${(getUser(t.customerId)?.phone || t.customerPhone || '-').replace(/"/g, '""')}"`,
+    },
+    { key: 'status', label: 'Status', get: (t) => STATUS_LABELS[t.status] || t.status },
+    { key: 'dueDate', label: 'Due Date', get: (t) => (t.slaDueAt ? formatDate(t.slaDueAt) : '-') },
+    { key: 'subject', label: 'Subject', get: (t) => `"${(t.title || '').replace(/"/g, '""')}"` },
+    {
+      key: 'department',
+      label: 'Department',
+      get: (t) => `"${(t.department || t.category || 'General').replace(/"/g, '""')}"`,
+    },
+    {
+      key: 'document',
+      label: 'Document',
+      get: (t) => {
+        const docCount = Array.isArray(t.attachments) ? t.attachments.length : 0
+        return docCount > 0 ? `${docCount} file(s)` : '-'
+      },
+    },
+    { key: 'createdAt', label: 'Created Date', get: (t) => formatDate(t.createdAt) },
+  ]
+
   const handleExportCsv = () => {
-    const header = [
-      'S.No',
-      'Ticket ID',
-      'Assigned To',
-      'Customer Name',
-      'Mobile Number',
-      'Status',
-      'Due Date',
-      'Subject',
-      'Department',
-      'Document',
-      'Created Date',
-    ]
-    const rows = filteredTickets.map((t, idx) => {
-      const cust = getUser(t.customerId)
-      const ag = getUser(t.assigneeId)
-      const docCount = Array.isArray(t.attachments) ? t.attachments.length : 0
-      return [
-        idx + 1,
-        t.id,
-        `"${(ag?.name || 'Unassigned').replace(/"/g, '""')}"`,
-        `"${(cust?.name || t.customerName || 'Customer').replace(/"/g, '""')}"`,
-        `"${(cust?.phone || t.customerPhone || '-').replace(/"/g, '""')}"`,
-        STATUS_LABELS[t.status] || t.status,
-        t.slaDueAt ? formatDate(t.slaDueAt) : '-',
-        `"${(t.title || '').replace(/"/g, '""')}"`,
-        `"${(t.department || t.category || 'General').replace(/"/g, '""')}"`,
-        docCount > 0 ? `${docCount} file(s)` : '-',
-        formatDate(t.createdAt),
-      ]
-    })
+    const activeDefs = EXPORT_COLUMN_DEFS.filter((c) => exportColumns.includes(c.key))
+    if (activeDefs.length === 0) {
+      addToast({ title: 'Select columns', message: 'Choose at least one column to export.', type: 'warning' })
+      return
+    }
+    const header = activeDefs.map((c) => c.label)
+    const rows = filteredTickets.map((t, idx) => activeDefs.map((c) => c.get(t, idx)))
     const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
@@ -278,9 +299,10 @@ export default function AdminTicketsPage() {
     a.download = 'askeva-tickets.csv'
     a.click()
     URL.revokeObjectURL(url)
+    setExportModalOpen(false)
     addToast({
       title: 'Exported CSV',
-      message: `${filteredTickets.length} tickets downloaded.`,
+      message: `${filteredTickets.length} tickets downloaded (${activeDefs.length} columns).`,
       type: 'success',
     })
   }
@@ -310,8 +332,8 @@ export default function AdminTicketsPage() {
   const lifecycleTabs = [
     { key: 'open', label: `Open Tickets (${tabCounts.open})` },
     { key: 'all', label: `All Tickets (${tabCounts.all})` },
-    { key: 'starting', label: `Starting Ticket (${tabCounts.starting})` },
     { key: 'pending', label: `Pending Ticket (${tabCounts.pending})` },
+    { key: 'hold', label: `Hold Tickets (${tabCounts.hold})` },
     { key: 'review', label: `Review (${tabCounts.review})` },
     { key: 'complete', label: `Complete Ticket (${tabCounts.complete})` },
     { key: 'reopen', label: `Reopen Tickets (${tabCounts.reopen})` },
@@ -331,9 +353,87 @@ export default function AdminTicketsPage() {
         </div>
       </div>
 
-      {/* Tabs + Controls Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4 overflow-x-auto pb-1 sm:pb-0">
+      {/* Clickable Overview Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {[
+          {
+            key: 'all',
+            label: 'All Tickets',
+            count: allCompanyTickets.length,
+            icon: Layers,
+            tone: 'text-slate-700 bg-slate-50 border-slate-200',
+            isActive: activeTab === 'all' && !statusFilter,
+            onClick: () => {
+              setActiveTab('all')
+              setStatusFilter('')
+            },
+          },
+          {
+            key: 'pending',
+            label: 'Pending Tickets',
+            count: tabCounts.pending,
+            icon: Clock,
+            tone: 'text-amber-700 bg-amber-50 border-amber-200',
+            isActive: activeTab === 'pending' && !statusFilter,
+            onClick: () => {
+              setActiveTab('pending')
+              setStatusFilter('')
+            },
+          },
+          {
+            key: 'in_progress',
+            label: 'In Progress',
+            count: allCompanyTickets.filter((t) => t.status === 'in_progress').length,
+            icon: FileText,
+            tone: 'text-sky-700 bg-sky-50 border-sky-200',
+            isActive: statusFilter === 'in_progress',
+            onClick: () => {
+              setActiveTab('all')
+              setStatusFilter('in_progress')
+            },
+          },
+          {
+            key: 'completed',
+            label: 'Completed',
+            count: tabCounts.complete,
+            icon: CheckCircle2,
+            tone: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+            isActive: activeTab === 'complete' && !statusFilter,
+            onClick: () => {
+              setActiveTab('complete')
+              setStatusFilter('')
+            },
+          },
+        ].map((card) => {
+          const Icon = card.icon
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={card.onClick}
+              className={`text-left bg-white rounded-2xl border p-4 shadow-sm transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                card.isActive
+                  ? 'border-brand-600 ring-2 ring-brand-500/20'
+                  : 'border-slate-200/80 hover:border-brand-300'
+              }`}
+            >
+              <div>
+                <div className="text-xs font-medium text-slate-500">{card.label}</div>
+                <div className="text-2xl font-bold text-slate-900 mt-0.5 tabular-nums">
+                  {card.count}
+                </div>
+              </div>
+              <div className={`w-10 h-10 rounded-xl border flex items-center justify-center ${card.tone}`}>
+                <Icon className="w-5 h-5" />
+              </div>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Tabs + Controls Toolbar (all in one line, no horizontal scrollbar) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
           {lifecycleTabs.map((tab) => {
             const active = activeTab === tab.key
             return (
@@ -353,18 +453,7 @@ export default function AdminTicketsPage() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <div className="relative w-44 sm:w-52">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search..."
-              className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
-            />
-          </div>
-
+        <div className="flex items-center gap-2 shrink-0">
           <select
             aria-label="Ticket View Mode"
             value={viewMode}
@@ -392,7 +481,7 @@ export default function AdminTicketsPage() {
 
           <button
             type="button"
-            onClick={handleExportCsv}
+            onClick={() => setExportModalOpen(true)}
             className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
@@ -411,6 +500,72 @@ export default function AdminTicketsPage() {
           </RequirePermission>
         </div>
       </div>
+
+      {/* Bulk Action Bar */}
+      {selectedIds.length > 0 && (
+        <div className="bg-brand-50 border border-brand-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-brand-900">
+            <span>{selectedIds.length} ticket(s) selected</span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="text-slate-600 hover:text-slate-900 underline cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Bulk status"
+              value={bulkStatus}
+              onChange={(e) => setBulkStatus(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-brand-200 bg-white text-xs text-slate-800"
+            >
+              {TICKET_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABELS[s] || s}
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              onClick={() => {
+                bulkUpdateStatus(selectedIds, bulkStatus, currentUser)
+                setSelectedIds([])
+              }}
+            >
+              Update Status
+            </Button>
+
+            <span className="text-slate-300">|</span>
+
+            <select
+              aria-label="Bulk assignee"
+              value={bulkAssignee}
+              onChange={(e) => setBulkAssignee(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-brand-200 bg-white text-xs text-slate-800"
+            >
+              <option value="">Select agent...</option>
+              {staffAssignees.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}{a.tier ? ` (${a.tier})` : ''}
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!bulkAssignee}
+              onClick={() => {
+                bulkAssignTickets(selectedIds, bulkAssignee, currentUser)
+                setSelectedIds([])
+              }}
+            >
+              Reassign
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Content by View Mode */}
       {viewMode === 'kanban' && kanbanAllowed ? (
@@ -490,7 +645,7 @@ export default function AdminTicketsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[1100px]">
               <thead>
-                <tr className="bg-slate-50/90 border-b border-slate-200 text-xs font-semibold text-slate-700">
+                <tr className="askeva-table-head border-b border-brand-700/20 text-xs font-semibold text-white">
                   <th className="py-3.5 px-4 w-10">
                     <input
                       type="checkbox"
@@ -626,6 +781,68 @@ export default function AdminTicketsPage() {
           </div>
         </div>
       )}
+
+      {/* Custom CSV Column Export Modal */}
+      <Modal
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        title="Export Tickets (CSV)"
+        description="Choose which ticket fields to include in your CSV export."
+        size="sm"
+        footer={
+          <div className="flex items-center justify-between w-full gap-2">
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setExportColumns(EXPORT_COLUMN_DEFS.map((c) => c.key))}
+                className="text-brand-600 font-semibold hover:underline cursor-pointer"
+              >
+                Select All
+              </button>
+              <span className="text-slate-300">|</span>
+              <button
+                type="button"
+                onClick={() => setExportColumns([])}
+                className="text-slate-500 font-semibold hover:underline cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" onClick={() => setExportModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button leftIcon={<Download className="w-3.5 h-3.5" />} onClick={handleExportCsv}>
+                Download CSV
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div className="grid grid-cols-2 gap-2.5">
+          {EXPORT_COLUMN_DEFS.map((col) => {
+            const checked = exportColumns.includes(col.key)
+            return (
+              <label
+                key={col.key}
+                className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-800 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    setExportColumns((prev) =>
+                      checked ? prev.filter((k) => k !== col.key) : [...prev, col.key]
+                    )
+                  }
+                  className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                />
+                {col.label}
+              </label>
+            )
+          })}
+        </div>
+      </Modal>
 
       {/* Filter Tickets Drawer */}
       <Drawer

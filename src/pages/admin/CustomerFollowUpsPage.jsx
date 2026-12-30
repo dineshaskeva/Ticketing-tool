@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CheckCircle2, Clock } from 'lucide-react'
+import { CheckCircle2, Clock, X } from 'lucide-react'
 import { TicketDrawer } from '@/components/tickets/TicketDrawer'
 import { Badge, PriorityBadge, StatusBadge } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
@@ -16,7 +16,7 @@ export default function CustomerFollowUpsPage() {
   const addMessage = useTicketStore((s) => s.addMessage)
   const users = useUserStore((s) => s.users)
 
-  const [selectedCustomerId, setSelectedCustomerId] = useState('all')
+  const [selectedDate, setSelectedDate] = useState('')
   const [noteDrafts, setNoteDrafts] = useState({})
   const [activeTicketId, setActiveTicketId] = useState(null)
 
@@ -25,27 +25,17 @@ export default function CustomerFollowUpsPage() {
     [users, currentUser?.companyId]
   )
 
-  const customerPills = useMemo(() => {
-    const custIds = Array.from(
-      new Set(
-        tickets
-          .filter((t) => t.companyId === currentUser?.companyId && t.customerId)
-          .map((t) => t.customerId)
-      )
-    )
-    return custIds.map((id) => {
-      const u = companyUsers.find((usr) => usr.id === id)
-      return { id, name: u?.name || 'Customer' }
-    })
-  }, [tickets, currentUser?.companyId, companyUsers])
-
   const filteredTickets = useMemo(() => {
     return tickets.filter((t) => {
       if (t.companyId !== currentUser?.companyId) return false
-      if (selectedCustomerId !== 'all' && t.customerId !== selectedCustomerId) return false
+      if (selectedDate) {
+        const refIso = t.dueAt || t.slaDeadline || t.createdAt
+        const dayStr = refIso ? new Date(refIso).toISOString().slice(0, 10) : ''
+        if (dayStr !== selectedDate) return false
+      }
       return true
     })
-  }, [tickets, currentUser?.companyId, selectedCustomerId])
+  }, [tickets, currentUser?.companyId, selectedDate])
 
   const columns = useMemo(() => {
     const todayStart = new Date()
@@ -55,12 +45,16 @@ export default function CustomerFollowUpsPage() {
 
     const overdue = []
     const todayPending = []
-    const upcoming = []
+    const holdTickets = []
     const completed = []
 
     filteredTickets.forEach((t) => {
       if (['resolved', 'closed'].includes(t.status)) {
         completed.push(t)
+        return
+      }
+      if (t.status === 'on_hold') {
+        holdTickets.push(t)
         return
       }
       const sla = getSlaStatus(t)
@@ -71,15 +65,13 @@ export default function CustomerFollowUpsPage() {
       const refMs = new Date(t.dueAt || t.createdAt).getTime()
       if (refMs >= todayStart.getTime() && refMs <= todayEnd.getTime()) {
         todayPending.push(t)
-      } else {
-        upcoming.push(t)
       }
     })
 
     return [
       { key: 'overdue', title: 'OVERDUE', items: overdue, tone: 'text-rose-600' },
       { key: 'today', title: 'TODAY', items: todayPending, tone: 'text-amber-700' },
-      { key: 'upcoming', title: 'UPCOMING', items: upcoming, tone: 'text-sky-700' },
+      { key: 'hold', title: 'HOLD TICKETS', items: holdTickets, tone: 'text-amber-700' },
       { key: 'completed', title: 'COMPLETED', items: completed, tone: 'text-emerald-700' },
     ]
   }, [filteredTickets])
@@ -95,52 +87,41 @@ export default function CustomerFollowUpsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <div className="text-xs text-slate-500 mb-1">
-          Customer Management <span className="mx-1.5 text-slate-300">/</span>{' '}
-          <span className="text-slate-800 font-medium">Follow-ups</span>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <div className="text-xs text-slate-500 mb-1">
+            Customer Management <span className="mx-1.5 text-slate-300">/</span>{' '}
+            <span className="text-slate-800 font-medium">Follow-ups</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Follow-ups</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Track overdue tickets, today&apos;s pending tickets, hold tickets, and completed tickets
+          </p>
         </div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Follow-ups</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Track overdue tickets, today&apos;s pending tickets, upcoming SLA items, and completed tickets
-        </p>
-      </div>
 
-      {/* Customer Filter Strip (Image 4 style) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">
-          Customer
-        </span>
-        <button
-          type="button"
-          onClick={() => setSelectedCustomerId('all')}
-          className={cn(
-            'px-3.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
-            selectedCustomerId === 'all'
-              ? 'bg-brand-600 text-white border-brand-600'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-brand-300'
+        {/* Calendar Date Filter */}
+        <div className="flex items-center gap-2 bg-white rounded-xl border border-slate-200 px-3 py-1.5 shadow-sm self-start sm:self-auto">
+          <input
+            type="date"
+            aria-label="Filter follow-ups by date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="text-xs font-medium text-slate-700 bg-transparent focus:outline-none cursor-pointer"
+          />
+          {selectedDate && (
+            <button
+              type="button"
+              onClick={() => setSelectedDate('')}
+              aria-label="Clear date filter"
+              className="p-0.5 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           )}
-        >
-          All
-        </button>
-        {customerPills.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => setSelectedCustomerId(c.id)}
-            className={cn(
-              'px-3.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
-              selectedCustomerId === c.id
-                ? 'bg-brand-600 text-white border-brand-600'
-                : 'bg-white text-slate-700 border-slate-200 hover:border-brand-300'
-            )}
-          >
-            {c.name}
-          </button>
-        ))}
+        </div>
       </div>
 
-      {/* 4-Column Board (Overdue / Today / Upcoming / Completed) */}
+      {/* 4-Column Board (Overdue / Today / Hold Tickets / Completed) */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
         {columns.map((col) => (
           <div

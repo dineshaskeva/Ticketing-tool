@@ -25,7 +25,7 @@ export default function AgentProfilePage() {
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 w-full">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Agent Profile &amp; Availability</h1>
         <p className="text-sm text-slate-500 mt-0.5">Manage your contact details and live queue availability</p>

@@ -8,10 +8,12 @@ import {
   BarChart3,
   Bell,
   Bot,
+  Building2,
   Calendar,
   CheckSquare,
   ChevronDown,
   ChevronRight,
+  Compass,
   CreditCard,
   FileText,
   Globe,
@@ -23,6 +25,7 @@ import {
   LogOut,
   Menu,
   MessageSquareText,
+  Moon,
   PanelLeft,
   Plug,
   RefreshCw,
@@ -30,6 +33,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Store,
+  Sun,
   Target,
   Ticket,
   UserCheck,
@@ -38,7 +42,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import { Avatar, Badge, Dropdown, Modal, PriorityBadge, SearchInput, SkeletonCard, SkeletonTable, StatusBadge } from '@/components/ui'
+import { Avatar, Badge, Button, Dropdown, Modal, SkeletonCard, SkeletonTable } from '@/components/ui'
 import { NotificationBell } from '@/components/layout/NotificationBell'
 import { usePermission } from '@/hooks/usePermission'
 import { hasFeatureEntitlement } from '@/services/entitlementService'
@@ -97,14 +101,6 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
         ],
       },
       {
-        id: 'governance',
-        groupLabel: 'Governance',
-        icon: FileText,
-        children: [
-          { to: '/superadmin/audit', label: 'Audit Logs', icon: FileText },
-        ],
-      },
-      {
         id: 'integrations',
         groupLabel: 'Integrations',
         icon: Plug,
@@ -118,6 +114,7 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
         icon: Settings,
         children: [
           { to: '/superadmin/settings', label: 'Platform Settings', icon: Settings },
+          { to: '/superadmin/audit', label: 'Activity Logs', icon: FileText },
         ],
       },
     ]
@@ -145,13 +142,15 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
           { to: '/owner/customers/followups', label: 'Follow-ups', icon: Calendar },
         ],
       },
+      { header: 'ADMINISTRATOR' },
+      { to: '/owner/integrations', label: 'Integrations', icon: Plug },
       { to: '/owner/business-settings', label: 'Business Settings', icon: Settings },
+      { to: '/owner/users', label: 'User Management', icon: ShieldCheck },
+      { to: '/owner/team', label: 'Team Management', icon: Users },
       { to: '/owner/subscription', label: 'Subscription & Trial', icon: CreditCard },
-      { header: 'SUPPORT & GOVERNANCE' },
       { to: '/owner/help', label: 'ASKEVA Support', icon: HelpCircle },
       { to: '/owner/notifications', label: 'Notifications', icon: Bell, badge: unreadNotifCount },
-      can('audit.view') && { to: '/owner/audit', label: 'Audit Log', icon: FileText },
-      { to: '/owner/team', label: 'Team & Tiers', icon: Users },
+      can('audit.view') && { to: '/owner/audit', label: 'Activity History', icon: FileText },
     ].filter(Boolean)
   }
 
@@ -164,7 +163,6 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
         children: [
           { to: '/manager', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/manager/tickets', label: 'Ticket Queue', icon: Ticket, badge: queueCount },
-          hasFeature('Kanban Board') && { to: '/manager/kanban', label: 'Kanban', icon: Kanban },
         ].filter(Boolean),
       },
       {
@@ -195,10 +193,8 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
       { header: 'L1 SUPPORT WORKSPACE' },
       { to: '/l1', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/l1/tickets', label: 'My Tickets', icon: Ticket },
-      hasFeature('Kanban Board') && { to: '/l1/kanban', label: 'Kanban', icon: Kanban },
       { to: '/l1/escalations', label: 'Escalation / Handoff', icon: ArrowLeftRight },
-      { header: 'PRODUCTIVITY & ACCOUNT' },
-      hasFeature('Canned Replies & Macros') && { to: '/l1/canned', label: 'Canned Replies', icon: MessageSquareText },
+      { header: 'ACCOUNT' },
       { to: '/l1/notifications', label: 'Notifications', icon: Bell, badge: unreadNotifCount },
       { to: '/l1/profile', label: 'Profile / Availability', icon: UserCheck },
     ].filter(Boolean)
@@ -209,10 +205,8 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
       { header: 'L2 SUPPORT WORKSPACE' },
       { to: '/l2', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/l2/tickets', label: 'My Tickets', icon: Ticket },
-      hasFeature('Kanban Board') && { to: '/l2/kanban', label: 'Kanban', icon: Kanban },
       { to: '/l2/handoff', label: 'L2-to-L1 Handoff', icon: ArrowLeftRight },
-      { header: 'PRODUCTIVITY & ACCOUNT' },
-      hasFeature('Canned Replies & Macros') && { to: '/l2/canned', label: 'Canned Replies', icon: MessageSquareText },
+      { header: 'ACCOUNT' },
       { to: '/l2/notifications', label: 'Notifications', icon: Bell, badge: unreadNotifCount },
       { to: '/l2/profile', label: 'Profile / Availability', icon: UserCheck },
     ].filter(Boolean)
@@ -406,21 +400,6 @@ export function AppLayout() {
   }, [location.pathname, currentUser, recordModuleAccess])
 
   useEffect(() => {
-    const handleKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        const input = document.querySelector('input[data-global-search="true"]')
-        if (input) {
-          input.focus()
-          setSearchFocused(true)
-        }
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [])
-
-  useEffect(() => {
     const r = normalizeRole(currentUser?.role, currentUser?.tier)
     if (!currentUser || (!isAgentRole(r) && r !== 'MANAGER')) return
     let timer = null
@@ -450,11 +429,27 @@ export function AppLayout() {
   })
   const toggleGroup = (groupId) =>
     setExpandedGroups((prev) => (prev[groupId] ? {} : { [groupId]: true }))
-  const [globalSearch, setGlobalSearch] = useState('')
-  const [searchFocused, setSearchFocused] = useState(false)
   const [slaAlertsOpen, setSlaAlertsOpen] = useState(false)
   const [roleModalOpen, setRoleModalOpen] = useState(false)
+  const [tourOpen, setTourOpen] = useState(false)
+  const [tourStep, setTourStep] = useState(0)
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem('askeva-theme') === 'dark'
+    } catch {
+      return false
+    }
+  })
   const slaRef = useRef(null)
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode)
+    try {
+      localStorage.setItem('askeva-theme', darkMode ? 'dark' : 'light')
+    } catch {
+      // ignore storage error
+    }
+  }, [darkMode])
 
   useEffect(() => {
     if (!slaAlertsOpen) return
@@ -530,29 +525,9 @@ export function AppLayout() {
     }
   }, [location.pathname, navItems])
 
-  const flatNavItems = navItems.flatMap((item) => (item.children ? item.children : [item]))
-  const activeNav = flatNavItems.find(
-    (item) =>
-      item.to &&
-      (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to))
-  )
-  const pageTitle = activeNav?.label || 'Workspace'
   const firstName = currentUser?.name?.split(' ')[0] || 'User'
 
-  const searchMatches = useMemo(() => {
-    const q = globalSearch.trim().toLowerCase()
-    if (!q || !currentUser) return []
-    const role = normalizeRole(currentUser.role, currentUser.tier)
-    if (role === 'SUPER_ADMIN' || role === 'PLATFORM_SUPPORT' || isInternalSupportRole(role)) return []
-    const scoped = tickets.filter((t) => t.companyId === currentUser.companyId)
-    return scoped
-      .filter((t) => t.id.toLowerCase().includes(q) || t.title.toLowerCase().includes(q))
-      .slice(0, 6)
-  }, [globalSearch, tickets, currentUser])
-
   const openTicketById = (ticketId) => {
-    setGlobalSearch('')
-    setSearchFocused(false)
     setSlaAlertsOpen(false)
     if (!currentUser) return
     const role = normalizeRole(currentUser.role, currentUser.tier)
@@ -562,13 +537,6 @@ export function AppLayout() {
     else if (role === 'L1_AGENT') navigate(`/l1${q}`)
     else if (role === 'L2_AGENT') navigate(`/l2${q}`)
     else if (role === 'SUPER_ADMIN') navigate(`/superadmin/companies`)
-  }
-
-  const handleSearchKeyDown = (e) => {
-    if (e.key === 'Enter' && searchMatches.length > 0) {
-      e.preventDefault()
-      openTicketById(searchMatches[0].id)
-    }
   }
 
   const handleLogout = () => {
@@ -583,8 +551,12 @@ export function AppLayout() {
     const applyTenantBrand = isStaffRole(canonical) && currentUser?.companyId
     const tSettings = applyTenantBrand ? getTicketSettings(currentUser.companyId) : null
     const brandCfg = tSettings?.brandingSettings || {}
+    const profileCfg = tSettings?.businessProfile || {}
     const sideCfg = tSettings?.sidebarSettings || {}
-    const logoSrc = applyTenantBrand && brandCfg.logoUrl ? brandCfg.logoUrl : '/askeva-logo.png'
+    const logoSrc =
+      applyTenantBrand && (profileCfg.logoUrl || brandCfg.logoUrl)
+        ? profileCfg.logoUrl || brandCfg.logoUrl
+        : '/askeva-logo.png'
     const displayBrandName =
       applyTenantBrand && brandCfg.crmDisplayName ? brandCfg.crmDisplayName : 'ASK EVA'
     const displayTagline = applyTenantBrand
@@ -630,16 +602,6 @@ export function AppLayout() {
               </div>
             )}
           </div>
-          {!isMobile && !isIconOnly && (
-            <button
-              type="button"
-              onClick={() => setCollapsed(true)}
-              aria-label="Collapse sidebar"
-              className="hidden lg:inline-flex p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
-            >
-              <PanelLeft className="w-4 h-4" />
-            </button>
-          )}
           {isMobile && (
             <button
               type="button"
@@ -832,18 +794,7 @@ export function AppLayout() {
               <span>Reset Demo Data</span>
             </button>
           </div>
-        ) : !isIconOnly && normalizeRole(currentUser?.role) === 'BUSINESS_OWNER' ? (
-          <div className={cn('p-3.5 border-t border-white/15 space-y-2 shrink-0', !isMobile && 'hidden lg:block')}>
-            <button
-              type="button"
-              onClick={() => navigate('/portal')}
-              className="w-full py-2 px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Public Support Portal</span>
-            </button>
-          </div>
-        ) : (
+        ) : !isIconOnly && normalizeRole(currentUser?.role) === 'BUSINESS_OWNER' ? null : (
           !isIconOnly && (
             <div className="p-3.5 border-t border-white/10 bg-black/15 shrink-0">
               <div
@@ -869,6 +820,41 @@ export function AppLayout() {
         )}
       </div>
     )
+  }
+
+  const handleToggleDarkMode = (e) => {
+    const next = !darkMode
+    const btn = e.currentTarget
+    const rect = btn.getBoundingClientRect()
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+    const maxRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    )
+
+    if (typeof document.startViewTransition === 'function') {
+      const transition = document.startViewTransition(() => {
+        setDarkMode(next)
+      })
+      transition.ready.then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${maxRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 450,
+            easing: 'ease-in-out',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        )
+      })
+    } else {
+      setDarkMode(next)
+    }
   }
 
   return (
@@ -932,70 +918,22 @@ export function AppLayout() {
               <h1 className="text-base sm:text-lg font-bold text-ink-900 truncate leading-tight">
                 {getGreeting()}, <span className="text-brand-600">{firstName}</span>
               </h1>
-              <div className="flex items-center gap-1.5 text-[11px] truncate">
-                <span className="px-1.5 py-0.2 rounded bg-brand-100 text-brand-800 border border-brand-200 font-semibold uppercase tracking-wider text-[10px]">
-                  {getRoleLabel(currentUser)}
-                </span>
-                <span className="text-slate-300">•</span>
-                <span className="text-slate-500 truncate">
-                  {pageTitle} · {companyName}
-                </span>
-              </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Global Search */}
-            <div className="relative hidden xl:block w-56">
-              <SearchInput
-                data-global-search="true"
-                value={globalSearch}
-                onChange={setGlobalSearch}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
-                onKeyDown={handleSearchKeyDown}
-                placeholder="Search #ASK-101 (Ctrl+K)..."
-              />
-              <AnimatePresence>
-                {searchFocused && globalSearch.trim().length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.14 }}
-                    className="absolute left-0 right-0 mt-1.5 rounded-xl bg-white border border-slate-200 shadow-xl z-50 overflow-hidden"
-                  >
-                    {searchMatches.length === 0 ? (
-                      <div className="px-4 py-3 text-xs text-slate-500">
-                        No matching tickets found.
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-                        {searchMatches.map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onMouseDown={() => openTicketById(t.id)}
-                            className="w-full text-left px-3.5 py-2.5 hover:bg-brand-50/60 flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-xs font-semibold text-brand-700">
-                                  {t.id}
-                                </span>
-                                <PriorityBadge priority={t.priority} />
-                              </div>
-                              <p className="text-xs text-slate-700 truncate mt-0.5">{t.title}</p>
-                            </div>
-                            <StatusBadge status={t.status} />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            {/* View Tour Button (All Workspaces) */}
+            <button
+              type="button"
+              onClick={() => {
+                setTourStep(0)
+                setTourOpen(true)
+              }}
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-brand-200 bg-brand-50/80 hover:bg-brand-100 text-xs font-semibold text-brand-700 transition-colors cursor-pointer"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>View Tour</span>
+            </button>
 
             {/* Agent Availability Selector */}
             {(isAgentRole(normalizeRole(currentUser?.role, currentUser?.tier)) ||
@@ -1056,80 +994,100 @@ export function AppLayout() {
               <ArrowLeftRight className="w-4 h-4" />
             </button>
 
-            {/* SLA & Deadline Alerts Dropdown */}
-            <div ref={slaRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setSlaAlertsOpen((o) => !o)}
-                aria-label="SLA alerts"
-                title="SLA & Deadline Alerts"
-                className="relative p-2 rounded-lg text-slate-500 hover:text-ink-900 hover:bg-amber-50 transition-colors"
-              >
-                <AlertTriangle className="w-4 h-4" />
-                {criticalAlertCount > 0 && (
-                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
-                )}
-              </button>
+            {/* SLA & Deadline Alerts Dropdown (Hidden on Super Admin side) */}
+            {normalizeRole(currentUser?.role) !== 'SUPER_ADMIN' && (
+              <div ref={slaRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setSlaAlertsOpen((o) => !o)}
+                  aria-label="SLA alerts"
+                  title="SLA & Deadline Alerts"
+                  className="relative p-2 rounded-lg text-slate-500 hover:text-ink-900 hover:bg-amber-50 transition-colors"
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                  {criticalAlertCount > 0 && (
+                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                  )}
+                </button>
 
-              <AnimatePresence>
-                {slaAlertsOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute right-0 mt-2 w-80 rounded-xl bg-white border border-slate-200 shadow-xl z-50 overflow-hidden"
-                  >
-                    <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-ink-900">
-                        SLA Watchlist
-                      </span>
-                      <Badge tone={criticalAlertCount > 0 ? 'rose' : 'amber'}>
-                        {slaAlerts.length} tracked
-                      </Badge>
-                    </div>
-                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                      {slaAlerts.length === 0 ? (
-                        <div className="p-5 text-center text-xs text-slate-500">
-                          All open tickets are healthy within SLA.
-                        </div>
-                      ) : (
-                        slaAlerts.map(({ ticket, sla }) => {
-                          const isCritical = sla.riskLevel === 'breached' || sla.riskLevel === 'critical'
-                          return (
-                            <button
-                              key={ticket.id}
-                              type="button"
-                              onClick={() => openTicketById(ticket.id)}
-                              className={cn(
-                                'w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-start justify-between gap-2',
-                                isCritical && 'bg-[#fff1ee]/70'
-                              )}
-                            >
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="font-mono text-xs font-bold text-brand-700">
-                                    {ticket.id}
-                                  </span>
-                                  <Badge tone={isCritical ? 'rose' : 'amber'}>
-                                    {sla.label}
-                                  </Badge>
+                <AnimatePresence>
+                  {slaAlertsOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2 w-80 rounded-xl bg-white border border-slate-200 shadow-xl z-50 overflow-hidden"
+                    >
+                      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-ink-900">
+                          SLA Watchlist
+                        </span>
+                        <Badge tone={criticalAlertCount > 0 ? 'rose' : 'amber'}>
+                          {slaAlerts.length} tracked
+                        </Badge>
+                      </div>
+                      <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                        {slaAlerts.length === 0 ? (
+                          <div className="p-5 text-center text-xs text-slate-500">
+                            All open tickets are healthy within SLA.
+                          </div>
+                        ) : (
+                          slaAlerts.map(({ ticket, sla }) => {
+                            const isCritical = sla.riskLevel === 'breached' || sla.riskLevel === 'critical'
+                            return (
+                              <button
+                                key={ticket.id}
+                                type="button"
+                                onClick={() => openTicketById(ticket.id)}
+                                className={cn(
+                                  'w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-start justify-between gap-2',
+                                  isCritical && 'bg-[#fff1ee]/70'
+                                )}
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-mono text-xs font-bold text-brand-700">
+                                      {ticket.id}
+                                    </span>
+                                    <Badge tone={isCritical ? 'rose' : 'amber'}>
+                                      {sla.label}
+                                    </Badge>
+                                  </div>
+                                  <p className="text-xs text-slate-700 truncate mt-1">
+                                    {ticket.title}
+                                  </p>
                                 </div>
-                                <p className="text-xs text-slate-700 truncate mt-1">
-                                  {ticket.title}
-                                </p>
-                              </div>
-                            </button>
-                          )
-                        })
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+                              </button>
+                            )
+                          })
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
 
             <NotificationBell />
+
+            {/* Round Dark / Light Mode Toggle */}
+            <button
+              type="button"
+              onClick={handleToggleDarkMode}
+              aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              title={darkMode ? 'Light Mode' : 'Dark Mode'}
+              className="w-9 h-9 rounded-full border border-slate-200 bg-white hover:bg-brand-50 flex items-center justify-center text-slate-600 hover:text-brand-700 transition-all duration-300 cursor-pointer shrink-0"
+            >
+              <span
+                className={cn(
+                  'inline-flex items-center justify-center transition-transform duration-300',
+                  darkMode ? 'rotate-180 scale-110' : 'rotate-0 scale-100'
+                )}
+              >
+                {darkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
+              </span>
+            </button>
 
             <Dropdown
               trigger={
@@ -1157,6 +1115,15 @@ export function AppLayout() {
                   disabled: true,
                 },
                 { divider: true },
+                ...(normalizeRole(currentUser?.role) === 'BUSINESS_OWNER'
+                  ? [
+                      {
+                        label: 'Business Profile',
+                        icon: <Building2 className="w-4 h-4" />,
+                        onClick: () => navigate('/owner/settings/business-profile'),
+                      },
+                    ]
+                  : []),
                 {
                   label: 'Switch Role',
                   icon: <ArrowLeftRight className="w-4 h-4" />,
@@ -1199,12 +1166,106 @@ export function AppLayout() {
         </main>
       </div>
 
+      {/* Workspace View Tour Floating Popover (Image 3 style) */}
+      <AnimatePresence>
+        {tourOpen && (() => {
+          const TOUR_STEPS = [
+            {
+              title: 'Navigation & modules',
+              body: `Switch between your ${getRoleLabel(currentUser)} modules and submodules from the left sidebar.`,
+              posClass: 'top-20 left-4 lg:left-72',
+            },
+            {
+              title: 'Navbar & quick controls',
+              body: 'Toggle Dark/Light mode with the circular theme button, switch demo roles, or check notifications from the top bar.',
+              posClass: 'top-20 right-4 sm:right-24',
+            },
+            {
+              title: 'Workspace actions & data',
+              body: 'Manage tickets, filters, exports, and settings — all changes persist automatically across sessions.',
+              posClass: 'top-24 left-1/2 -translate-x-1/2',
+            },
+          ]
+          const stepItem = TOUR_STEPS[tourStep] || TOUR_STEPS[0]
+          return (
+            <div className="fixed inset-0 z-50 pointer-events-auto">
+              <div
+                className="fixed inset-0 bg-slate-900/25 backdrop-blur-[1px]"
+                onClick={() => setTourOpen(false)}
+              />
+              <motion.div
+                key={tourStep}
+                initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                transition={{ duration: 0.16 }}
+                className={cn(
+                  'fixed z-10 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4',
+                  stepItem.posClass
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-brand-600">
+                    STEP {tourStep + 1} OF {TOUR_STEPS.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTourOpen(false)}
+                    aria-label="Close tour"
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-bold text-slate-900">{stepItem.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">{stepItem.body}</p>
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center gap-1.5">
+                    {TOUR_STEPS.map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={cn(
+                          'h-1.5 rounded-full transition-all',
+                          tourStep === idx ? 'w-5 bg-brand-600' : 'w-1.5 bg-slate-200'
+                        )}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={tourStep === 0}
+                      onClick={() => setTourStep((s) => Math.max(0, s - 1))}
+                    >
+                      Back
+                    </Button>
+                    {tourStep < TOUR_STEPS.length - 1 ? (
+                      <Button size="sm" onClick={() => setTourStep((s) => s + 1)}>
+                        Next
+                      </Button>
+                    ) : (
+                      <Button size="sm" onClick={() => setTourOpen(false)}>
+                        Finish
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )
+        })()}
+      </AnimatePresence>
+
       {/* Quick Role Switch Modal */}
       <Modal
         open={roleModalOpen}
         onClose={() => setRoleModalOpen(false)}
         title="Switch Demo Role"
-        description="Jump immediately into any role workspace while preserving all ticket & tenant state."
         size="sm"
       >
         <div className="grid grid-cols-2 gap-2.5">

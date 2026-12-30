@@ -321,7 +321,7 @@ export const useUserStore = create(
     }),
     {
       name: STORAGE_KEYS.USERS,
-      version: 3,
+      version: 4,
       migrate: (persisted, version) => {
         if (version < 3 || !Array.isArray(persisted?.users)) {
           return {
@@ -332,12 +332,28 @@ export const useUserStore = create(
             developers: [],
           }
         }
+        const normalizedUsers = persisted.users.map((u) => ({
+          ...u,
+          role: normalizeRole(u.role, u.tier) || u.role,
+        }))
+        let mergedUsers = normalizedUsers
+        let mergedCompanies = Array.isArray(persisted.companies) ? persisted.companies : SEED_COMPANIES
+        if (version < 4) {
+          const existingIds = new Set(normalizedUsers.map((u) => u.id))
+          const existingEmails = new Set(normalizedUsers.map((u) => (u.email || '').toLowerCase()))
+          const missingUsers = SEED_USERS.filter(
+            (u) => !existingIds.has(u.id) && !existingEmails.has((u.email || '').toLowerCase())
+          )
+          mergedUsers = [...normalizedUsers, ...missingUsers]
+
+          const existingCompIds = new Set(mergedCompanies.map((c) => c.id))
+          const missingComps = SEED_COMPANIES.filter((c) => !existingCompIds.has(c.id))
+          mergedCompanies = [...mergedCompanies, ...missingComps]
+        }
         return {
           ...persisted,
-          users: persisted.users.map((u) => ({
-            ...u,
-            role: normalizeRole(u.role, u.tier) || u.role,
-          })),
+          companies: mergedCompanies,
+          users: mergedUsers,
         }
       },
       storage: getSafeStorage('local'),

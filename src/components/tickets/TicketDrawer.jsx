@@ -42,13 +42,12 @@ import {
   PriorityDropdown,
   RequirePermission,
   Select,
-  SLARing,
-  StatusBadge,
   Tabs,
   Textarea,
 } from '@/components/ui'
 import { usePermission } from '@/hooks/usePermission'
 import { normalizeRole } from '@/services/permissions'
+import { computeSlaDeadline } from '@/utils/sla'
 import {
   canTransition,
   getAllowedNextStatuses,
@@ -222,10 +221,31 @@ export function TicketDrawer({ ticketId, open, onClose }) {
     [messages, ticket]
   )
 
-  const ticketAudit = useMemo(
-    () => (ticket ? activityLog.filter((a) => a.ticketId === ticket.id) : []),
-    [activityLog, ticket]
+  const isTopAdmin = ['SUPER_ADMIN', 'BUSINESS_OWNER'].includes(
+    normalizeRole(currentUser?.role, currentUser?.tier)
   )
+
+  const mentionCandidates = useMemo(() => {
+    if (replyMode !== 'internal') return []
+    const match = replyBody.match(/@([a-zA-Z0-9_\s]*)$/)
+    if (!match) return []
+    const q = match[1].trim().toLowerCase()
+    const cid = ticket?.companyId || currentUser?.companyId
+    return users
+      .filter(
+        (u) =>
+          u.companyId === cid &&
+          u.id !== currentUser?.id &&
+          normalizeRole(u.role, u.tier) !== 'CUSTOMER' &&
+          u.status === 'active' &&
+          (!q || u.name.toLowerCase().includes(q))
+      )
+      .slice(0, 5)
+  }, [replyMode, replyBody, users, ticket?.companyId, currentUser?.companyId, currentUser?.id])
+
+  const insertMention = (member) => {
+    setReplyBody((prev) => prev.replace(/@([a-zA-Z0-9_\s]*)$/, `@${member.name} `))
+  }
 
   const companyCanned = useMemo(
     () =>
@@ -416,7 +436,6 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                   <Copy className="w-3.5 h-3.5" />
                 )}
               </button>
-              <StatusBadge status={ticket.status} />
               {ticket.escalated && (
                 <Badge tone="rose">
                   <Flame className="w-3 h-3 mr-1 inline" />
@@ -443,6 +462,20 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 </button>
               </RequirePermission>
               {ticket.jiraKey && <Badge tone="purple">{ticket.jiraKey}</Badge>}
+              {canTransition(currentUser?.role, ticket.status, 'on_hold') &&
+                ticket.status !== 'on_hold' && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="ml-auto"
+                    leftIcon={<PauseCircle className="w-3.5 h-3.5" />}
+                    onClick={() =>
+                      moveTicket(ticket.id, 'on_hold', currentUser, 'Waiting on external confirmation')
+                    }
+                  >
+                    On Hold
+                  </Button>
+                )}
             </div>
           ) : (
             'Ticket'
@@ -497,93 +530,60 @@ export function TicketDrawer({ ticketId, open, onClose }) {
       >
         {ticket && (
           <div className="space-y-4">
-            {/* Top Action Bar & Collision / Timer Strip */}
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                {canTransition(currentUser?.role, ticket.status, 'in_progress') &&
-                  ticket.status !== 'in_progress' && (
-                    <Button
-                      size="sm"
-                      leftIcon={<Play className="w-3.5 h-3.5" />}
-                      onClick={() => moveTicket(ticket.id, 'in_progress', currentUser)}
-                    >
-                      Start Work
-                    </Button>
-                  )}
-                {canTransition(currentUser?.role, ticket.status, 'on_hold') &&
-                  ticket.status !== 'on_hold' && (
+            {/* Top Action Bar (only for non-top-admin roles when actions exist) */}
+            {!isTopAdmin && (
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  {canTransition(currentUser?.role, ticket.status, 'in_progress') &&
+                    ticket.status !== 'in_progress' && (
+                      <Button
+                        size="sm"
+                        leftIcon={<Play className="w-3.5 h-3.5" />}
+                        onClick={() => moveTicket(ticket.id, 'in_progress', currentUser)}
+                      >
+                        Start Work
+                      </Button>
+                    )}
+                  {can('ticket.devComplete') && ticket.status === 'jira_dev' && (
                     <Button
                       size="sm"
                       variant="secondary"
-                      leftIcon={<PauseCircle className="w-3.5 h-3.5" />}
-                      onClick={() => moveTicket(ticket.id, 'on_hold', currentUser, 'Waiting on external confirmation')}
+                      leftIcon={<Terminal className="w-3.5 h-3.5 text-purple-600" />}
+                      onClick={() => devComplete(ticket.id, {}, currentUser)}
                     >
-                      On Hold
+                      Dev Complete
                     </Button>
                   )}
-                {can('ticket.devComplete') && ticket.status === 'jira_dev' && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    leftIcon={<Terminal className="w-3.5 h-3.5 text-purple-600" />}
-                    onClick={() => devComplete(ticket.id, {}, currentUser)}
-                  >
-                    Dev Complete
-                  </Button>
-                )}
-                {(can('ticket.handoff.request') || can('ticket.escalate.request') || can('ticket.escalate')) &&
-                  !ticket.escalated &&
-                  !['resolved', 'closed'].includes(ticket.status) && (
+                  {(can('ticket.handoff.request') || can('ticket.escalate.request') || can('ticket.escalate')) &&
+                    !ticket.escalated &&
+                    !['resolved', 'closed'].includes(ticket.status) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-rose-600 hover:bg-rose-50"
+                        leftIcon={<Flame className="w-3.5 h-3.5" />}
+                        onClick={() => setEscalateOpen(true)}
+                      >
+                        {can('ticket.handoff.request')
+                          ? 'Escalate to L2'
+                          : can('ticket.escalate.request')
+                          ? 'Handoff to L1'
+                          : 'Escalate'}
+                      </Button>
+                    )}
+                  {ticket.status === 'resolved' && (
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="text-rose-600 hover:bg-rose-50"
-                      leftIcon={<Flame className="w-3.5 h-3.5" />}
-                      onClick={() => setEscalateOpen(true)}
+                      variant="secondary"
+                      leftIcon={<Clock className="w-3.5 h-3.5 text-amber-600" />}
+                      onClick={() => simulateReviewElapsed(ticket.id, 48)}
                     >
-                      {can('ticket.handoff.request')
-                        ? 'Escalate to L2'
-                        : can('ticket.escalate.request')
-                        ? 'Handoff to L1'
-                        : 'Escalate'}
+                      Simulate 48h
                     </Button>
                   )}
-                {ticket.status === 'resolved' && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    leftIcon={<Clock className="w-3.5 h-3.5 text-amber-600" />}
-                    onClick={() => simulateReviewElapsed(ticket.id, 48)}
-                  >
-                    Simulate 48h
-                  </Button>
-                )}
+                </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {otherViewers.length > 0 && (
-                  <Badge tone="amber" className="text-[11px]">
-                    <Users className="w-3 h-3 mr-1 inline" />
-                    {otherViewers.map((v) => v.name.split(' ')[0]).join(', ')} is viewing
-                  </Badge>
-                )}
-                {/* <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-700">
-                  <Timer className="w-3.5 h-3.5 text-brand-600" />
-                  <span>{formatTimer(elapsedSec)}</span>
-                  <span className="text-slate-300">|</span>
-                  <span className="font-sans text-[11px] text-slate-500">
-                    {totalLoggedMinutes}m logged
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setTimeModalOpen(true)}
-                    className="ml-1 text-brand-600 hover:text-brand-700 font-sans font-semibold text-[11px]"
-                  >
-                    +Log
-                  </button>
-                </div> */}
-              </div>
-            </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* LEFT COLUMN: Description, Customer, Attachments, Tags */}
@@ -599,7 +599,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
 
               <div className="p-4 rounded-xl border border-slate-200 space-y-3">
                 <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Customer & Metadata
+                  Customer Data
                 </div>
                 {(customer || ticket.customerName) && (
                   <div className="flex items-center gap-2.5">
@@ -640,6 +640,14 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                       {formatDateTime(ticket.createdAt)}
                     </span>
                   </div>
+                  <div className="col-span-2">
+                    <span className="text-slate-400 block">Due Date</span>
+                    <span className="font-medium text-slate-800">
+                      {formatDateTime(
+                        ticket.slaDeadline || computeSlaDeadline(ticket.priority, ticket.createdAt)
+                      )}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -675,47 +683,10 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                   </div>
                 )}
               </div>
-
-              {/* Tags Editor */}
-              <div className="p-4 rounded-xl border border-slate-200 space-y-2.5">
-                <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5" /> Tags
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(ticket.tags || []).map((tag) => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-medium"
-                    >
-                      #{tag}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTag(tag)}
-                        aria-label={`Remove tag ${tag}`}
-                        className="text-slate-400 hover:text-rose-600"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-                <form onSubmit={handleAddTag} className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={newTag}
-                    onChange={(e) => setNewTag(e.target.value)}
-                    placeholder="Add tag..."
-                    className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  />
-                  <Button type="submit" size="sm" variant="secondary" leftIcon={<Plus className="w-3 h-3" />}>
-                    Add
-                  </Button>
-                </form>
-              </div>
             </div>
 
             {/* CENTER COLUMN: Public / Internal Conversation + Canned Replies */}
-            <div className="lg:col-span-5 flex flex-col border border-slate-200 rounded-xl overflow-hidden bg-white">
+            <div className={cn('flex flex-col border border-slate-200 rounded-xl overflow-hidden bg-white', isTopAdmin ? 'lg:col-span-8' : 'lg:col-span-5')}>
               <div className="px-4 pt-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                 <Tabs
                   activeTab={replyMode}
@@ -775,22 +746,68 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 )}
               >
                 {replyMode === 'internal' && (
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-800">
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>Visible to team only — customers cannot see internal notes</span>
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-amber-800">
+                    <span className="flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5" />
+                      Visible to team only — type @ to mention a teammate
+                    </span>
                   </div>
                 )}
-                <Textarea
-                  placeholder={
-                    replyMode === 'internal'
-                      ? 'Add an internal note for your team...'
-                      : 'Write a public reply to the customer...'
-                  }
-                  value={replyBody}
-                  onChange={(e) => setReplyBody(e.target.value)}
-                  rows={3}
-                  className={replyMode === 'internal' ? 'bg-white border-amber-200' : ''}
-                />
+
+                {replyMode === 'public' && companyCanned.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Insert reply template"
+                      value=""
+                      onChange={(e) => {
+                        const found = companyCanned.find((c) => c.id === e.target.value)
+                        if (found) handleInsertCanned(found)
+                      }}
+                      className="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
+                    >
+                      <option value="">Insert Reply Template...</option>
+                      {companyCanned.map((tpl) => (
+                        <option key={tpl.id} value={tpl.id}>
+                          {tpl.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="relative">
+                  <Textarea
+                    placeholder={
+                      replyMode === 'internal'
+                        ? 'Add an internal note for your team (use @name to mention)...'
+                        : 'Write a public reply to the customer...'
+                    }
+                    value={replyBody}
+                    onChange={(e) => setReplyBody(e.target.value)}
+                    rows={3}
+                    className={replyMode === 'internal' ? 'bg-white border-amber-200' : ''}
+                  />
+                  {mentionCandidates.length > 0 && (
+                    <div className="absolute left-0 right-0 bottom-full mb-1 z-30 rounded-xl border border-amber-200 bg-white shadow-lg overflow-hidden divide-y divide-slate-100">
+                      {mentionCandidates.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            insertMention(m)
+                          }}
+                          className="w-full px-3 py-2 text-left text-xs hover:bg-amber-50 flex items-center justify-between cursor-pointer"
+                        >
+                          <span className="font-semibold text-slate-900">@{m.name}</span>
+                          <span className="text-[11px] text-slate-500">
+                            {m.tier || normalizeRole(m.role, m.tier)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <div className="flex justify-end">
                   <Button
                     type="submit"
@@ -804,170 +821,57 @@ export function TicketDrawer({ ticketId, open, onClose }) {
               </form>
             </div>
 
-            {/* RIGHT COLUMN: Controls, SLA, Jira, Audit Timeline */}
-            <div className="lg:col-span-3 space-y-4">
-              {/* Status & Assign Controls */}
-              <div className="p-4 rounded-xl border border-slate-200 space-y-3 bg-white">
-                <Select
-                  label="Status"
-                  value={ticket.status}
-                  disabled={allowedNextStatuses.length === 0}
-                  onChange={(e) => {
-                    const next = e.target.value
-                    if (next && next !== ticket.status) {
-                      moveTicket(ticket.id, next, currentUser)
-                    }
-                  }}
-                  options={[
-                    { value: ticket.status, label: `${STATUS_LABELS[ticket.status]} (Current)` },
-                    ...allowedNextStatuses.map((s) => ({
-                      value: s,
-                      label: `Move to ${STATUS_LABELS[s]}`,
-                    })),
-                  ]}
-                  hint={
-                    allowedNextStatuses.length === 0
-                      ? 'No further transitions available for your role'
-                      : 'Validated by role transition rules'
-                  }
-                />
-
-                <RequirePermission permission="ticket.assign">
+            {/* RIGHT COLUMN: Controls (non-top-admin only) */}
+            {!isTopAdmin && (
+              <div className="lg:col-span-3 space-y-4">
+                <div className="p-4 rounded-xl border border-slate-200 space-y-3 bg-white">
                   <Select
-                    label="Assignee"
-                    value={ticket.assigneeId || ''}
-                    placeholder="Unassigned"
+                    label="Status"
+                    value={ticket.status}
+                    disabled={allowedNextStatuses.length === 0}
                     onChange={(e) => {
-                      if (e.target.value) assignTicket(ticket.id, e.target.value, currentUser)
+                      const next = e.target.value
+                      if (next && next !== ticket.status) {
+                        moveTicket(ticket.id, next, currentUser)
+                      }
                     }}
                     options={[
-                      ...assignableStaff.agents.map(({ agent, openCount }) => ({
-                        value: agent.id,
-                        label: `${agent.name} (${openCount} open)`,
-                      })),
-                      ...assignableStaff.leads.map((u) => ({
-                        value: u.id,
-                        label: `${u.name} (${u.role.toUpperCase()})`,
+                      { value: ticket.status, label: `${STATUS_LABELS[ticket.status]} (Current)` },
+                      ...allowedNextStatuses.map((s) => ({
+                        value: s,
+                        label: `Move to ${STATUS_LABELS[s]}`,
                       })),
                     ]}
+                    hint={
+                      allowedNextStatuses.length === 0
+                        ? 'No further transitions available for your role'
+                        : 'Validated by role transition rules'
+                    }
                   />
-                </RequirePermission>
-              </div>
 
-              {/* Large SLA Ring */}
-              <div className="p-4 rounded-xl border border-slate-200 flex flex-col items-center text-center gap-2 bg-white">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  SLA Timer
-                </span>
-                <SLARing ticket={ticket} size="lg" showLabel />
-                <span className="text-[11px] text-slate-500">
-                  Due: {formatDateTime(ticket.slaDeadline)}
-                </span>
-                {ticket.businessHoursName && (
-                  <span className="text-[10px] text-slate-400">
-                    {ticket.businessHoursName}
-                  </span>
-                )}
-                {(ticket.ownerAgentId || ticket.devAssigneeId) && (
-                  <div className="w-full pt-2 mt-1 border-t border-slate-100 text-left space-y-1 text-[11px]">
-                    {ticket.ownerAgentId && (
-                      <div className="flex items-center justify-between text-slate-600">
-                        <span>Owner Agent:</span>
-                        <span className="font-semibold text-ink-900">{getUserName(ticket.ownerAgentId)}</span>
-                      </div>
-                    )}
-                    {ticket.devAssigneeId && (
-                      <div className="flex items-center justify-between text-slate-600">
-                        <span>Temp Developer:</span>
-                        <span className="font-semibold text-purple-700">{getUserName(ticket.devAssigneeId)}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Customer Context
-              {(customerAccount || ticket.product || customerPrevTickets.length > 0) && (
-                <div className="p-4 rounded-xl border border-slate-200 space-y-2.5 bg-white">
-                  <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    Customer Context
-                  </div>
-                  {customerAccount && (
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-ink-900">{customerAccount.name}</span>
-                      <Badge tone={(customerAccount.slaTier === 'Priority' || customerAccount.slaId === 'sla-gold') ? 'amber' : 'slate'}>
-                        {customerAccount.slaTier || (customerAccount.slaId === 'sla-gold' ? 'Priority' : 'Standard')} SLA
-                      </Badge>
-                    </div>
-                  )}
-                  {(ticket.product || ticket.version || ticket.environment) && (
-                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                      {ticket.product && (
-                        <div>
-                          <span className="text-slate-400 block">Product</span>
-                          <span className="font-medium text-ink-900">{ticket.product}</span>
-                        </div>
-                      )}
-                      {ticket.version && (
-                        <div>
-                          <span className="text-slate-400 block">Version</span>
-                          <span className="font-medium text-ink-900">{ticket.version}</span>
-                        </div>
-                      )}
-                      {ticket.environment && (
-                        <div className="col-span-2">
-                          <span className="text-slate-400 block">Environment</span>
-                          <span className="font-medium text-ink-900">{ticket.environment}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {customerPrevTickets.length > 0 && (
-                    <div className="space-y-1 pt-1">
-                      <span className="text-[11px] font-medium text-slate-400">
-                        Previous Tickets ({customerPrevTickets.length})
-                      </span>
-                      {customerPrevTickets.map((pt) => (
-                        <div key={pt.id} className="text-[11px] flex items-center justify-between text-slate-600">
-                          <span className="font-mono text-brand-700">{pt.id}</span>
-                          <span className="truncate max-w-[140px]">{pt.title}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )} */}
-
-              {/* Audit Timeline */}
-              <div className="space-y-2.5">
-                <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Audit Timeline
-                </div>
-                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                  {ticketAudit.map((act) => (
-                    <div
-                      key={act.id}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-900">
-                          {getUserName(act.actorId)}
-                        </span>
-                        <span className="text-[11px] text-slate-400">
-                          {formatRelativeTime(act.createdAt)}
-                        </span>
-                      </div>
-                      {act.from && act.to && act.from !== act.to && (
-                        <div className="text-[11px] font-medium text-brand-700">
-                          {act.from} → {act.to}
-                        </div>
-                      )}
-                      <p className="text-slate-600 leading-snug">{act.reason}</p>
-                    </div>
-                  ))}
+                  <RequirePermission permission="ticket.assign">
+                    <Select
+                      label="Assignee"
+                      value={ticket.assigneeId || ''}
+                      placeholder="Unassigned"
+                      onChange={(e) => {
+                        if (e.target.value) assignTicket(ticket.id, e.target.value, currentUser)
+                      }}
+                      options={[
+                        ...assignableStaff.agents.map(({ agent, openCount }) => ({
+                          value: agent.id,
+                          label: `${agent.name} (${openCount} open)`,
+                        })),
+                        ...assignableStaff.leads.map((u) => ({
+                          value: u.id,
+                          label: `${u.name} (${u.role.toUpperCase()})`,
+                        })),
+                      ]}
+                    />
+                  </RequirePermission>
                 </div>
               </div>
-            </div>
+            )}
           </div>
           </div>
         )}

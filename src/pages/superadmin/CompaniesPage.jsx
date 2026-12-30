@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   Ban,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Download,
   Edit3,
@@ -26,12 +27,11 @@ import {
   Modal,
   Select,
 } from '@/components/ui'
-import { normalizeRole } from '@/services/permissions'
+import { isAgentRole, normalizeRole } from '@/services/permissions'
 import { getTrialStatus } from '@/services/tenantService'
 import { usePlatformStore } from '@/store/platformStore'
 import { useUserStore } from '@/store/userStore'
 import { formatDate, formatINR } from '@/utils/formatters'
-import ManageAdminsPage from './ManageAdminsPage'
 
 function TenantStatusBadge({ status, isExpired }) {
   if (isExpired) {
@@ -84,7 +84,6 @@ export default function CompaniesPage() {
   const selectedTenantId = searchParams.get('tenant')
   const selectedTenant = tenants.find((t) => t.id === selectedTenantId) || null
 
-  const [activeTab, setActiveTab] = useState('businesses')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [planFilter, setPlanFilter] = useState('all')
@@ -94,7 +93,7 @@ export default function CompaniesPage() {
   const [onboardError, setOnboardError] = useState('')
   const [name, setName] = useState('')
   const [industry, setIndustry] = useState(industries[0] || 'SaaS & Cloud Solutions')
-  const [showCustomIndustry, setShowCustomIndustry] = useState(false)
+  const [industryDropdownOpen, setIndustryDropdownOpen] = useState(false)
   const [newIndustry, setNewIndustry] = useState('')
   const [contactPerson, setContactPerson] = useState('')
   const [contactEmail, setContactEmail] = useState('')
@@ -118,8 +117,13 @@ export default function CompaniesPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return tenants.filter((t) => {
-      if (statusFilter !== 'all' && t.status !== statusFilter) return false
-      if (planFilter !== 'all' && t.planId !== planFilter) return false
+      const trial = getTrialStatus(t)
+      const isRowActive = t.status !== 'suspended' && !trial.isExpired
+      if (statusFilter === 'active' && !isRowActive) return false
+      if (statusFilter === 'non_active' && isRowActive) return false
+      if (planFilter === 'trial' && t.status !== 'trial') return false
+      if (planFilter !== 'all' && planFilter !== 'trial' && (t.status === 'trial' || t.planId !== planFilter))
+        return false
       if (!q) return true
       return (
         t.id.toLowerCase().includes(q) ||
@@ -216,15 +220,27 @@ export default function CompaniesPage() {
 
     return (
       <div className="space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setSearchParams({})}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to Businesses &amp; Tenants
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="text-xs text-slate-500 mb-1">
+              Super Admin <span className="mx-1.5 text-slate-300">/</span> Business Owners{' '}
+              <span className="mx-1.5 text-slate-300">/</span>{' '}
+              <span className="text-slate-800 font-medium">{selectedTenant.name}</span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{selectedTenant.name}</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {selectedTenant.industry} · Tenant ID: {selectedTenant.id} · Slug: {selectedTenant.slug || `/${selectedTenant.id}`}
+            </p>
+          </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+              onClick={() => setSearchParams({})}
+            >
+              Back
+            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -243,168 +259,196 @@ export default function CompaniesPage() {
           </div>
         </div>
 
-        {/* 1. Tenant Profile & Isolation Summary */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-brand-700 mb-1">
-                Tenant Profile &amp; Isolation Summary
-              </div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-xl font-bold text-slate-900">{selectedTenant.name}</h1>
-                <TenantStatusBadge status={selectedTenant.status} isExpired={trial.isExpired} />
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                {selectedTenant.industry} · {selectedTenant.location} · Tenant ID: {selectedTenant.id}
-              </p>
+        {/* Top 2-Column Grid (Image 2 style): Tenant Profile & Plan/Quota Consumption */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* 1. Tenant Profile & Isolation Summary */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+            <div className="text-sm font-bold text-slate-900">
+              Tenant Profile &amp; Isolation Summary
             </div>
-            <div className="text-right text-xs">
-              <div className="font-semibold text-slate-800">
-                {trial.isTrial ? '14-Day Free Trial' : `${plan?.name || selectedTenant.plan} Plan`}
+            <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 text-xs overflow-hidden">
+              <div className="grid grid-cols-3 px-4 py-2.5">
+                <span className="text-slate-500">Status</span>
+                <div className="col-span-2">
+                  <TenantStatusBadge status={selectedTenant.status} isExpired={trial.isExpired} />
+                </div>
               </div>
-              <div className="text-slate-500">
+              <div className="grid grid-cols-3 px-4 py-2.5">
+                <span className="text-slate-500">Owner</span>
+                <span className="col-span-2 font-medium text-slate-900">
+                  {selectedTenant.ownerName} ({selectedTenant.ownerEmail})
+                </span>
+              </div>
+              <div className="grid grid-cols-3 px-4 py-2.5">
+                <span className="text-slate-500">Phone &amp; Location</span>
+                <span className="col-span-2 text-slate-800">
+                  {selectedTenant.phone || '—'} · {selectedTenant.location || '—'}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 px-4 py-2.5">
+                <span className="text-slate-500">Timezone &amp; Currency</span>
+                <span className="col-span-2 text-slate-800">
+                  {selectedTenant.timezone || 'Asia/Kolkata'} · {selectedTenant.currency || 'INR'}
+                  {selectedTenant.gstin ? ` · GSTIN: ${selectedTenant.gstin}` : ''}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 px-4 py-2.5">
+                <span className="text-slate-500">Support Team</span>
+                <span className="col-span-2 font-medium text-slate-900">
+                  {managerCount} Manager · {l1Count + l2Count} Agents
+                </span>
+              </div>
+              <div className="grid grid-cols-3 px-4 py-2.5">
+                <span className="text-slate-500">Industry</span>
+                <span className="col-span-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
+                    {selectedTenant.industry}
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Plan & Quota Consumption */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+            <div className="text-sm font-bold text-slate-900">Plan &amp; Quota Consumption</div>
+            <div>
+              <div className="text-xs font-medium text-slate-500 mb-1.5">
+                Assigned Subscription Plan
+              </div>
+              <div className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900">
                 {trial.isTrial
-                  ? `${trial.daysRemaining} days remaining`
-                  : `Active · ${formatINR(plan?.monthlyPrice || 0)}/mo`}
+                  ? `14-Day Free Trial (${trial.daysRemaining} days left)`
+                  : `${plan?.name || selectedTenant.plan} — ${formatINR(plan?.monthlyPrice || 0)}/mo (${plan?.maxAgents || selectedTenant.maxAgents || 15} agents)`}
               </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-slate-100 text-xs">
-            <div>
-              <div className="text-slate-400">Business Owner</div>
-              <div className="font-semibold text-slate-900 mt-0.5">{selectedTenant.ownerName}</div>
-              <div className="text-slate-600">{selectedTenant.ownerEmail}</div>
-            </div>
-            <div>
-              <div className="text-slate-400">Tenant Isolation</div>
-              <div className="font-semibold text-slate-900 mt-0.5 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-brand-600" />
-                Isolated Workspace ({selectedTenant.slug || `/${selectedTenant.id}`})
+            <div className="space-y-3 pt-1 text-xs">
+              <div>
+                <div className="flex justify-between mb-1">
+                  <span className="text-slate-600">Support Agents</span>
+                  <strong className="text-slate-900">
+                    {l1Count + l2Count} / {plan?.maxAgents || selectedTenant.maxAgents || 15}
+                  </strong>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#28a735]"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          ((l1Count + l2Count) /
+                            Math.max(1, plan?.maxAgents || selectedTenant.maxAgents || 15)) *
+                            100
+                        )
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between mb-1">
+                  <span className="text-slate-600">Monthly Ticket Quota</span>
+                  <strong className="text-slate-900">
+                    {selectedTenant.monthlyTickets || 0} /{' '}
+                    {plan?.maxTicketsPerMonth || selectedTenant.maxTicketsPerMonth || 1000}
+                  </strong>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#28a735]"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          ((selectedTenant.monthlyTickets || 0) /
+                            Math.max(
+                              1,
+                              plan?.maxTicketsPerMonth || selectedTenant.maxTicketsPerMonth || 1000
+                            )) *
+                            100
+                        )
+                      )}%`,
+                    }}
+                  />
+                </div>
               </div>
             </div>
-            <div>
-              <div className="text-slate-400">Support Team</div>
-              <div className="font-semibold text-slate-900 mt-0.5 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-brand-600" />
-                {managerCount} Manager · {l1Count + l2Count} Agents
-              </div>
-            </div>
-          </div>
-          <p className="text-xs text-slate-500 pt-1">
-            Internal customer tickets and conversations are strictly isolated to {selectedTenant.name} and never exposed to Super Admin.
-          </p>
-        </div>
-
-        {/* 2. Plan & Quota Consumption */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
-          <div className="text-sm font-bold text-slate-900">Plan &amp; Quota Consumption</div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-slate-500">Agents Used</div>
-              <div className="font-bold text-slate-900 mt-0.5">
-                {l1Count + l2Count} / {plan?.maxAgents || selectedTenant.maxAgents || 15}
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-slate-500">Departments</div>
-              <div className="font-bold text-slate-900 mt-0.5">
-                {selectedTenant.departmentsUsed || 1} / {plan?.maxDepartments || selectedTenant.maxDepartments || 5}
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-slate-500">Monthly Tickets Limit</div>
-              <div className="font-bold text-slate-900 mt-0.5">
-                {plan?.maxTicketsPerMonth || selectedTenant.maxTicketsPerMonth || 1000}
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-slate-500">Enabled Modules</div>
-              <div className="font-bold text-slate-900 mt-0.5">
-                {(plan?.enabledModules || []).length} modules
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(plan?.enabledModules || []).map((mod) => (
-              <span
-                key={mod}
-                className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-xs font-medium"
-              >
-                {mod}
-              </span>
-            ))}
           </div>
         </div>
 
-        {/* 3. SaaS Subscription Invoices */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-3">
-          <div className="text-sm font-bold text-slate-900">SaaS Subscription Invoices</div>
-          {(() => {
-            const tenantInvoices = invoices.filter(
-              (inv) =>
-                inv.tenantId === selectedTenant.id &&
-                inv.status !== 'Trial' &&
-                !String(inv.id || '').startsWith('TRIAL-')
-            )
-            if (tenantInvoices.length === 0) {
+        {/* Bottom 2-Column Grid (Image 2 style): SaaS Subscription Invoices & Support History */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* 3. SaaS Subscription Invoices */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-3">
+            <div className="text-sm font-bold text-slate-900">SaaS Subscription Invoices</div>
+            {(() => {
+              const tenantInvoices = invoices.filter(
+                (inv) =>
+                  inv.tenantId === selectedTenant.id &&
+                  inv.status !== 'Trial' &&
+                  !String(inv.id || '').startsWith('TRIAL-')
+              )
+              if (tenantInvoices.length === 0) {
+                return (
+                  <div className="text-xs text-slate-500 py-2">
+                    No paid subscription invoices recorded yet.
+                  </div>
+                )
+              }
               return (
-                <div className="text-xs text-slate-500 py-2">
-                  No paid subscription invoices recorded yet.
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+                  {tenantInvoices.map((inv) => (
+                    <div key={inv.id} className="px-4 py-2.5 flex items-center justify-between">
+                      <div>
+                        <span className="font-mono font-bold text-slate-900">{inv.id}</span> ·{' '}
+                        <span className="text-slate-600">{inv.plan} ({inv.cycle})</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-semibold text-slate-900">{formatINR(inv.amount)}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
+                          {inv.status}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )
-            }
-            return (
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
-                {tenantInvoices.map((inv) => (
-                  <div key={inv.id} className="px-4 py-2.5 flex items-center justify-between">
-                    <div>
-                      <span className="font-mono font-bold text-slate-900">{inv.id}</span> ·{' '}
-                      <span className="text-slate-600">{inv.plan} ({inv.cycle})</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-semibold text-slate-900">{formatINR(inv.amount)}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
-                        {inv.status}
+            })()}
+          </div>
+
+          {/* 4. Support History */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-3">
+            <div className="text-sm font-bold text-slate-900">Support History</div>
+            {(() => {
+              const tenantSupport = supportTickets.filter(
+                (tk) => tk.tenantId === selectedTenant.id
+              )
+              if (tenantSupport.length === 0) {
+                return (
+                  <div className="text-xs text-slate-500 py-2">
+                    No platform support tickets raised by this organization.
+                  </div>
+                )
+              }
+              return (
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+                  {tenantSupport.map((tk) => (
+                    <div key={tk.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                      <div>
+                        <span className="font-mono font-bold text-brand-700">{tk.id}</span> ·{' '}
+                        <span className="font-medium text-slate-900">{tk.subject}</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
+                        {tk.status}
                       </span>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )
-          })()}
-        </div>
-
-        {/* 4. Support History */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-3">
-          <div className="text-sm font-bold text-slate-900">Support History (ASKEVA Platform Support)</div>
-          {(() => {
-            const tenantSupport = supportTickets.filter(
-              (tk) => tk.tenantId === selectedTenant.id
-            )
-            if (tenantSupport.length === 0) {
-              return (
-                <div className="text-xs text-slate-500 py-2">
-                  No platform support tickets raised by this organization.
+                  ))}
                 </div>
               )
-            }
-            return (
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
-                {tenantSupport.map((tk) => (
-                  <div key={tk.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
-                    <div>
-                      <span className="font-mono font-bold text-brand-700">{tk.id}</span> ·{' '}
-                      <span className="font-medium text-slate-900">{tk.subject}</span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
-                      {tk.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )
-          })()}
+            })()}
+          </div>
         </div>
       </div>
     )
@@ -453,153 +497,169 @@ export default function CompaniesPage() {
         </Button>
       </div>
 
-      {/* Unified Business Owners Tabs */}
-      <div className="flex items-center gap-6 border-b border-slate-200">
+      {/* Filters */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full sm:w-56">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+            placeholder="Search org, owner, email..."
+            className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value)
+            setPage(1)
+          }}
+          className="h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-600 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+        >
+          <option value="all">Status</option>
+          <option value="active">Active</option>
+          <option value="non_active">Non-Active</option>
+        </select>
+        <select
+          value={planFilter}
+          onChange={(e) => {
+            setPlanFilter(e.target.value)
+            setPage(1)
+          }}
+          className="h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-600 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+        >
+          <option value="all">Plan</option>
+          <option value="trial">Trial</option>
+          {plans.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
-          onClick={() => setActiveTab('businesses')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
-            activeTab === 'businesses'
-              ? 'border-brand-600 text-brand-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+          onClick={handleExportCsv}
+          className="ml-auto inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
         >
-          Businesses &amp; Onboarding ({tenants.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('owners')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
-            activeTab === 'owners'
-              ? 'border-brand-600 text-brand-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Owner Accounts &amp; Lifecycle
+          <Download className="w-3.5 h-3.5" />
+          Export
         </button>
       </div>
 
-      {activeTab === 'owners' ? (
-        <ManageAdminsPage embedded />
-      ) : (
-        <>
-          {/* Filters */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-56">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value)
-                  setPage(1)
-                }}
-                placeholder="Search org, owner, email..."
-                className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
-              />
-            </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value)
-                setPage(1)
-              }}
-              className="h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-600 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-            >
-              <option value="all">Status</option>
-              <option value="trial">Trial</option>
-              <option value="active">Active</option>
-              <option value="suspended">Suspended</option>
-            </select>
-            <select
-              value={planFilter}
-              onChange={(e) => {
-                setPlanFilter(e.target.value)
-                setPage(1)
-              }}
-              className="h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-600 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-            >
-              <option value="all">Plan</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="ml-auto inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Export
-            </button>
-          </div>
-
-      {/* Table */}
+      {/* Unified Business Owners & Lifecycle Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse min-w-[1050px]">
             <thead>
-              <tr className="askeva-table-head text-xs font-semibold text-slate-700 border-b border-slate-200">
-                <th className="py-3.5 px-5">Organization</th>
-                <th className="py-3.5 px-5">Business Owner</th>
-                <th className="py-3.5 px-5">14-Day Trial / Status</th>
-                <th className="py-3.5 px-5">Created Date</th>
-                <th className="py-3.5 px-5 text-right">Actions</th>
+              <tr className="bg-brand-600 text-white text-xs font-semibold">
+                <th className="py-3.5 px-4">Organization</th>
+                <th className="py-3.5 px-4">Business Owner</th>
+                <th className="py-3.5 px-4">Plan</th>
+                <th className="py-3.5 px-4">Plan Start &amp; End</th>
+                <th className="py-3.5 px-4">Team &amp; Modules</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4">Created</th>
+                <th className="py-3.5 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-slate-100 text-xs">
               {paged.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-xs text-slate-500">
+                  <td colSpan={8} className="py-10 text-center text-xs text-slate-500">
                     No organizations match your filters.
                   </td>
                 </tr>
               ) : (
                 paged.map((t) => {
                   const trial = getTrialStatus(t)
+                  const plan = plans.find((p) => p.id === t.planId)
+                  const tenantUsers = allUsers.filter((u) => u.companyId === t.id && u.status === 'active')
+                  const agentCount = tenantUsers.filter((u) =>
+                    isAgentRole(normalizeRole(u.role, u.tier))
+                  ).length
+                  const managerCount = tenantUsers.filter(
+                    (u) => normalizeRole(u.role, u.tier) === 'MANAGER'
+                  ).length
+                  const planStart = t.subscriptionStartedAt || t.joinedAt || t.createdAt
+                  const planEnd = t.renewalDate || trial.trialEndsAt
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-5">
+                      <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-700 shrink-0">
                             <Store className="w-4 h-4" />
                           </div>
                           <div>
                             <div className="font-semibold text-slate-900">{t.name}</div>
-                            <div className="text-xs text-slate-500">{t.industry}</div>
+                            <div className="text-[11px] text-slate-500">{t.industry}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-5">
-                        <div className="font-medium text-slate-900 text-xs">{t.ownerName}</div>
-                        <div className="text-xs text-slate-500">{t.ownerEmail}</div>
+                      <td className="py-3.5 px-4">
+                        <div className="font-medium text-slate-900">{t.ownerName}</div>
+                        <div className="text-[11px] text-slate-500">{t.ownerEmail}</div>
+                        {t.phone && <div className="text-[11px] text-slate-400">{t.phone}</div>}
                       </td>
-                      <td className="py-3.5 px-5 whitespace-nowrap">
-                        {t.status === 'active' ? (
-                          <span className="text-xs font-semibold text-slate-400">-</span>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {t.status === 'trial' ? (
+                          <>
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-semibold">
+                              Trial
+                            </span>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {trial.daysRemaining}d left
+                            </div>
+                          </>
                         ) : (
                           <>
-                            <TenantStatusBadge status={t.status} isExpired={trial.isExpired} />
-                            {trial.isTrial && (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200 font-semibold">
+                              {plan?.name || t.plan || 'Starter'}
+                            </span>
+                            {plan?.monthlyPrice > 0 && (
                               <div className="text-[11px] text-slate-500 mt-0.5">
-                                {trial.daysRemaining}d left (ends {formatDate(trial.trialEndsAt)})
+                                {formatINR(plan.monthlyPrice)}/mo
                               </div>
                             )}
                           </>
                         )}
                       </td>
-                      <td className="py-3.5 px-5 text-xs text-slate-500 whitespace-nowrap">
+                      <td className="py-3.5 px-4 whitespace-nowrap text-[11px] text-slate-600">
+                        <div>Start: {formatDate(planStart)}</div>
+                        <div className="text-slate-500">End: {formatDate(planEnd)}</div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap text-[11px] text-slate-600">
+                        <div className="font-medium text-slate-800">
+                          Agents: {agentCount}/{plan?.maxAgents || t.maxAgents || 15} · {managerCount} Mgr
+                        </div>
+                        <div className="text-slate-500">
+                          {(plan?.enabledModules || []).length} modules enabled
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {t.status === 'suspended' || trial.isExpired ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-medium">
+                            <Ban className="w-3 h-3" /> Non-Active
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium">
+                            <CheckCircle2 className="w-3 h-3" /> Active
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
                         {formatDate(t.joinedAt || t.createdAt)}
                       </td>
-                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <Dropdown
                           trigger={
                             <button
                               type="button"
                               aria-label={`Actions for ${t.name}`}
-                              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 cursor-pointer"
+                              className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-900 cursor-pointer"
                             >
                               <MoreVertical className="w-4 h-4" />
                             </button>
@@ -616,6 +676,14 @@ export default function CompaniesPage() {
                               onClick: () => {
                                 setEditError('')
                                 setEditTarget({ ...t })
+                              },
+                            },
+                            {
+                              label: 'Change Plan',
+                              icon: <ArrowLeftRight className="w-4 h-4" />,
+                              onClick: () => {
+                                setNextPlanId(t.planId || plans[0]?.id || 'plan-growth')
+                                setChangePlanTarget(t)
                               },
                             },
                             { divider: true },
@@ -675,8 +743,6 @@ export default function CompaniesPage() {
           </div>
         </div>
       </div>
-      </>
-      )}
 
       {/* Create Business / Tenant Modal */}
       <Modal
@@ -704,47 +770,79 @@ export default function CompaniesPage() {
                 placeholder="Acme Tech Pvt Ltd"
                 required
               />
-              <div className="space-y-2">
-                <Select
-                  label="Industry"
-                  value={showCustomIndustry ? '__add_new__' : industry}
-                  onChange={(e) => {
-                    if (e.target.value === '__add_new__') {
-                      setShowCustomIndustry(true)
-                    } else {
-                      setShowCustomIndustry(false)
-                      setIndustry(e.target.value)
-                    }
-                  }}
-                  options={[
-                    ...industries.map((i) => ({ value: i, label: i })),
-                    { value: '__add_new__', label: '+ Add Custom Industry...' },
-                  ]}
-                />
-                {showCustomIndustry && (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={newIndustry}
-                      onChange={(e) => setNewIndustry(e.target.value)}
-                      placeholder="Enter new industry..."
-                      className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        const trimmed = newIndustry.trim()
-                        if (!trimmed) return
-                        addIndustry(trimmed)
-                        setIndustry(trimmed)
-                        setNewIndustry('')
-                        setShowCustomIndustry(false)
-                      }}
-                    >
-                      Add
-                    </Button>
+              <div className="relative space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700">Industry</label>
+                <button
+                  type="button"
+                  onClick={() => setIndustryDropdownOpen((o) => !o)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 flex items-center justify-between gap-2 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                >
+                  <span className="truncate">{industry || 'Select industry'}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 transition-transform ${
+                      industryDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {industryDropdownOpen && (
+                  <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+                    <div className="max-h-56 overflow-y-auto p-1.5 space-y-0.5">
+                      {industries.map((item) => {
+                        const selected = item === industry
+                        return (
+                          <button
+                            key={item}
+                            type="button"
+                            onClick={() => {
+                              setIndustry(item)
+                              setIndustryDropdownOpen(false)
+                            }}
+                            className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+                              selected
+                                ? 'bg-slate-100 text-slate-900 font-semibold'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {item}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className="border-t border-slate-100 p-2 bg-slate-50/70 flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newIndustry}
+                        onChange={(e) => setNewIndustry(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            const trimmed = newIndustry.trim()
+                            if (!trimmed) return
+                            addIndustry(trimmed)
+                            setIndustry(trimmed)
+                            setNewIndustry('')
+                            setIndustryDropdownOpen(false)
+                          }
+                        }}
+                        placeholder="Enter new item"
+                        className="flex-1 h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={!newIndustry.trim()}
+                        onClick={() => {
+                          const trimmed = newIndustry.trim()
+                          if (!trimmed) return
+                          addIndustry(trimmed)
+                          setIndustry(trimmed)
+                          setNewIndustry('')
+                          setIndustryDropdownOpen(false)
+                        }}
+                        className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Add
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -882,35 +980,91 @@ export default function CompaniesPage() {
         open={Boolean(changePlanTarget)}
         onClose={() => setChangePlanTarget(null)}
         title={`Change Plan — ${changePlanTarget?.name || ''}`}
+        size="md"
       >
-        {changePlanTarget && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              assignTenantPlan(changePlanTarget.id, nextPlanId)
-              setChangePlanTarget(null)
-            }}
-            className="space-y-4"
-          >
-            <Select
-              label="Select Plan"
-              value={nextPlanId}
-              onChange={(e) => setNextPlanId(e.target.value)}
-              options={plans.map((p) => ({
-                value: p.id,
-                label: `${p.name} (${formatINR(p.monthlyPrice)}/mo)`,
-              }))}
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" type="button" onClick={() => setChangePlanTarget(null)}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit">
-                Update Tenant Plan
-              </Button>
-            </div>
-          </form>
-        )}
+        {changePlanTarget && (() => {
+          const currentPlan = plans.find((p) => p.id === changePlanTarget.planId)
+          const selectedPlan = plans.find((p) => p.id === nextPlanId) || plans[0]
+          return (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                assignTenantPlan(changePlanTarget.id, nextPlanId)
+                setChangePlanTarget(null)
+              }}
+              className="space-y-4"
+            >
+              {/* Business & Owner Summary */}
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1">
+                <div className="font-bold text-slate-900">
+                  {changePlanTarget.name} <span className="font-normal text-slate-500">({changePlanTarget.industry})</span>
+                </div>
+                <div className="text-slate-600">
+                  Owner: <span className="font-semibold text-slate-800">{changePlanTarget.ownerName}</span> · {changePlanTarget.ownerEmail}
+                </div>
+                <div className="text-slate-600">
+                  Current Plan: <span className="font-semibold text-brand-700">{currentPlan?.name || changePlanTarget.plan || 'Trial'}</span> · Status: <span className="capitalize font-semibold">{changePlanTarget.status}</span>
+                </div>
+              </div>
+
+              <Select
+                label="Select New Plan"
+                value={nextPlanId}
+                onChange={(e) => setNextPlanId(e.target.value)}
+                options={plans.map((p) => ({
+                  value: p.id,
+                  label: `${p.name} (${formatINR(p.monthlyPrice)}/mo)`,
+                }))}
+              />
+
+              {/* Selected Plan Details */}
+              {selectedPlan && (
+                <div className="rounded-xl bg-emerald-50/60 border border-emerald-200/80 p-4 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900">{selectedPlan.name} Plan Details</span>
+                    <span className="font-bold text-brand-700">
+                      {formatINR(selectedPlan.monthlyPrice)}/mo · {formatINR(selectedPlan.annualPrice || selectedPlan.monthlyPrice * 10)}/yr
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-slate-700">
+                    <div>Max Agents: <strong>{selectedPlan.maxAgents}</strong></div>
+                    <div>Departments: <strong>{selectedPlan.maxDepartments}</strong></div>
+                    <div>Queues: <strong>{selectedPlan.maxQueues}</strong></div>
+                    <div>Tickets/mo: <strong>{selectedPlan.maxTicketsPerMonth}</strong></div>
+                    <div>Messages/mo: <strong>{selectedPlan.maxMessagesPerMonth}</strong></div>
+                    <div>Modules: <strong>{(selectedPlan.enabledModules || []).length}</strong></div>
+                  </div>
+                  {Array.isArray(selectedPlan.enabledModules) && selectedPlan.enabledModules.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {selectedPlan.enabledModules.slice(0, 6).map((mod) => (
+                        <span
+                          key={mod}
+                          className="px-2 py-0.5 rounded bg-white border border-emerald-200 text-[10px] font-medium text-emerald-800"
+                        >
+                          {mod}
+                        </span>
+                      ))}
+                      {selectedPlan.enabledModules.length > 6 && (
+                        <span className="px-2 py-0.5 text-[10px] text-slate-500">
+                          +{selectedPlan.enabledModules.length - 6} more
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <Button variant="secondary" type="button" onClick={() => setChangePlanTarget(null)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" type="submit">
+                  Submit &amp; Update Plan
+                </Button>
+              </div>
+            </form>
+          )
+        })()}
       </Modal>
 
       {/* Edit Business Modal */}

@@ -4,7 +4,7 @@ import { Button, Input, Select, Textarea, Toggle } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
 
-export default function TicketRaisingPoliciesPage() {
+export default function TicketRaisingPoliciesPage({ embedded = false }) {
   const currentUser = useAuthStore((s) => s.currentUser)
   const companyId = currentUser?.companyId
   const getTicketSettings = useFinanceStore((s) => s.getTicketSettings)
@@ -56,8 +56,8 @@ export default function TicketRaisingPoliciesPage() {
   }
 
   const handleSave = (e) => {
-    e.preventDefault()
-    updateTenantSettingsGroup(companyId, 'ticketRaisingPolicies', form, 'Ticket Raising Policies saved')
+    e?.preventDefault?.()
+    updateTenantSettingsGroup(companyId || 'comp-nexora', 'ticketRaisingPolicies', form, 'Ticket Raising Policies saved')
   }
 
   const handleReset = () => {
@@ -67,30 +67,32 @@ export default function TicketRaisingPoliciesPage() {
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <div className="text-xs text-slate-500 mb-1">
-            Company Settings <span className="mx-1.5 text-slate-300">/</span>{' '}
-            <span className="text-slate-800 font-medium">Ticket Raising Policies</span>
+    <form onSubmit={handleSave} noValidate className="space-y-6">
+      {!embedded && (
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <div className="text-xs text-slate-500 mb-1">
+              Company Settings <span className="mx-1.5 text-slate-300">/</span>{' '}
+              <span className="text-slate-800 font-medium">Ticket Raising Policies</span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Ticket Raising Policies
+            </h1>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Control customer ticket creation access, required fields, categories, and attachment limits
+            </p>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Ticket Raising Policies
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Control customer ticket creation access, required fields, categories, and attachment limits
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2.5">
-          <Button type="button" variant="secondary" leftIcon={<RotateCcw className="w-4 h-4" />} onClick={handleReset}>
-            Reset
-          </Button>
-          <Button type="submit" leftIcon={<Save className="w-4 h-4" />}>
-            Save Policies
-          </Button>
+          <div className="flex items-center gap-2.5">
+            <Button type="button" variant="secondary" leftIcon={<RotateCcw className="w-4 h-4" />} onClick={handleReset}>
+              Reset
+            </Button>
+            <Button type="button" leftIcon={<Save className="w-4 h-4" />} onClick={handleSave}>
+              Save Policies
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Customer Ticket Access */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">

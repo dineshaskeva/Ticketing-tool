@@ -50,6 +50,7 @@ export const SEED_PLANS = [
       'Canned Replies & Macros',
       'Audit Logs',
     ],
+    enabledIntegrations: ['int-gmail'],
   },
   {
     id: 'plan-growth',
@@ -76,6 +77,7 @@ export const SEED_PLANS = [
       'Email & WhatsApp Routing',
       'Audit Logs',
     ],
+    enabledIntegrations: ['int-gmail', 'int-outlook', 'int-whatsapp'],
   },
   {
     id: 'plan-enterprise',
@@ -90,6 +92,16 @@ export const SEED_PLANS = [
     maxMessagesPerMonth: 30000,
     mostPopular: false,
     enabledModules: [...DEFAULT_TICKETING_MODULES],
+    enabledIntegrations: [
+      'int-gmail',
+      'int-outlook',
+      'int-whatsapp',
+      'int-sms',
+      'int-web-lead',
+      'int-meta-lead',
+      'int-whatsapp-leads',
+      'int-razorpay',
+    ],
   },
 ]
 
@@ -104,6 +116,36 @@ export const SEED_INVOICES = [
     cycle: 'Monthly',
     amount: 9999,
     date: '2026-12-11',
+    status: 'Paid',
+  },
+  {
+    id: 'EVA-SAAS-4403',
+    tenantId: 'comp-zenith',
+    business: 'Zenith Retail',
+    plan: 'Starter',
+    cycle: 'Annual',
+    amount: 14990,
+    date: '2026-12-15',
+    status: 'Paid',
+  },
+  {
+    id: 'EVA-SAAS-4405',
+    tenantId: 'comp-abc',
+    business: 'ABC Company',
+    plan: 'Growth',
+    cycle: 'Monthly',
+    amount: 3999,
+    date: '2026-12-28',
+    status: 'Proforma',
+  },
+  {
+    id: 'EVA-SAAS-4388',
+    tenantId: 'comp-verve',
+    business: 'Verve Logistics',
+    plan: 'Enterprise',
+    cycle: 'Monthly',
+    amount: 9999,
+    date: '2026-11-11',
     status: 'Paid',
   },
 ]
@@ -135,6 +177,32 @@ export const SEED_PLATFORM_LEADS = [
     convertedTenantId: null,
     createdAt: new Date(Date.now() - 4 * 86400000).toISOString(),
   },
+  {
+    id: 'lead-103',
+    businessName: 'Zenith Retail',
+    contactPerson: 'Meenakshi Iyer',
+    email: 'meenakshi@zenithretail.in',
+    phone: '+91 98400 44101',
+    leadSource: 'Partner',
+    status: 'Converted',
+    followUpDate: '2026-08-01',
+    remarks: 'Onboarded on Starter Annual plan.',
+    convertedTenantId: 'comp-zenith',
+    createdAt: '2026-07-20T09:00:00.000Z',
+  },
+  {
+    id: 'lead-104',
+    businessName: 'CloudScale EduTech',
+    contactPerson: 'Varun Sinha',
+    email: 'varun@cloudscale.in',
+    phone: '+91 98180 66210',
+    leadSource: 'WhatsApp Business',
+    status: 'Proposal Sent',
+    followUpDate: new Date(Date.now() + 1 * 86400000).toISOString().slice(0, 10),
+    remarks: 'Sent Enterprise multi-campus proforma quote.',
+    convertedTenantId: null,
+    createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
+  },
 ]
 
 export const SEED_SUBSCRIPTION_REQUESTS = [
@@ -153,6 +221,51 @@ export const SEED_SUBSCRIPTION_REQUESTS = [
     submittedAt: new Date(Date.now() - 6 * 3600000).toISOString(),
     notes: 'Ready to convert ABC Company trial to Growth Monthly.',
   },
+  {
+    id: 'subreq-2',
+    tenantId: 'comp-zenith',
+    requestType: 'Plan Upgrade',
+    currentPlanName: 'Starter',
+    requestedPlanId: 'plan-growth',
+    requestedPlanName: 'Growth',
+    cycle: 'Annual',
+    amount: 39990,
+    paymentStatus: 'Pending Verification',
+    status: 'pending',
+    rejectionReason: '',
+    submittedAt: new Date(Date.now() - 10 * 3600000).toISOString(),
+    notes: 'Upgrading Zenith Retail to Growth for L1/L2 escalation approvals and Kanban.',
+  },
+  {
+    id: 'subreq-3',
+    tenantId: 'comp-verve',
+    requestType: 'Renewal',
+    currentPlanName: 'Enterprise',
+    requestedPlanId: 'plan-enterprise',
+    requestedPlanName: 'Enterprise',
+    cycle: 'Monthly',
+    amount: 9999,
+    paymentStatus: 'Verified',
+    status: 'approved',
+    rejectionReason: '',
+    submittedAt: '2026-12-10T10:00:00.000Z',
+    notes: 'Monthly Enterprise renewal verified.',
+  },
+  {
+    id: 'subreq-4',
+    tenantId: 'comp-nova',
+    requestType: 'Trial Conversion',
+    currentPlanName: 'Growth (Expired Trial)',
+    requestedPlanId: 'plan-growth',
+    requestedPlanName: 'Growth',
+    cycle: 'Monthly',
+    amount: 3999,
+    paymentStatus: 'Rejected',
+    status: 'rejected',
+    rejectionReason: 'UTR reference could not be matched with bank statement; please re-upload clear receipt.',
+    submittedAt: new Date(Date.now() - 36 * 3600000).toISOString(),
+    notes: 'Converting NovaHealth expired trial.',
+  },
 ]
 
 export const SEED_PAYMENT_VERIFICATIONS = [
@@ -168,6 +281,54 @@ export const SEED_PAYMENT_VERIFICATIONS = [
     transactionRef: 'UTR-ABC-9823410',
     proofName: 'abc-growth-payment-receipt.png',
     submittedAt: new Date(Date.now() - 5 * 3600000).toISOString(),
+    status: 'pending',
+    rejectionReason: '',
+    reviewedAt: null,
+  },
+  {
+    id: 'payver-2',
+    tenantId: 'comp-verve',
+    businessName: 'Verve Logistics',
+    ownerName: 'Vikram Nair',
+    planId: 'plan-enterprise',
+    planName: 'Enterprise',
+    cycle: 'Monthly',
+    amount: 9999,
+    transactionRef: 'UTR-VERVE-551029',
+    proofName: 'verve-enterprise-dec2026.pdf',
+    submittedAt: '2026-12-10T11:00:00.000Z',
+    status: 'approved',
+    rejectionReason: '',
+    reviewedAt: '2026-12-11T09:15:00.000Z',
+  },
+  {
+    id: 'payver-3',
+    tenantId: 'comp-nova',
+    businessName: 'NovaHealth Diagnostics',
+    ownerName: 'Dr. Kavita Rao',
+    planId: 'plan-growth',
+    planName: 'Growth',
+    cycle: 'Monthly',
+    amount: 3999,
+    transactionRef: 'UTR-NOVA-001928',
+    proofName: 'nova-blurry-slip.jpg',
+    submittedAt: new Date(Date.now() - 35 * 3600000).toISOString(),
+    status: 'rejected',
+    rejectionReason: 'UTR reference could not be matched with bank statement; please re-upload clear receipt.',
+    reviewedAt: new Date(Date.now() - 24 * 3600000).toISOString(),
+  },
+  {
+    id: 'payver-4',
+    tenantId: 'comp-zenith',
+    businessName: 'Zenith Retail',
+    ownerName: 'Meenakshi Iyer',
+    planId: 'plan-growth',
+    planName: 'Growth',
+    cycle: 'Annual',
+    amount: 39990,
+    transactionRef: 'UTR-ZEN-7731204',
+    proofName: 'zenith-annual-neft.png',
+    submittedAt: new Date(Date.now() - 9 * 3600000).toISOString(),
     status: 'pending',
     rejectionReason: '',
     reviewedAt: null,
@@ -204,56 +365,17 @@ export const SEED_TRIAL_FEEDBACK = [
     feedback: 'L1/L2 routing and SLA countdowns are working smoothly for our 10-agent team.',
     createdAt: new Date(Date.now() - 12 * 3600000).toISOString(),
   },
+  {
+    id: 'tfb-2',
+    tenantId: 'comp-nova',
+    submittedBy: 'Dr. Kavita Rao',
+    rating: 4,
+    feedback: 'Great workflow; our team needs a few days to finalize Growth monthly billing.',
+    createdAt: new Date(Date.now() - 48 * 3600000).toISOString(),
+  },
 ]
 
-export const SEED_SUPPORT_TICKETS = [
-  {
-    id: 'SUP-101',
-    tenantId: 'comp-abc',
-    business: 'ABC Company',
-    category: 'Channel Configuration',
-    subject: 'Enable WhatsApp Business API webhook for ABC Company portal',
-    description: 'Need assistance verifying WhatsApp webhook callback URL in ASKEVA Ticketing Tool settings.',
-    requestedBy: 'Priya Sharma',
-    assignedEmployeeId: 'emp-sup-1',
-    assignedEmployee: 'Aarav Mehta',
-    createdAt: '24 Dec 2026, 11:30 am',
-    priority: 'HIGH',
-    supportAccess: 'approved',
-    status: 'Open',
-    messages: [
-      {
-        id: 'supmsg-1',
-        sender: 'Priya Sharma (Business Owner)',
-        body: 'We need help verifying our WhatsApp webhook callback URL in ASKEVA settings.',
-        createdAt: '24 Dec 2026, 11:30 am',
-      },
-    ],
-  },
-  {
-    id: 'SUP-102',
-    tenantId: 'comp-verve',
-    business: 'Verve Logistics',
-    category: 'Custom Domain & SSL',
-    subject: 'Configure custom domain SSL for Verve Customer Portal',
-    description: 'Requesting SSL certificate provisioning for support.vervelogistics.in.',
-    requestedBy: 'Vikram Nair',
-    assignedEmployeeId: 'emp-sup-2',
-    assignedEmployee: 'Nisha Kapoor',
-    createdAt: '22 Dec 2026, 4:40 pm',
-    priority: 'MEDIUM',
-    supportAccess: 'none',
-    status: 'In Progress',
-    messages: [
-      {
-        id: 'supmsg-2',
-        sender: 'Vikram Nair (Business Owner)',
-        body: 'Please help provision SSL for support.vervelogistics.in.',
-        createdAt: '22 Dec 2026, 4:40 pm',
-      },
-    ],
-  },
-]
+export const SEED_SUPPORT_TICKETS = []
 
 export const SEED_PLATFORM_AUDIT = [
   {
@@ -272,15 +394,65 @@ export const SEED_PLATFORM_AUDIT = [
     action: 'Configured 10 support agents across L1 (4) and L2 (6) tiers',
     context: 'ABC Company',
   },
+  {
+    id: 'aud-3',
+    timestamp: '11 Dec 2026, 9:15 am',
+    actor: 'Aarav Mehta (Super Admin)',
+    role: 'SUPER_ADMIN',
+    action: 'Verified payment UTR-VERVE-551029 and renewed Verve Logistics (Enterprise)',
+    context: 'Verve Logistics',
+  },
+  {
+    id: 'aud-4',
+    timestamp: '28 Dec 2026, 11:20 am',
+    actor: 'Aarav Mehta (Super Admin)',
+    role: 'SUPER_ADMIN',
+    action: 'Rejected payment UTR-NOVA-001928: blurry receipt mismatch',
+    context: 'NovaHealth Diagnostics',
+  },
+  {
+    id: 'aud-5',
+    timestamp: '28 Dec 2026, 1:05 pm',
+    actor: 'Aarav Mehta (Super Admin)',
+    role: 'SUPER_ADMIN',
+    action: 'Updated GSTIN and billing profile for Zenith Retail',
+    context: 'Zenith Retail',
+  },
 ]
+
+export const SEED_MODULE_USAGE = {
+  'comp-abc': {
+    'Ticket Queue & Triage': { count: 42, lastAccessedAt: new Date(Date.now() - 1 * 3600000).toISOString() },
+    'SLA Escalations & Alerts': { count: 19, lastAccessedAt: new Date(Date.now() - 2 * 3600000).toISOString() },
+    'Kanban Board': { count: 27, lastAccessedAt: new Date(Date.now() - 3 * 3600000).toISOString() },
+    'Customer Portal': { count: 31, lastAccessedAt: new Date(Date.now() - 1 * 3600000).toISOString() },
+    'Manager L2-to-L1 Escalation Approvals': { count: 8, lastAccessedAt: new Date(Date.now() - 4 * 3600000).toISOString() },
+  },
+  'comp-verve': {
+    'Ticket Queue & Triage': { count: 64, lastAccessedAt: new Date(Date.now() - 1 * 3600000).toISOString() },
+    'SLA Escalations & Alerts': { count: 33, lastAccessedAt: new Date(Date.now() - 2 * 3600000).toISOString() },
+    'Kanban Board': { count: 41, lastAccessedAt: new Date(Date.now() - 2 * 3600000).toISOString() },
+    'API & Webhooks': { count: 22, lastAccessedAt: new Date(Date.now() - 5 * 3600000).toISOString() },
+    'Audit Logs': { count: 14, lastAccessedAt: new Date(Date.now() - 6 * 3600000).toISOString() },
+  },
+  'comp-zenith': {
+    'Ticket Queue & Triage': { count: 29, lastAccessedAt: new Date(Date.now() - 2 * 3600000).toISOString() },
+    'Customer Portal': { count: 18, lastAccessedAt: new Date(Date.now() - 3 * 3600000).toISOString() },
+    'Knowledge Base & FAQs': { count: 11, lastAccessedAt: new Date(Date.now() - 7 * 3600000).toISOString() },
+  },
+  'comp-nova': {
+    'Ticket Queue & Triage': { count: 9, lastAccessedAt: new Date(Date.now() - 72 * 3600000).toISOString() },
+    'Customer Portal': { count: 6, lastAccessedAt: new Date(Date.now() - 80 * 3600000).toISOString() },
+  },
+}
 
 export const SEED_MRR_SERIES = [
   { month: 'Jul', mrr: 9999 },
-  { month: 'Aug', mrr: 9999 },
-  { month: 'Sep', mrr: 9999 },
-  { month: 'Oct', mrr: 9999 },
-  { month: 'Nov', mrr: 9999 },
-  { month: 'Dec', mrr: 9999 },
+  { month: 'Aug', mrr: 11498 },
+  { month: 'Sep', mrr: 11498 },
+  { month: 'Oct', mrr: 11498 },
+  { month: 'Nov', mrr: 11498 },
+  { month: 'Dec', mrr: 15497 },
 ]
 
 export const SEED_DEPARTMENTS = [
@@ -290,6 +462,15 @@ export const SEED_DEPARTMENTS = [
   'Healthcare & Diagnostics',
   'E-Commerce & Retail',
   'Technical Support',
+  'EdTech & Training',
+  'Real Estate & Construction',
+  'Manufacturing & Industrial',
+  'Hospitality & Travel',
+  'Telecom & Media',
+  'Banking & Insurance',
+  'IT Services & Consulting',
+  'Logistics & Warehousing',
+  'Other',
 ]
 
 export const DEFAULT_PLATFORM_SETTINGS = {
@@ -365,22 +546,13 @@ export const DEFAULT_INTEGRATIONS = [
     config: { pageId: '', adAccountId: '', verifyToken: '' },
   },
   {
-    id: 'int-linkedin-lead',
-    name: 'LinkedIn Lead Gen',
+    id: 'int-whatsapp-leads',
+    name: 'WhatsApp Leads',
     category: 'lead_gen',
-    purpose: 'Collect LinkedIn B2B campaign enquiries into Leads Pipeline',
+    purpose: 'Collect WhatsApp enquiries directly into Leads Pipeline',
     enabled: false,
     configured: false,
-    config: { organizationUrn: '', formId: '' },
-  },
-  {
-    id: 'int-google-forms',
-    name: 'Google Forms',
-    category: 'lead_gen',
-    purpose: 'Collect enquiry form responses into Leads Pipeline',
-    enabled: false,
-    configured: false,
-    config: { formId: '', sheetSyncEmail: '' },
+    config: { phoneNumberId: '', verifyToken: '', defaultSource: 'WhatsApp' },
   },
   // Payment Gateway
   {
@@ -436,7 +608,7 @@ export const usePlatformStore = create(
       industries: SEED_DEPARTMENTS,
       settings: DEFAULT_PLATFORM_SETTINGS,
       integrations: DEFAULT_INTEGRATIONS,
-      moduleUsage: {},
+      moduleUsage: SEED_MODULE_USAGE,
 
       logAudit: (actor, role, action, context = 'Platform') => {
         const entry = {
@@ -847,7 +1019,27 @@ export const usePlatformStore = create(
           status: 'pending',
           createdAt: new Date().toISOString().slice(0, 10),
         }
-        set((s) => ({ integrationRequests: [req, ...(s.integrationRequests || [])] }))
+        const subReq = {
+          id: `subreq-${Date.now().toString(36)}`,
+          tenantId,
+          requestType: 'Integration Add-on',
+          currentPlanName: tenant.status === 'trial' ? `${tenant.plan} (14-Day Trial)` : tenant.plan,
+          requestedPlanId: tenant.planId || '',
+          requestedPlanName: integrationName.trim(),
+          requestedIntegrationName: integrationName.trim(),
+          integrationRequestId: req.id,
+          cycle: 'Monthly',
+          amount: 499,
+          paymentStatus: 'Pending Invoice',
+          status: 'pending',
+          rejectionReason: '',
+          submittedAt: new Date().toISOString(),
+          notes: notes.trim(),
+        }
+        set((s) => ({
+          integrationRequests: [req, ...(s.integrationRequests || [])],
+          subscriptionRequests: [subReq, ...(s.subscriptionRequests || [])],
+        }))
         get().logAudit(
           req.ownerName,
           'BUSINESS_OWNER',
@@ -933,20 +1125,219 @@ export const usePlatformStore = create(
         })
       },
 
+      generateAndSendPlanInvoice: (reqId, proformaData = {}) => {
+        const req = get().subscriptionRequests.find((r) => r.id === reqId)
+        if (!req || req.status !== 'pending') {
+          return { ok: false, error: 'Request not found or invoice already sent.' }
+        }
+        const tenant = get().tenants.find((t) => t.id === req.tenantId)
+        const nowIso = new Date().toISOString()
+        const subtotal = Number(proformaData.amount ?? req.amount ?? 0)
+        const taxRate = Number(proformaData.taxRate ?? 18)
+        const taxAmount = Math.round((subtotal * taxRate) / 100)
+        const total = subtotal + taxAmount
+        const invoice = {
+          id: proformaData.invoiceNumber?.trim() || nextUid('EVA-SAAS', invSeq++),
+          invoiceNumber: proformaData.invoiceNumber?.trim() || nextUid('INV', invSeq),
+          requestId: req.id,
+          tenantId: req.tenantId,
+          business: tenant?.name || req.tenantId,
+          planId: req.requestedPlanId,
+          plan: req.requestedPlanName,
+          planName: req.requestedPlanName,
+          requestType: req.requestType || 'Plan Change',
+          cycle: req.cycle,
+          subtotal,
+          taxRate,
+          taxAmount,
+          amount: total,
+          total,
+          notes: proformaData.notes?.trim() || req.notes || '',
+          date: nowIso.slice(0, 10),
+          issuedAt: nowIso,
+          dueDate: proformaData.dueDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+          status: 'Awaiting Payment',
+        }
+        set((s) => ({
+          invoices: [invoice, ...(s.invoices || [])],
+          subscriptionRequests: s.subscriptionRequests.map((r) =>
+            r.id === reqId
+              ? {
+                  ...r,
+                  amount: total,
+                  status: 'invoice_sent',
+                  invoiceId: invoice.id,
+                  paymentStatus: 'Awaiting Payment',
+                  invoiceSentAt: nowIso,
+                }
+              : r
+          ),
+        }))
+        get().logAudit(
+          'Platform Super Admin',
+          'SUPER_ADMIN',
+          `Generated & sent invoice ${invoice.id} for ${req.requestedPlanName} (${req.cycle})`,
+          tenant?.name || req.tenantId
+        )
+        useNotificationStore.getState().addNotification({
+          companyId: req.tenantId,
+          roleTarget: ['BUSINESS_OWNER'],
+          title: `Invoice ${invoice.id} Received`,
+          message: `Super Admin sent invoice for ${req.requestedPlanName} (${req.cycle}). Approve, pay, and upload payment proof.`,
+        })
+        useToastStore.getState().addToast({
+          title: 'Invoice generated & sent',
+          message: `${invoice.id} sent to ${tenant?.name || 'Business Owner'}.`,
+          type: 'success',
+        })
+        return { ok: true, invoice }
+      },
+
+      submitInvoicePaymentProof: ({
+        requestId,
+        invoiceId,
+        tenantId,
+        transactionRef,
+        proofName = 'payment-proof.png',
+        proofImageUrl = '',
+        submittedBy = '',
+      }) => {
+        const cleanRef = transactionRef?.trim()
+        if (!cleanRef) return { ok: false, error: 'Transaction / UTR reference is required.' }
+        const req = get().subscriptionRequests.find(
+          (r) => r.id === requestId || (invoiceId && r.invoiceId === invoiceId)
+        )
+        const tenant = get().tenants.find((t) => t.id === (tenantId || req?.tenantId))
+        if (!req && !invoiceId) return { ok: false, error: 'Subscription request or invoice not found.' }
+        const nowIso = new Date().toISOString()
+
+        const payVer = {
+          id: `payver-${Date.now().toString(36)}`,
+          requestId: req?.id || null,
+          invoiceId: invoiceId || req?.invoiceId || null,
+          tenantId: tenant?.id || tenantId || req?.tenantId,
+          businessName: tenant?.name || 'Organization',
+          ownerName: submittedBy || tenant?.ownerName || 'Business Owner',
+          planId: req?.requestedPlanId || tenant?.planId,
+          planName: req?.requestedPlanName || tenant?.plan,
+          cycle: req?.cycle || 'Monthly',
+          amount: req?.amount || 0,
+          transactionRef: cleanRef,
+          proofName: proofName?.trim() || 'payment-proof.png',
+          proofImageUrl: proofImageUrl || '',
+          submittedAt: nowIso,
+          status: 'pending',
+          rejectionReason: '',
+          reviewedAt: null,
+        }
+
+        set((s) => ({
+          paymentVerifications: [payVer, ...(s.paymentVerifications || [])],
+          invoices: (s.invoices || []).map((inv) =>
+            inv.id === (invoiceId || req?.invoiceId) || (req && inv.requestId === req.id)
+              ? {
+                  ...inv,
+                  status: 'Proof Submitted',
+                  transactionRef: cleanRef,
+                  proofName: payVer.proofName,
+                  proofImageUrl: payVer.proofImageUrl,
+                  paidAt: nowIso,
+                }
+              : inv
+          ),
+          subscriptionRequests: (s.subscriptionRequests || []).map((r) =>
+            r.id === req?.id
+              ? {
+                  ...r,
+                  status: 'proof_submitted',
+                  paymentStatus: 'Proof Submitted',
+                  transactionRef: cleanRef,
+                  proofName: payVer.proofName,
+                  proofImageUrl: payVer.proofImageUrl,
+                  paidAt: nowIso,
+                }
+              : r
+          ),
+        }))
+
+        get().logAudit(
+          submittedBy || tenant?.ownerName || 'Business Owner',
+          'BUSINESS_OWNER',
+          `Approved invoice & uploaded payment proof (${cleanRef}) for ${req?.requestedPlanName || 'plan'}`,
+          tenant?.name || ''
+        )
+        useNotificationStore.getState().addNotification({
+          companyId: 'platform',
+          roleTarget: ['SUPER_ADMIN'],
+          title: 'Payment Proof Uploaded',
+          message: `${tenant?.name || 'Business Owner'} paid & uploaded proof (${cleanRef}) for ${
+            req?.requestedPlanName || 'subscription'
+          }.`,
+        })
+        useToastStore.getState().addToast({
+          title: 'Payment proof sent to Super Admin',
+          message: 'Super Admin will verify and activate your subscription plan.',
+          type: 'success',
+        })
+        return { ok: true, payVer }
+      },
+
       approveSubscriptionRequest: (reqId) => {
         const req = get().subscriptionRequests.find((r) => r.id === reqId)
-        if (!req || req.status !== 'pending') return { ok: false, error: 'Request not found or already processed.' }
-        get().assignTenantPlan(req.tenantId, req.requestedPlanId)
+        if (!req || !['pending', 'invoice_sent', 'proof_submitted'].includes(req.status)) {
+          return { ok: false, error: 'Request not found or already processed.' }
+        }
+        const nowIso = new Date().toISOString()
+        const isAddon = req.requestType === 'Integration Add-on' || Boolean(req.requestedIntegrationName)
+        if (!isAddon && req.requestedPlanId) {
+          get().assignTenantPlan(req.tenantId, req.requestedPlanId)
+        }
         set((s) => ({
+          tenants: isAddon
+            ? s.tenants.map((t) =>
+                t.id === req.tenantId
+                  ? {
+                      ...t,
+                      approvedIntegrations: Array.from(
+                        new Set([...(t.approvedIntegrations || []), req.requestedIntegrationName || req.requestedPlanName])
+                      ),
+                    }
+                  : t
+              )
+            : s.tenants,
+          integrationRequests: isAddon
+            ? (s.integrationRequests || []).map((ir) =>
+                ir.id === req.integrationRequestId ? { ...ir, status: 'approved' } : ir
+              )
+            : s.integrationRequests,
           subscriptionRequests: s.subscriptionRequests.map((r) =>
-            r.id === reqId ? { ...r, status: 'approved', reviewedAt: new Date().toISOString() } : r
+            r.id === reqId
+              ? { ...r, status: 'approved', paymentStatus: 'Verified', reviewedAt: nowIso }
+              : r
+          ),
+          invoices: (s.invoices || []).map((inv) =>
+            inv.id === req.invoiceId || inv.requestId === req.id
+              ? { ...inv, status: 'Paid', paidAt: inv.paidAt || nowIso }
+              : inv
+          ),
+          paymentVerifications: (s.paymentVerifications || []).map((p) =>
+            p.requestId === req.id || (req.invoiceId && p.invoiceId === req.invoiceId)
+              ? { ...p, status: 'approved', reviewedAt: nowIso }
+              : p
           ),
         }))
         useNotificationStore.getState().addNotification({
           companyId: req.tenantId,
           roleTarget: ['BUSINESS_OWNER'],
-          title: 'Subscription Request Approved',
-          message: `Your ${req.requestedPlanName} (${req.cycle}) request has been approved.`,
+          title: isAddon ? 'Integration Add-on Activated' : 'Subscription Plan Activated',
+          message: isAddon
+            ? `${req.requestedIntegrationName || req.requestedPlanName} integration is now unlocked.`
+            : `Your ${req.requestedPlanName} (${req.cycle}) plan and integrations are now active.`,
+        })
+        useToastStore.getState().addToast({
+          title: isAddon ? 'Integration activated' : 'Plan activated',
+          message: `${req.requestedPlanName} is now active.`,
+          type: 'success',
         })
         return { ok: true }
       },
@@ -1222,14 +1613,14 @@ export const usePlatformStore = create(
         return { ok: true, entry }
       },
 
-      submitPlanChangeRequest: ({ tenantId, requestedPlanId, cycle = 'Monthly', transactionRef, proofName, notes = '', submittedBy }) => {
+      submitPlanChangeRequest: ({ tenantId, requestedPlanId, cycle = 'Monthly', transactionRef = '', proofName = '', notes = '', submittedBy }) => {
         const tenant = get().tenants.find((t) => t.id === tenantId)
         const plan = get().plans.find((p) => p.id === requestedPlanId)
         if (!tenant || !plan) return { ok: false, error: 'Tenant or plan not found.' }
-        if (!transactionRef?.trim()) return { ok: false, error: 'Transaction reference is required.' }
 
         const amount = cycle === 'Annual' ? plan.annualPrice : plan.monthlyPrice
         const nowIso = new Date().toISOString()
+        const trimmedRef = transactionRef?.trim() || ''
 
         const subReq = {
           id: `subreq-${Date.now().toString(36)}`,
@@ -1240,45 +1631,58 @@ export const usePlatformStore = create(
           requestedPlanName: plan.name,
           cycle,
           amount,
-          paymentStatus: 'Pending Verification',
+          paymentStatus: trimmedRef ? 'Pending Verification' : 'Pending Approval',
           status: 'pending',
           rejectionReason: '',
           submittedAt: nowIso,
           notes: notes.trim(),
         }
 
-        const payVer = {
-          id: `payver-${Date.now().toString(36)}`,
-          tenantId,
-          businessName: tenant.name,
-          ownerName: submittedBy || tenant.ownerName,
-          planId: plan.id,
-          planName: plan.name,
-          cycle,
-          amount,
-          transactionRef: transactionRef.trim(),
-          proofName: proofName?.trim() || 'payment-proof.png',
-          submittedAt: nowIso,
-          status: 'pending',
-          rejectionReason: '',
-          reviewedAt: null,
-        }
+        const payVer = trimmedRef
+          ? {
+              id: `payver-${Date.now().toString(36)}`,
+              tenantId,
+              businessName: tenant.name,
+              ownerName: submittedBy || tenant.ownerName,
+              planId: plan.id,
+              planName: plan.name,
+              cycle,
+              amount,
+              transactionRef: trimmedRef,
+              proofName: proofName?.trim() || 'payment-proof.png',
+              submittedAt: nowIso,
+              status: 'pending',
+              rejectionReason: '',
+              reviewedAt: null,
+            }
+          : null
 
         set((s) => ({
           subscriptionRequests: [subReq, ...(s.subscriptionRequests || [])],
-          paymentVerifications: [payVer, ...(s.paymentVerifications || [])],
+          paymentVerifications: payVer
+            ? [payVer, ...(s.paymentVerifications || [])]
+            : s.paymentVerifications || [],
         }))
 
-        get().logAudit(submittedBy || tenant.ownerName, 'BUSINESS_OWNER', `Requested ${plan.name} (${cycle}) with payment ref ${transactionRef.trim()}`, tenant.name)
+        get().logAudit(
+          submittedBy || tenant.ownerName,
+          'BUSINESS_OWNER',
+          trimmedRef
+            ? `Requested ${plan.name} (${cycle}) with payment ref ${trimmedRef}`
+            : `Requested ${plan.name} (${cycle})`,
+          tenant.name
+        )
         useNotificationStore.getState().addNotification({
           companyId: 'platform',
           roleTarget: ['SUPER_ADMIN'],
-          title: 'Plan Change & Payment Proof Submitted',
-          message: `${tenant.name} requested ${plan.name} (${cycle}) — Ref: ${transactionRef.trim()}.`,
+          title: trimmedRef ? 'Plan Change & Payment Proof Submitted' : 'Plan Change Request Submitted',
+          message: trimmedRef
+            ? `${tenant.name} requested ${plan.name} (${cycle}) — Ref: ${trimmedRef}.`
+            : `${tenant.name} requested ${plan.name} (${cycle}).`,
         })
         useToastStore.getState().addToast({
           title: 'Plan change request submitted',
-          message: 'Awaiting Super Admin approval and payment verification.',
+          message: 'Awaiting Super Admin approval.',
           type: 'success',
         })
         return { ok: true, subReq, payVer }
@@ -1403,6 +1807,32 @@ export const usePlatformStore = create(
         })
       },
 
+      addIntegration: ({ name, category = 'communication', purpose = '', subtitle = '', tags = [], config = {} }) => {
+        const cleanName = String(name || '').trim()
+        if (!cleanName) return { ok: false, error: 'Integration name is required.' }
+        const list = get().integrations || DEFAULT_INTEGRATIONS
+        const newItem = {
+          id: `int-${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
+          name: cleanName,
+          category,
+          subtitle: subtitle.trim() || 'Custom Integration',
+          purpose: purpose.trim() || `Connect ${cleanName} with AskEva Ticketing Cloud.`,
+          tags: Array.isArray(tags) ? tags : [],
+          enabled: false,
+          configured: false,
+          config: { ...config },
+          createdAt: nowTimestamp(),
+        }
+        set({ integrations: [newItem, ...list] })
+        get().logAudit('Platform Super Admin', 'SUPER_ADMIN', `Added integration: ${cleanName}`, 'Platform Integrations')
+        useToastStore.getState().addToast({
+          title: `${cleanName} added`,
+          message: 'New integration added to Platform Integrations.',
+          type: 'success',
+        })
+        return { ok: true, integration: newItem }
+      },
+
       deleteTenant: (tenantId) => {
         const target = get().tenants.find((t) => t.id === tenantId)
         if (!target) return { ok: false, error: 'Organization not found.' }
@@ -1448,7 +1878,7 @@ export const usePlatformStore = create(
           mrrSeries: SEED_MRR_SERIES,
           industries: SEED_DEPARTMENTS,
           settings: DEFAULT_PLATFORM_SETTINGS,
-          moduleUsage: {},
+          moduleUsage: SEED_MODULE_USAGE,
         })
         useToastStore.getState().addToast({
           title: 'Demo data reset',
@@ -1459,7 +1889,7 @@ export const usePlatformStore = create(
     }),
     {
       name: STORAGE_KEYS.TENANTS,
-      version: 5,
+      version: 8,
       migrate: (persisted, version) => {
         if (version < 5 || !Array.isArray(persisted?.tenants)) {
           return {
@@ -1476,10 +1906,34 @@ export const usePlatformStore = create(
             mrrSeries: SEED_MRR_SERIES,
             industries: SEED_DEPARTMENTS,
             settings: DEFAULT_PLATFORM_SETTINGS,
+            integrations: DEFAULT_INTEGRATIONS,
             moduleUsage: {},
           }
         }
-        return persisted
+        let next = persisted
+        if (version < 6) {
+          const removedIds = new Set(['int-linkedin-lead', 'int-google-forms', 'int-csv-import'])
+          const existing = Array.isArray(next.integrations) ? next.integrations : DEFAULT_INTEGRATIONS
+          const cleaned = existing.filter((i) => !removedIds.has(i.id))
+          const waLeadSeed = DEFAULT_INTEGRATIONS.find((i) => i.id === 'int-whatsapp-leads')
+          if (waLeadSeed && !cleaned.some((i) => i.id === 'int-whatsapp-leads')) {
+            cleaned.push(waLeadSeed)
+          }
+          next = { ...next, integrations: cleaned }
+        }
+        if (version < 7) {
+          const updatedPlans = (next.plans || SEED_PLANS).map((p) => {
+            const seed = SEED_PLANS.find((sp) => sp.id === p.id)
+            return seed ? { ...p, enabledIntegrations: seed.enabledIntegrations } : p
+          })
+          next = { ...next, plans: updatedPlans }
+        }
+        if (version < 8) {
+          const existingIndustries = Array.isArray(next.industries) ? next.industries : []
+          const merged = Array.from(new Set([...existingIndustries, ...SEED_DEPARTMENTS]))
+          next = { ...next, industries: merged }
+        }
+        return next
       },
       storage: getSafeStorage('local'),
     }

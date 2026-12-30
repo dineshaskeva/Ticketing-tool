@@ -1,94 +1,48 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
+  AlertTriangle,
+  Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
   Clock,
-  Eye,
-  Flame,
-  GitPullRequest,
-  Globe,
   Kanban,
-  Keyboard,
   List,
-  Mail,
-  MessageCircle,
-  MoreVertical,
-  PauseCircle,
-  Phone,
-  Play,
-  Ticket,
+  Search,
+  UserCheck,
 } from 'lucide-react'
 import { TicketDrawer } from '@/components/tickets/TicketDrawer'
-import { TicketKanbanBoard } from '@/components/tickets/TicketKanbanBoard'
-import {
-  Avatar,
-  Badge,
-  Button,
-  Dropdown,
-  EmptyState,
-  Modal,
-  PriorityBadge,
-  SearchInput,
-  Skeleton,
-  SkeletonCard,
-  SLARing,
-  StatCard,
-  StatusBadge,
-  Tabs,
-} from '@/components/ui'
-import { hasFeatureEntitlement } from '@/services/entitlementService'
-import { getRoleLabel } from '@/services/permissions'
-import { SOURCE_LABELS } from '@/services/ticketService'
+import { Badge, PriorityBadge, StatusBadge } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
 import { cn } from '@/utils/cn'
-import { formatRelativeTime } from '@/utils/formatters'
+import { formatDate, formatRelativeTime } from '@/utils/formatters'
 import { getSlaStatus } from '@/utils/sla'
-
-const SOURCE_ICON = {
-  web: Globe,
-  phone: Phone,
-  whatsapp: MessageCircle,
-  email: Mail,
-}
 
 export default function AgentTicketsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const currentUser = useAuthStore((s) => s.currentUser)
   const tickets = useTicketStore((s) => s.tickets)
-  const moveTicket = useTicketStore((s) => s.moveTicket)
+  const assignTicket = useTicketStore((s) => s.assignTicket)
   const users = useUserStore((s) => s.users)
 
-  const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState('active')
-  const [savedView, setSavedView] = useState('all')
-  const [viewMode, setViewMode] = useState('list') // list | kanban | countdown | priority
+  const [scopeTab, setScopeTab] = useState('my') // my | pending
+  const [viewMode, setViewMode] = useState('kanban') // kanban | list | calendar
+  const [departmentFilter, setDepartmentFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [priorityFilter, setPriorityFilter] = useState('')
+  const [dueDateFilter, setDueDateFilter] = useState('')
   const [search, setSearch] = useState('')
-  const [peekTicket, setPeekTicket] = useState(null)
-  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [drawerTicketId, setDrawerTicketId] = useState(() => searchParams.get('ticket'))
 
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 400)
-    return () => clearTimeout(timer)
-  }, [])
-
-  useEffect(() => {
-    const handleKeys = (e) => {
-      const tag = e.target?.tagName?.toLowerCase()
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) {
-        return
-      }
-      if (e.key === '1') setViewMode('list')
-      else if (e.key === '2') setViewMode('kanban')
-      else if (e.key === '3') setViewMode('countdown')
-      else if (e.key === '4') setViewMode('priority')
-      else if (e.key === '?') setShortcutsOpen((o) => !o)
-    }
-    window.addEventListener('keydown', handleKeys)
-    return () => window.removeEventListener('keydown', handleKeys)
-  }, [])
+  const today = useMemo(() => new Date(), [])
+  const [calendarYear, setCalendarYear] = useState(() => today.getFullYear())
+  const [calendarMonth, setCalendarMonth] = useState(() => today.getMonth())
+  const [calendarMode, setCalendarMode] = useState('month') // month | year
+  const [selectedDateStr, setSelectedDateStr] = useState(() => today.toISOString().slice(0, 10))
 
   useEffect(() => {
     const qTicket = searchParams.get('ticket')
@@ -105,434 +59,641 @@ export default function AgentTicketsPage() {
     [tickets, currentUser]
   )
 
-  const activeList = useMemo(
+  const availablePending = useMemo(
     () =>
-      myTickets
-        .filter((t) => ['assigned', 'in_progress', 'on_hold', 'jira_dev'].includes(t.status))
-        .sort((a, b) => getSlaStatus(a).remainingMs - getSlaStatus(b).remainingMs),
-    [myTickets]
-  )
-
-  const approvalList = useMemo(
-    () =>
-      myTickets
-        .filter((t) => t.status === 'approval')
-        .sort((a, b) => getSlaStatus(a).remainingMs - getSlaStatus(b).remainingMs),
-    [myTickets]
-  )
-
-  const resolvedList = useMemo(
-    () =>
-      myTickets
-        .filter((t) => ['resolved', 'closed'].includes(t.status))
-        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
-    [myTickets]
-  )
-
-  const displayedList = useMemo(() => {
-    let base =
-      activeTab === 'active'
-        ? activeList
-        : activeTab === 'approval'
-        ? approvalList
-        : resolvedList
-
-    if (savedView === 'my_open') {
-      base = myTickets.filter((t) => !['resolved', 'closed'].includes(t.status))
-    } else if (savedView === 'overdue') {
-      base = myTickets.filter(
-        (t) => !['resolved', 'closed', 'on_hold'].includes(t.status) && getSlaStatus(t).breached
-      )
-    } else if (savedView === 'on_hold') {
-      base = myTickets.filter((t) => t.status === 'on_hold')
-    }
-
-    const q = search.trim().toLowerCase()
-    if (q) {
-      base = base.filter(
+      tickets.filter(
         (t) =>
+          t.companyId === currentUser?.companyId &&
+          !t.assigneeId &&
+          !['resolved', 'closed'].includes(t.status)
+      ),
+    [tickets, currentUser?.companyId]
+  )
+
+  const activeSourceTickets = scopeTab === 'pending' ? availablePending : myTickets
+
+  const departments = useMemo(
+    () => Array.from(new Set(activeSourceTickets.map((t) => t.category || t.department).filter(Boolean))),
+    [activeSourceTickets]
+  )
+
+  const kpis = useMemo(() => {
+    const todayStr = new Date().toISOString().slice(0, 10)
+    const todayAssigned = myTickets.filter(
+      (t) => t.createdAt && new Date(t.createdAt).toISOString().slice(0, 10) === todayStr
+    ).length
+    const todo = myTickets.filter((t) => ['new', 'assigned'].includes(t.status)).length
+    const inProgress = myTickets.filter((t) => t.status === 'in_progress').length
+    const overdue = myTickets.filter(
+      (t) => !['resolved', 'closed', 'on_hold'].includes(t.status) && getSlaStatus(t).breached
+    ).length
+    return { todayAssigned, todo, inProgress, overdue }
+  }, [myTickets])
+
+  const filteredTickets = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return activeSourceTickets.filter((t) => {
+      if (departmentFilter && (t.category || t.department) !== departmentFilter) return false
+      if (statusFilter && t.status !== statusFilter) return false
+      if (priorityFilter && t.priority !== priorityFilter) return false
+      if (dueDateFilter) {
+        const dueStr = t.slaDeadline ? new Date(t.slaDeadline).toISOString().slice(0, 10) : ''
+        if (dueStr !== dueDateFilter) return false
+      }
+      if (q) {
+        const match =
           t.id.toLowerCase().includes(q) ||
-          t.title.toLowerCase().includes(q) ||
-          t.category.toLowerCase().includes(q)
-      )
-    }
+          (t.title || '').toLowerCase().includes(q) ||
+          (t.category || '').toLowerCase().includes(q)
+        if (!match) return false
+      }
+      return true
+    })
+  }, [activeSourceTickets, departmentFilter, statusFilter, priorityFilter, dueDateFilter, search])
 
-    if (viewMode === 'countdown') {
-      return [...base].sort((a, b) => getSlaStatus(a).remainingMs - getSlaStatus(b).remainingMs)
-    }
-    if (viewMode === 'priority') {
-      const rank = { high: 0, medium: 1, low: 2 }
-      return [...base].sort((a, b) => (rank[a.priority] ?? 3) - (rank[b.priority] ?? 3))
-    }
-    return base
-  }, [activeTab, savedView, viewMode, myTickets, activeList, approvalList, resolvedList, search])
-
-  const getCustomer = (id) => users.find((u) => u.id === id) || null
-
-  const closeDrawer = () => {
-    setDrawerTicketId(null)
-    if (searchParams.has('ticket')) {
-      searchParams.delete('ticket')
-      setSearchParams(searchParams, { replace: true })
-    }
+  const resetFilters = () => {
+    setDepartmentFilter('')
+    setStatusFilter('')
+    setPriorityFilter('')
+    setDueDateFilter('')
+    setSearch('')
   }
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
-        <div className="space-y-3">
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <Skeleton className="h-24 w-full rounded-xl" />
-        </div>
-      </div>
-    )
-  }
+  const getCustomerName = (id) => users.find((u) => u.id === id)?.name || 'Customer'
+
+  const columns = useMemo(
+    () => [
+      {
+        key: 'todo',
+        title: 'TO DO',
+        dot: 'bg-slate-900',
+        items: filteredTickets.filter((t) => ['new', 'assigned'].includes(t.status)),
+      },
+      {
+        key: 'in_progress',
+        title: 'IN PROGRESS',
+        dot: 'bg-emerald-600',
+        items: filteredTickets.filter((t) => t.status === 'in_progress'),
+      },
+      {
+        key: 'on_hold',
+        title: 'ON HOLD',
+        dot: 'bg-amber-500',
+        items: filteredTickets.filter((t) => t.status === 'on_hold'),
+      },
+      {
+        key: 'complete',
+        title: 'COMPLETE',
+        dot: 'bg-green-500',
+        items: filteredTickets.filter((t) => ['resolved', 'closed'].includes(t.status)),
+      },
+    ],
+    [filteredTickets]
+  )
 
   return (
-    <div className="space-y-6">
-      {/* Personal Tier Banner + Keyboard Shortcuts */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Badge tone={currentUser?.tier === 'L1' ? 'rose' : 'sky'}>
-            {getRoleLabel(currentUser)}
-          </Badge>
-          <span className="text-xs text-slate-600">
-            {currentUser?.tier === 'L1'
-              ? 'Handling High priority escalations & critical SLA queues'
-              : 'Handling Medium & Low technical support queues'}
-          </span>
+    <div className="space-y-5">
+      {/* Top 4 KPI Summary Cards (Image 4 style) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Today Assigned Tickets
+          </div>
+          <div className="mt-2 flex items-center gap-2.5 text-2xl font-bold text-slate-900">
+            <UserCheck className="w-5 h-5 text-slate-700" />
+            <span>{kpis.todayAssigned}</span>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setShortcutsOpen(true)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 self-start sm:self-auto cursor-pointer"
-        >
-          <Keyboard className="w-3.5 h-3.5" />
-          <span>Shortcuts (?)</span>
-        </button>
-      </div>
-
-      {/* Header Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard
-          title="Active Assigned"
-          value={activeList.length}
-          icon={<Clock className="w-5 h-5" />}
-          tone="indigo"
-          subtitle="Sorted by SLA urgency"
-          index={0}
-        />
-        <StatCard
-          title="Waiting for Approval"
-          value={approvalList.length}
-          icon={<GitPullRequest className="w-5 h-5" />}
-          tone="amber"
-          subtitle="Code changes under review"
-          index={1}
-        />
-        <StatCard
-          title="Resolved by You"
-          value={resolvedList.length}
-          icon={<CheckCircle2 className="w-5 h-5" />}
-          tone="emerald"
-          subtitle="Completed tickets"
-          index={2}
-        />
-      </div>
-
-      {/* Tabs + 4-Mode View Switcher + Search */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        {viewMode !== 'kanban' ? (
-          <Tabs
-            activeTab={activeTab}
-            onChange={(k) => {
-              setActiveTab(k)
-              setSavedView('all')
-            }}
-            tabs={[
-              { key: 'active', label: 'Active', count: activeList.length },
-              { key: 'approval', label: 'Waiting for approval', count: approvalList.length },
-              { key: 'resolved', label: 'Resolved', count: resolvedList.length },
-            ]}
-          />
-        ) : (
-          <div className="text-sm font-medium text-slate-600">
-            Kanban Board — My Assigned Tickets
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Remaining To Do
           </div>
-        )}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center rounded-xl bg-white border border-slate-200 p-1 shrink-0 gap-0.5">
-            {[
-              { key: 'list', label: 'List', icon: List },
-              ...(hasFeatureEntitlement(currentUser?.companyId, 'Kanban Board')
-                ? [{ key: 'kanban', label: 'Kanban', icon: Kanban }]
-                : []),
-              { key: 'countdown', label: 'Countdown', icon: Clock },
-              { key: 'priority', label: 'Priority', icon: Flame },
-            ].map((m) => {
-              const Icon = m.icon
-              const active = viewMode === m.key
-              return (
-                <button
-                  key={m.key}
-                  type="button"
-                  onClick={() => setViewMode(m.key)}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer',
-                    active
-                      ? 'bg-brand-600 text-white'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                  )}
-                >
-                  <Icon className="w-3.5 h-3.5" /> {m.label}
-                </button>
-              )
-            })}
+          <div className="mt-2 flex items-center gap-2.5 text-2xl font-bold text-slate-900">
+            <ClipboardList className="w-5 h-5 text-emerald-600" />
+            <span>{kpis.todo}</span>
           </div>
-          {viewMode !== 'kanban' && (
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="Search #ASK-ID or title..."
-              className="sm:w-64"
-            />
-          )}
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            In Progress Tickets
+          </div>
+          <div className="mt-2 flex items-center gap-2.5 text-2xl font-bold text-slate-900">
+            <Clock className="w-5 h-5 text-emerald-600" />
+            <span>{kpis.inProgress}</span>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Overdue Tickets
+          </div>
+          <div className="mt-2 flex items-center gap-2.5 text-2xl font-bold text-rose-600">
+            <AlertTriangle className="w-5 h-5 text-rose-600" />
+            <span>{kpis.overdue}</span>
+          </div>
         </div>
       </div>
 
-      {/* Saved Views Strip */}
-      {viewMode !== 'kanban' && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
-            Saved Views:
-          </span>
+      {/* My Tickets vs Pending Available Queue */}
+      <div className="flex items-center gap-6 border-b border-slate-200">
+        {[
+          { key: 'my', label: `My Tickets (${myTickets.length})` },
+          { key: 'pending', label: `Pending Available (${availablePending.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setScopeTab(tab.key)}
+            className={cn(
+              'pb-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer',
+              scopeTab === tab.key
+                ? 'border-[#28a735] text-[#28a735]'
+                : 'border-transparent text-slate-500 hover:text-slate-900'
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* View Switcher + Department Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center rounded-full bg-white border border-slate-200 p-1 shadow-sm gap-1">
           {[
-            { key: 'all', label: 'Tab Default' },
-            { key: 'my_open', label: 'My Open' },
-            { key: 'overdue', label: 'Overdue SLA' },
-            { key: 'on_hold', label: 'On Hold' },
-          ].map((v) => (
-            <button
-              key={v.key}
-              type="button"
-              onClick={() => setSavedView(v.key)}
-              className={cn(
-                'px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer',
-                savedView === v.key
-                  ? 'bg-brand-100 border-brand-600 text-brand-900'
-                  : 'bg-white border-slate-200 text-slate-600 hover:border-brand-300'
-              )}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Ticket Cards or Kanban */}
-      {viewMode === 'kanban' && hasFeatureEntitlement(currentUser?.companyId, 'Kanban Board') ? (
-        <TicketKanbanBoard onSelectTicket={setDrawerTicketId} />
-      ) : displayedList.length === 0 ? (
-        <EmptyState
-          icon={<Ticket className="w-6 h-6" />}
-          title="No tickets in this view"
-          description="Assigned tickets matching this tab will appear here sorted by SLA urgency."
-        />
-      ) : (
-        <div className="space-y-3">
-          {displayedList.map((ticket) => {
-            const customer = getCustomer(ticket.customerId)
-            const SourceIcon = SOURCE_ICON[ticket.source] || Globe
+            { key: 'kanban', label: 'Kanban', icon: Kanban },
+            { key: 'list', label: 'List', icon: List },
+            { key: 'calendar', label: 'Calendar view', icon: Calendar },
+          ].map((m) => {
+            const Icon = m.icon
+            const active = viewMode === m.key
             return (
-              <div
-                key={ticket.id}
-                onClick={() => setDrawerTicketId(ticket.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setDrawerTicketId(ticket.id)
-                  } else if (e.key.toLowerCase() === 'p') {
-                    e.preventDefault()
-                    setPeekTicket(ticket)
-                  }
-                }}
-                className="group bg-white rounded-xl border border-slate-200 shadow-sm p-5 hover:border-brand-300 hover:shadow transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-4"
+              <button
+                key={m.key}
+                type="button"
+                onClick={() => setViewMode(m.key)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer',
+                  active
+                    ? 'bg-[#28a735] text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
               >
-                <div className="min-w-0 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded">
-                      {ticket.id}
-                    </span>
-                    <StatusBadge status={ticket.status} />
-                    <PriorityBadge priority={ticket.priority} />
-                    {ticket.jiraKey && <Badge tone="purple">{ticket.jiraKey}</Badge>}
-                    <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                      <SourceIcon className="w-3.5 h-3.5 text-slate-400" />
-                      {SOURCE_LABELS[ticket.source]}
-                    </span>
-                  </div>
-
-                  <h3 className="text-base font-semibold text-slate-900 group-hover:text-brand-700 truncate">
-                    {ticket.title}
-                  </h3>
-
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                    {customer && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Avatar name={customer.name} size="xs" />
-                        <span>{customer.name}</span>
-                      </span>
-                    )}
-                    <span>•</span>
-                    <span>{ticket.category}</span>
-                    <span>•</span>
-                    <span>Updated {formatRelativeTime(ticket.updatedAt)}</span>
-                  </div>
-                </div>
-
-                <div
-                  className="flex items-center gap-3 shrink-0"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <SLARing ticket={ticket} size="md" showLabel />
-                  <Dropdown
-                    align="right"
-                    trigger={
-                      <button
-                        type="button"
-                        aria-label={`Actions for ${ticket.id}`}
-                        title="Ticket actions"
-                        className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </button>
-                    }
-                    items={[
-                      {
-                        key: 'open',
-                        label: 'Open Workspace',
-                        icon: <Ticket className="w-3.5 h-3.5" />,
-                        onClick: () => setDrawerTicketId(ticket.id),
-                      },
-                      {
-                        key: 'peek',
-                        label: 'Quick Peek',
-                        icon: <Eye className="w-3.5 h-3.5" />,
-                        onClick: () => setPeekTicket(ticket),
-                      },
-                      ...(ticket.status === 'assigned'
-                        ? [
-                            {
-                              key: 'start',
-                              label: 'Start Work',
-                              icon: <Play className="w-3.5 h-3.5" />,
-                              onClick: () => moveTicket(ticket.id, 'in_progress', currentUser, 'Agent started work'),
-                            },
-                          ]
-                        : []),
-                      ...(ticket.status === 'in_progress'
-                        ? [
-                            {
-                              key: 'hold',
-                              label: 'Put On Hold',
-                              icon: <PauseCircle className="w-3.5 h-3.5" />,
-                              onClick: () => moveTicket(ticket.id, 'on_hold', currentUser, 'Waiting on customer or external input'),
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                </div>
-              </div>
+                <Icon className="w-3.5 h-3.5" />
+                <span>{m.label}</span>
+              </button>
             )
           })}
         </div>
-      )}
 
-      {/* Ticket Peek Modal */}
-      <Modal
-        open={Boolean(peekTicket)}
-        onClose={() => setPeekTicket(null)}
-        title={peekTicket ? `${peekTicket.id} — Quick Peek` : 'Ticket Peek'}
-        size="md"
-        footer={
-          peekTicket && (
-            <>
-              <Button variant="secondary" onClick={() => setPeekTicket(null)}>
-                Close
-              </Button>
-              <Button
-                onClick={() => {
-                  const id = peekTicket.id
-                  setPeekTicket(null)
-                  setDrawerTicketId(id)
-                }}
-              >
-                Open Full Workspace
-              </Button>
-            </>
-          )
-        }
-      >
-        {peekTicket && (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={peekTicket.status} />
-              <PriorityBadge priority={peekTicket.priority} />
-              <SLARing ticket={peekTicket} size="sm" showLabel />
-            </div>
-            <h4 className="text-sm font-semibold text-ink-900">{peekTicket.title}</h4>
-            <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
-              {peekTicket.description}
-            </p>
+        <select
+          aria-label="Filter by department"
+          value={departmentFilter}
+          onChange={(e) => setDepartmentFilter(e.target.value)}
+          className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700"
+        >
+          <option value="">All departments</option>
+          {departments.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Filter Bar (Image 4 style) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-700"
+          >
+            <option value="">Filter by status</option>
+            <option value="new">New</option>
+            <option value="assigned">To Do</option>
+            <option value="in_progress">In Progress</option>
+            <option value="on_hold">On Hold</option>
+            <option value="resolved">Review</option>
+            <option value="closed">Complete</option>
+          </select>
+
+          <select
+            aria-label="Filter by priority"
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-700"
+          >
+            <option value="">Priority</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+
+          <input
+            type="date"
+            aria-label="Filter by due date"
+            value={dueDateFilter}
+            onChange={(e) => setDueDateFilter(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-700"
+          />
+
+          <div className="relative w-full sm:w-56">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search tickets..."
+              className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
           </div>
-        )}
-      </Modal>
 
-      {/* Keyboard Shortcuts Help Modal */}
-      <Modal
-        open={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-        title="Agent Workspace Shortcuts"
-        size="sm"
-        footer={
-          <Button variant="secondary" onClick={() => setShortcutsOpen(false)}>
-            Done
-          </Button>
-        }
-      >
-        <div className="space-y-2 text-xs">
-          {[
-            { key: '1', desc: 'Switch to List mode' },
-            { key: '2', desc: 'Switch to Kanban mode' },
-            { key: '3', desc: 'Switch to SLA Countdown mode' },
-            { key: '4', desc: 'Switch to Priority mode' },
-            { key: 'P', desc: 'Peek focused ticket card' },
-            { key: 'Ctrl + K', desc: 'Jump to global ticket search' },
-            { key: '?', desc: 'Toggle shortcuts guide' },
-          ].map((item) => (
-            <div key={item.key} className="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-b-0">
-              <span className="text-slate-600">{item.desc}</span>
-              <kbd className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px] font-semibold text-ink-900">
-                {item.key}
-              </kbd>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="text-xs font-semibold text-slate-600 hover:text-slate-900 px-2 py-1 cursor-pointer"
+          >
+            Reset filters
+          </button>
+        </div>
+      </div>
+
+      <div className="text-right text-xs text-slate-500">
+        {filteredTickets.length} tickets shown
+      </div>
+
+      {/* Views */}
+      {viewMode === 'kanban' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+          {columns.map((col) => (
+            <div
+              key={col.key}
+              className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3 min-h-[260px]"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <span className={cn('w-2 h-2 rounded-full', col.dot)} />
+                  <span className="text-xs font-bold tracking-wider text-slate-900">
+                    {col.title}
+                  </span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-bold">
+                  {col.items.length}
+                </span>
+              </div>
+
+              {col.items.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400">
+                  No tickets
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {col.items.map((t) => (
+                    <div
+                      key={t.id}
+                      onClick={() => setDrawerTicketId(t.id)}
+                      className="rounded-xl border border-slate-200 p-3 space-y-2 hover:border-brand-400 transition-colors cursor-pointer bg-white"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-brand-700">{t.id}</span>
+                        <PriorityBadge priority={t.priority} />
+                      </div>
+                      <div className="text-xs font-semibold text-slate-900 line-clamp-2">
+                        {t.title}
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>{getCustomerName(t.customerId)}</span>
+                        <span>{formatRelativeTime(t.updatedAt || t.createdAt)}</span>
+                      </div>
+                      {scopeTab === 'pending' && currentUser && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            assignTicket(t.id, currentUser.id, currentUser)
+                            setScopeTab('my')
+                          }}
+                          className="w-full h-8 rounded-lg bg-[#28a735] hover:bg-[#218c2c] text-white text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          Carry Ticket
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
-      </Modal>
+      )}
+
+      {viewMode === 'list' && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          {filteredTickets.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-500">No tickets match filters.</div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {filteredTickets.map((t) => (
+                <div
+                  key={t.id}
+                  onClick={() => setDrawerTicketId(t.id)}
+                  className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70 cursor-pointer text-xs"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-brand-700">{t.id}</span>
+                      <StatusBadge status={t.status} />
+                      <PriorityBadge priority={t.priority} />
+                    </div>
+                    <div className="font-semibold text-slate-900 text-sm truncate">{t.title}</div>
+                  </div>
+                  <div className="text-slate-500 flex items-center gap-3">
+                    <span>{getCustomerName(t.customerId)}</span>
+                    <Badge tone="slate">{formatDate(t.slaDeadline)}</Badge>
+                    {scopeTab === 'pending' && currentUser && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          assignTicket(t.id, currentUser.id, currentUser)
+                          setScopeTab('my')
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#28a735] hover:bg-[#218c2c] text-white text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        Carry Ticket
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {viewMode === 'calendar' && (() => {
+        const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+        const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+        const toDateKey = (d) => {
+          const y = d.getFullYear()
+          const m = String(d.getMonth() + 1).padStart(2, '0')
+          const day = String(d.getDate()).padStart(2, '0')
+          return `${y}-${m}-${day}`
+        }
+        const getTicketDateKey = (t) => {
+          const raw = t.slaDeadline || t.createdAt
+          if (!raw) return ''
+          const parsed = new Date(raw)
+          return Number.isNaN(parsed.getTime()) ? '' : toDateKey(parsed)
+        }
+
+        const ticketsByDate = new Map()
+        filteredTickets.forEach((t) => {
+          const key = getTicketDateKey(t)
+          if (!key) return
+          if (!ticketsByDate.has(key)) ticketsByDate.set(key, [])
+          ticketsByDate.get(key).push(t)
+        })
+
+        const firstOfMonth = new Date(calendarYear, calendarMonth, 1)
+        const startOffset = firstOfMonth.getDay()
+        const gridStart = new Date(calendarYear, calendarMonth, 1 - startOffset)
+        const calendarDays = Array.from({ length: 42 }, (_, idx) => {
+          const d = new Date(gridStart)
+          d.setDate(gridStart.getDate() + idx)
+          return {
+            date: d,
+            key: toDateKey(d),
+            inCurrentMonth: d.getMonth() === calendarMonth && d.getFullYear() === calendarYear,
+          }
+        })
+
+        const shiftMonth = (delta) => {
+          const next = new Date(calendarYear, calendarMonth + delta, 1)
+          setCalendarYear(next.getFullYear())
+          setCalendarMonth(next.getMonth())
+        }
+
+        const yearOptions = Array.from({ length: 5 }, (_, i) => today.getFullYear() - 2 + i)
+        const selectedDayTickets = ticketsByDate.get(selectedDateStr) || []
+        const formattedSelectedDate = selectedDateStr
+          ? selectedDateStr.split('-').reverse().join('/')
+          : ''
+
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                  Tickets Calendar
+                </h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => shiftMonth(-1)}
+                    aria-label="Previous month"
+                    className="w-8 h-8 rounded-full border border-slate-300 flex items-center justify-center text-slate-700 hover:bg-slate-50"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => shiftMonth(1)}
+                    aria-label="Next month"
+                    className="w-8 h-8 rounded-full border border-slate-300 flex items-center justify-center text-slate-700 hover:bg-slate-50"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <select
+                    value={calendarYear}
+                    onChange={(e) => setCalendarYear(Number(e.target.value))}
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    {yearOptions.map((yr) => (
+                      <option key={yr} value={yr}>
+                        {yr}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={calendarMonth}
+                    onChange={(e) => setCalendarMonth(Number(e.target.value))}
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    {MONTH_NAMES.map((m, idx) => (
+                      <option key={m} value={idx}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setCalendarMode('month')}
+                      className={cn(
+                        'px-3 py-1 rounded-full text-xs font-semibold transition-colors',
+                        calendarMode === 'month'
+                          ? 'bg-brand-600 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      )}
+                    >
+                      Month
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCalendarMode('year')}
+                      className={cn(
+                        'px-3 py-1 rounded-full text-xs font-semibold transition-colors',
+                        calendarMode === 'year'
+                          ? 'bg-brand-600 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      )}
+                    >
+                      Year
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {calendarMode === 'month' ? (
+                <div>
+                  <div className="grid grid-cols-7 gap-2 border-b border-slate-300 pb-2 mb-2">
+                    {WEEKDAYS.map((wd) => (
+                      <div
+                        key={wd}
+                        className="text-right pr-1.5 text-[11px] font-bold tracking-wider text-slate-700"
+                      >
+                        {wd}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-7 gap-2">
+                    {calendarDays.map(({ date, key, inCurrentMonth }) => {
+                      const dayTickets = ticketsByDate.get(key) || []
+                      const isSelected = key === selectedDateStr
+                      const isToday = key === toDateKey(today)
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            setSelectedDateStr(key)
+                            if (!inCurrentMonth) {
+                              setCalendarYear(date.getFullYear())
+                              setCalendarMonth(date.getMonth())
+                            }
+                          }}
+                          className={cn(
+                            'min-h-[76px] rounded-xl border p-2 flex flex-col justify-between text-left transition-all',
+                            !inCurrentMonth && 'bg-stone-100/80 border-slate-200/70 text-slate-400',
+                            inCurrentMonth && !isSelected && 'bg-white border-slate-200 hover:border-brand-300 text-slate-800',
+                            isSelected && 'bg-brand-100/80 border-brand-600 ring-1 ring-brand-500 text-slate-900',
+                            isToday && !isSelected && 'border-brand-400'
+                          )}
+                        >
+                          <div className="w-full flex items-center justify-end">
+                            <span
+                              className={cn(
+                                'text-xs font-bold tabular-nums',
+                                isToday && 'text-brand-700'
+                              )}
+                            >
+                              {String(date.getDate()).padStart(2, '0')}
+                            </span>
+                          </div>
+                          {dayTickets.length > 0 && (
+                            <div className="space-y-1 w-full">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-brand-600 text-white text-[10px] font-bold">
+                                {dayTickets.length} {dayTickets.length === 1 ? 'ticket' : 'tickets'}
+                              </span>
+                            </div>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-1">
+                  {MONTH_NAMES.map((mName, mIdx) => {
+                    const monthPrefix = `${calendarYear}-${String(mIdx + 1).padStart(2, '0')}-`
+                    const count = filteredTickets.filter((t) =>
+                      getTicketDateKey(t).startsWith(monthPrefix)
+                    ).length
+                    const isCurrent = mIdx === calendarMonth
+                    return (
+                      <button
+                        key={mName}
+                        type="button"
+                        onClick={() => {
+                          setCalendarMonth(mIdx)
+                          setCalendarMode('month')
+                        }}
+                        className={cn(
+                          'rounded-xl border p-3.5 text-left transition-all',
+                          isCurrent
+                            ? 'border-brand-500 bg-brand-50/70'
+                            : 'border-slate-200 bg-white hover:border-brand-300'
+                        )}
+                      >
+                        <p className="text-xs font-bold text-slate-800">{mName} {calendarYear}</p>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          {count} {count === 1 ? 'ticket' : 'tickets'}
+                        </p>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="px-4 py-3 bg-stone-100/90 border-b border-slate-200 flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                  Tickets on {formattedSelectedDate}
+                </span>
+                <span className="inline-flex items-center justify-center min-w-[24px] h-5 px-2 rounded-full bg-brand-950 text-white text-[11px] font-bold">
+                  {selectedDayTickets.length}
+                </span>
+              </div>
+              <div className="p-4 space-y-2.5 bg-gradient-to-b from-white to-brand-50/40 min-h-[120px]">
+                {selectedDayTickets.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    No tickets due or scheduled on this day.
+                  </p>
+                ) : (
+                  selectedDayTickets.map((t) => (
+                    <div
+                      key={t.id}
+                      onClick={() => setDrawerTicketId(t.id)}
+                      className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5 hover:border-brand-400 cursor-pointer transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-bold text-brand-700">{t.id}</span>
+                        <StatusBadge status={t.status} />
+                      </div>
+                      <p className="text-xs font-semibold text-slate-900 line-clamp-2">{t.title}</p>
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <PriorityBadge priority={t.priority} />
+                        <span className="text-[11px] text-slate-500">
+                          Due {formatDate(t.slaDeadline)}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       <TicketDrawer
         ticketId={drawerTicketId}
-        open={Boolean(drawerTicketId)}
-        onClose={closeDrawer}
+        onClose={() => {
+          setDrawerTicketId(null)
+          if (searchParams.get('ticket')) setSearchParams({})
+        }}
       />
     </div>
   )

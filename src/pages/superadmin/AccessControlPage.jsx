@@ -39,7 +39,7 @@ export default function AccessControlPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
+              <tr className="askeva-table-head border-b border-brand-700/20 text-xs font-semibold text-white">
                 <th className="px-6 py-4 min-w-[220px]">Capability / Permission</th>
                 {companies.map((c) => (
                   <th key={c.id} className="px-6 py-4 text-center min-w-[160px]">

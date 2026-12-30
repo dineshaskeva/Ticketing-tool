@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Clock, Eye, Flame, Kanban, List, MoreVertical, Plus, ShieldAlert, Sparkles, Star, Ticket, Trash2 } from 'lucide-react'
+import { Eye, Flame, Kanban, List, MoreVertical, Plus, ShieldAlert, Sparkles, Ticket, Trash2 } from 'lucide-react'
 import { CreateTicketModal } from '@/components/tickets/CreateTicketModal'
 import { TicketDrawer } from '@/components/tickets/TicketDrawer'
 import { TicketKanbanBoard } from '@/components/tickets/TicketKanbanBoard'
@@ -31,21 +31,18 @@ import { getSlaStatus } from '@/utils/sla'
 export default function TicketQueuePage() {
   const currentUser = useAuthStore((s) => s.currentUser)
   const tickets = useTicketStore((s) => s.tickets)
-  const starredIds = useTicketStore((s) => s.starredIds)
   const spamIds = useTicketStore((s) => s.spamIds)
   const assignTicket = useTicketStore((s) => s.assignTicket)
   const moveTicket = useTicketStore((s) => s.moveTicket)
   const autoAssignSelected = useTicketStore((s) => s.autoAssignSelected)
-  const toggleStar = useTicketStore((s) => s.toggleStar)
   const toggleSpam = useTicketStore((s) => s.toggleSpam)
   const setBulkSpam = useTicketStore((s) => s.setBulkSpam)
   const deleteTicket = useTicketStore((s) => s.deleteTicket)
   const users = useUserStore((s) => s.users)
 
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState('open')
-  const [savedView, setSavedView] = useState('all')
-  const [workMode, setWorkMode] = useState('list') // list | kanban | countdown | priority
+  const [activeTab, setActiveTab] = useState('all')
+  const [workMode, setWorkMode] = useState('list') // list | kanban | priority
   const [selectedIds, setSelectedIds] = useState([])
   const [drawerTicketId, setDrawerTicketId] = useState(null)
   const [peekTicket, setPeekTicket] = useState(null)
@@ -62,24 +59,27 @@ export default function TicketQueuePage() {
     [tickets, currentUser?.companyId]
   )
 
-  const openTickets = useMemo(
-    () =>
-      companyTickets.filter(
-        (t) =>
-          !spamIds.includes(t.id) &&
-          !['resolved', 'closed'].includes(t.status)
-      ),
-    [companyTickets, spamIds]
-  )
-
   const allNonSpamTickets = useMemo(
     () => companyTickets.filter((t) => !spamIds.includes(t.id)),
     [companyTickets, spamIds]
   )
 
-  const starredTickets = useMemo(
-    () => companyTickets.filter((t) => starredIds.includes(t.id) && !spamIds.includes(t.id)),
-    [companyTickets, starredIds, spamIds]
+  const openTickets = useMemo(
+    () =>
+      allNonSpamTickets.filter((t) =>
+        ['new', 'assigned', 'in_progress', 'on_hold'].includes(t.status)
+      ),
+    [allNonSpamTickets]
+  )
+
+  const pendingTickets = useMemo(
+    () => allNonSpamTickets.filter((t) => ['assigned', 'in_progress'].includes(t.status)),
+    [allNonSpamTickets]
+  )
+
+  const holdTickets = useMemo(
+    () => allNonSpamTickets.filter((t) => t.status === 'on_hold'),
+    [allNonSpamTickets]
   )
 
   const spamTickets = useMemo(
@@ -87,48 +87,33 @@ export default function TicketQueuePage() {
     [companyTickets, spamIds]
   )
 
-  const feedbackTickets = useMemo(
-    () => companyTickets.filter((t) => Boolean(t.rating)),
-    [companyTickets]
+  const reviewTickets = useMemo(
+    () => allNonSpamTickets.filter((t) => t.status === 'resolved'),
+    [allNonSpamTickets]
+  )
+
+  const closedTickets = useMemo(
+    () => allNonSpamTickets.filter((t) => t.status === 'closed'),
+    [allNonSpamTickets]
   )
 
   const displayedTickets = useMemo(() => {
     let list =
-      activeTab === 'open'
-        ? openTickets
-        : activeTab === 'all'
+      activeTab === 'all'
         ? allNonSpamTickets
-        : activeTab === 'starred'
-        ? starredTickets
+        : activeTab === 'open'
+        ? openTickets
+        : activeTab === 'pending'
+        ? pendingTickets
+        : activeTab === 'hold'
+        ? holdTickets
         : activeTab === 'spam'
         ? spamTickets
-        : feedbackTickets
+        : activeTab === 'review'
+        ? reviewTickets
+        : closedTickets
 
-    if (activeTab !== 'feedbacks') {
-      if (savedView === 'my_open') {
-        list = list.filter(
-          (t) =>
-            (t.ownerAgentId === currentUser?.id || t.assigneeId === currentUser?.id) &&
-            !['resolved', 'closed'].includes(t.status)
-        )
-      } else if (savedView === 'unassigned') {
-        list = list.filter((t) => !t.assigneeId && t.status === 'new')
-      } else if (savedView === 'overdue') {
-        list = list.filter(
-          (t) =>
-            !['resolved', 'closed', 'on_hold'].includes(t.status) &&
-            getSlaStatus(t).breached
-        )
-      } else if (savedView === 'on_hold') {
-        list = list.filter((t) => t.status === 'on_hold')
-      }
-    }
-
-    if (workMode === 'countdown') {
-      list = [...list].sort(
-        (a, b) => getSlaStatus(a).remainingMs - getSlaStatus(b).remainingMs
-      )
-    } else if (workMode === 'priority') {
+    if (workMode === 'priority') {
       const rank = { high: 0, medium: 1, low: 2 }
       list = [...list].sort((a, b) => (rank[a.priority] ?? 3) - (rank[b.priority] ?? 3))
     }
@@ -139,14 +124,14 @@ export default function TicketQueuePage() {
     })
   }, [
     activeTab,
-    savedView,
     workMode,
-    openTickets,
     allNonSpamTickets,
-    starredTickets,
+    openTickets,
+    pendingTickets,
+    holdTickets,
     spamTickets,
-    feedbackTickets,
-    currentUser?.id,
+    reviewTickets,
+    closedTickets,
     users,
   ])
 
@@ -226,7 +211,7 @@ export default function TicketQueuePage() {
         </div>
       </div>
 
-      {/* Work Mode Switcher + Saved Views */}
+      {/* Tabs + Work Mode Switcher */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <Tabs
           activeTab={activeTab}
@@ -235,139 +220,51 @@ export default function TicketQueuePage() {
             setSelectedIds([])
           }}
           tabs={[
-            { key: 'open', label: `Open Tickets (${openTickets.length})` },
             { key: 'all', label: `All Tickets (${allNonSpamTickets.length})` },
-            { key: 'starred', label: `Starred (${starredTickets.length})` },
+            { key: 'open', label: `Open Tickets (${openTickets.length})` },
+            { key: 'pending', label: `Pending Tickets (${pendingTickets.length})` },
+            { key: 'hold', label: `Hold Tickets (${holdTickets.length})` },
             { key: 'spam', label: `Spam (${spamTickets.length})` },
-            { key: 'feedbacks', label: 'Feedbacks' },
+            { key: 'review', label: `Review Tickets (${reviewTickets.length})` },
+            { key: 'closed', label: `Close Tickets (${closedTickets.length})` },
           ]}
         />
 
-        {activeTab !== 'feedbacks' && (
-          <div className="inline-flex items-center p-1 rounded-xl bg-white border border-slate-200 shadow-sm gap-1 self-start">
-            {[
-              { key: 'list', label: 'List', icon: List },
-              ...(hasFeatureEntitlement(currentUser?.companyId, 'Kanban Board')
-                ? [{ key: 'kanban', label: 'Kanban', icon: Kanban }]
-                : []),
-              { key: 'countdown', label: 'Countdown', icon: Clock },
-              { key: 'priority', label: 'Priority', icon: Flame },
-            ].map((m) => {
-              const Icon = m.icon
-              const active = workMode === m.key
-              return (
-                <button
-                  key={m.key}
-                  type="button"
-                  onClick={() => setWorkMode(m.key)}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer',
-                    active
-                      ? 'bg-brand-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-ink-900 hover:bg-slate-50'
-                  )}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{m.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+        <div className="inline-flex items-center p-1 rounded-xl bg-white border border-slate-200 shadow-sm gap-1 self-start">
+          {[
+            { key: 'list', label: 'List', icon: List },
+            ...(hasFeatureEntitlement(currentUser?.companyId, 'Kanban Board')
+              ? [{ key: 'kanban', label: 'Kanban', icon: Kanban }]
+              : []),
+            { key: 'priority', label: 'Priority', icon: Flame },
+          ].map((m) => {
+            const Icon = m.icon
+            const active = workMode === m.key
+            return (
+              <button
+                key={m.key}
+                type="button"
+                onClick={() => setWorkMode(m.key)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer',
+                  active
+                    ? 'bg-brand-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-ink-900 hover:bg-slate-50'
+                )}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{m.label}</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      {/* Saved Views Strip */}
-      {activeTab !== 'feedbacks' && workMode !== 'kanban' && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
-            Saved Views:
-          </span>
-          {[
-            { key: 'all', label: 'All in tab' },
-            { key: 'my_open', label: 'My Open' },
-            { key: 'unassigned', label: 'Unassigned' },
-            { key: 'overdue', label: 'Overdue' },
-            { key: 'on_hold', label: 'On Hold' },
-          ].map((v) => (
-            <button
-              key={v.key}
-              type="button"
-              onClick={() => setSavedView(v.key)}
-              className={cn(
-                'px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer',
-                savedView === v.key
-                  ? 'bg-brand-100 border-brand-600 text-brand-900'
-                  : 'bg-white border-slate-200 text-slate-600 hover:border-brand-300'
-              )}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {workMode === 'kanban' &&
-      activeTab !== 'feedbacks' &&
       hasFeatureEntitlement(currentUser?.companyId, 'Kanban Board') ? (
         <TicketKanbanBoard
           onSelectTicket={(id) => setDrawerTicketId(id)}
           onCreateTicket={() => setCreateOpen(true)}
-        />
-      ) : activeTab === 'feedbacks' ? (
-        <DataTable
-          loading={loading}
-          data={displayedTickets}
-          searchKeys={['id', 'title', 'feedbackComment']}
-          searchPlaceholder="Search rated tickets or comments..."
-          onRowClick={(t) => setDrawerTicketId(t.id)}
-          emptyTitle="No customer feedbacks yet"
-          emptyDescription="Ratings submitted by customers after ticket resolution will appear here."
-          columns={[
-            { key: 'sno', label: 'S.No', className: 'w-14 text-xs text-slate-500' },
-            {
-              key: 'id',
-              label: 'Ticket ID',
-              sortable: true,
-              render: (t) => (
-                <span className="font-mono text-xs font-semibold text-brand-700">{t.id}</span>
-              ),
-            },
-            {
-              key: 'customerId',
-              label: 'Customer Name',
-              render: (t) => {
-                const c = getCustomer(t.customerId)
-                return <span className="text-sm font-medium text-ink-900">{c?.name || 'Customer'}</span>
-              },
-            },
-            {
-              key: 'title',
-              label: 'Subject',
-              className: 'max-w-[240px] truncate text-slate-700',
-            },
-            {
-              key: 'rating',
-              label: 'Rating',
-              sortable: true,
-              render: (t) => (
-                <div className="flex items-center gap-2">
-                  <StarRating value={t.rating} readOnly size="sm" />
-                  <span className="text-xs font-semibold text-slate-700">{t.rating}/5</span>
-                </div>
-              ),
-            },
-            {
-              key: 'feedbackComment',
-              label: 'Feedback',
-              className: 'max-w-xs truncate text-xs text-slate-600',
-              render: (t) => t.feedbackComment || <span className="text-slate-400">No comment</span>,
-            },
-            {
-              key: 'updatedAt',
-              label: 'Date',
-              render: (t) => <span className="text-xs text-slate-500">{formatDate(t.updatedAt)}</span>,
-            },
-          ]}
         />
       ) : (
         <DataTable
@@ -407,29 +304,33 @@ export default function TicketQueuePage() {
                 </div>
               ),
             },
-            {
-              key: 'assigneeId',
-              label: 'Assigned To',
-              render: (t) => (
-                <div onClick={(e) => e.stopPropagation()} className="w-44">
-                  <Select
-                    className="h-8 text-xs"
-                    value={t.assigneeId || ''}
-                    placeholder="Unassigned"
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        assignTicket(t.id, e.target.value, currentUser)
-                        setSelectedIds((prev) => prev.filter((id) => id !== t.id))
-                      }
-                    }}
-                    options={agentLoads.map(({ agent, openCount }) => ({
-                      value: agent.id,
-                      label: `${agent.name} (${openCount} open)`,
-                    }))}
-                  />
-                </div>
-              ),
-            },
+            ...(activeTab !== 'open'
+              ? [
+                  {
+                    key: 'assigneeId',
+                    label: 'Assigned To',
+                    render: (t) => (
+                      <div onClick={(e) => e.stopPropagation()} className="w-44">
+                        <Select
+                          className="h-8 text-xs"
+                          value={t.assigneeId || ''}
+                          placeholder="Unassigned"
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              assignTicket(t.id, e.target.value, currentUser)
+                              setSelectedIds((prev) => prev.filter((id) => id !== t.id))
+                            }
+                          }}
+                          options={agentLoads.map(({ agent, openCount }) => ({
+                            value: agent.id,
+                            label: `${agent.name} (${openCount} open)`,
+                          }))}
+                        />
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
             {
               key: 'customerId',
               label: 'Customer Name',
@@ -458,37 +359,41 @@ export default function TicketQueuePage() {
                 )
               },
             },
-            {
-              key: 'status',
-              label: 'Status',
-              sortable: true,
-              render: (t) => {
-                const allowed = currentUser
-                  ? getAllowedNextStatuses(currentUser.role, t.status)
-                  : []
-                if (allowed.length === 0) return <StatusBadge status={t.status} />
-                return (
-                  <div onClick={(e) => e.stopPropagation()} className="w-36">
-                    <Select
-                      className="h-8 text-xs"
-                      value={t.status}
-                      onChange={(e) => {
-                        if (e.target.value && e.target.value !== t.status) {
-                          moveTicket(t.id, e.target.value, currentUser)
-                        }
-                      }}
-                      options={[
-                        { value: t.status, label: STATUS_LABELS[t.status] || t.status },
-                        ...allowed.map((s) => ({
-                          value: s,
-                          label: `→ ${STATUS_LABELS[s] || s}`,
-                        })),
-                      ]}
-                    />
-                  </div>
-                )
-              },
-            },
+            ...(activeTab !== 'open'
+              ? [
+                  {
+                    key: 'status',
+                    label: 'Status',
+                    sortable: true,
+                    render: (t) => {
+                      const allowed = currentUser
+                        ? getAllowedNextStatuses(currentUser.role, t.status)
+                        : []
+                      if (allowed.length === 0) return <StatusBadge status={t.status} />
+                      return (
+                        <div onClick={(e) => e.stopPropagation()} className="w-36">
+                          <Select
+                            className="h-8 text-xs"
+                            value={t.status}
+                            onChange={(e) => {
+                              if (e.target.value && e.target.value !== t.status) {
+                                moveTicket(t.id, e.target.value, currentUser)
+                              }
+                            }}
+                            options={[
+                              { value: t.status, label: STATUS_LABELS[t.status] || t.status },
+                              ...allowed.map((s) => ({
+                                value: s,
+                                label: `→ ${STATUS_LABELS[s] || s}`,
+                              })),
+                            ]}
+                          />
+                        </div>
+                      )
+                    },
+                  },
+                ]
+              : []),
             {
               key: 'slaDeadline',
               label: 'Due Date',
@@ -504,7 +409,6 @@ export default function TicketQueuePage() {
               key: 'actions',
               label: 'Actions',
               render: (t) => {
-                const isStarred = starredIds.includes(t.id)
                 const isSpam = spamIds.includes(t.id)
                 return (
                   <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
@@ -532,12 +436,6 @@ export default function TicketQueuePage() {
                           label: 'Ticket Peek',
                           icon: <Eye className="w-3.5 h-3.5" />,
                           onClick: () => setPeekTicket(t),
-                        },
-                        {
-                          key: 'star',
-                          label: isStarred ? 'Unstar Ticket' : 'Star Ticket',
-                          icon: <Star className="w-3.5 h-3.5" />,
-                          onClick: () => toggleStar(t.id),
                         },
                         {
                           key: 'spam',

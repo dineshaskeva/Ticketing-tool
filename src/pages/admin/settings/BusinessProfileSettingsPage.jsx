@@ -4,18 +4,20 @@ import { Button, Input, Select } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
 import { usePlatformStore } from '@/store/platformStore'
+import { useToastStore } from '@/store/toastStore'
 
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export default function BusinessProfileSettingsPage() {
+export default function BusinessProfileSettingsPage({ embedded = false }) {
   const currentUser = useAuthStore((s) => s.currentUser)
-  const companyId = currentUser?.companyId
   const getTicketSettings = useFinanceStore((s) => s.getTicketSettings)
   const updateTenantSettingsGroup = useFinanceStore((s) => s.updateTenantSettingsGroup)
   const resetTenantSettingsGroup = useFinanceStore((s) => s.resetTenantSettingsGroup)
   const tenants = usePlatformStore((s) => s.tenants)
+  const addToast = useToastStore((s) => s.addToast)
+  const companyId = currentUser?.companyId || tenants[0]?.id || 'comp-nexora'
 
   const tenant = tenants.find((t) => t.id === companyId)
   const saved = getTicketSettings(companyId).businessProfile || {}
@@ -76,8 +78,15 @@ export default function BusinessProfileSettingsPage() {
   }
 
   const handleSave = (e) => {
-    e.preventDefault()
-    if (!validate()) return
+    e?.preventDefault?.()
+    if (!validate()) {
+      addToast({
+        title: 'Please check required fields',
+        message: 'Fill in Business Name, Email, and Contact Phone (or fix GSTIN/PAN format).',
+        type: 'error',
+      })
+      return
+    }
     updateTenantSettingsGroup(
       companyId,
       'businessProfile',
@@ -98,30 +107,32 @@ export default function BusinessProfileSettingsPage() {
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <div className="text-xs text-slate-500 mb-1">
-            Company Settings <span className="mx-1.5 text-slate-300">/</span>{' '}
-            <span className="text-slate-800 font-medium">Business Profile &amp; Tax</span>
+    <form onSubmit={handleSave} noValidate className="space-y-6">
+      {!embedded && (
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <div className="text-xs text-slate-500 mb-1">
+              Company Settings <span className="mx-1.5 text-slate-300">/</span>{' '}
+              <span className="text-slate-800 font-medium">Business Profile &amp; Tax</span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Business Profile &amp; Tax
+            </h1>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Manage your organization identity, logo, billing address, GSTIN, and PAN details
+            </p>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Business Profile &amp; Tax
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Manage your organization identity, logo, billing address, GSTIN, and PAN details
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2.5">
-          <Button type="button" variant="secondary" leftIcon={<RotateCcw className="w-4 h-4" />} onClick={handleReset}>
-            Reset
-          </Button>
-          <Button type="submit" leftIcon={<Save className="w-4 h-4" />}>
-            Save Changes
-          </Button>
+          <div className="flex items-center gap-2.5">
+            <Button type="button" variant="secondary" leftIcon={<RotateCcw className="w-4 h-4" />} onClick={handleReset}>
+              Reset
+            </Button>
+            <Button type="button" leftIcon={<Save className="w-4 h-4" />} onClick={handleSave}>
+              Save Changes
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Business Information */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">

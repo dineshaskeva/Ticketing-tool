@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Plus, RotateCcw, Save, Trash2, Users } from 'lucide-react'
+import { ArrowRight, Database, Plus, RotateCcw, Save, Trash2, Users } from 'lucide-react'
 import { Button, ConfirmDialog, Toggle } from '@/components/ui'
-import { cleanDemoBusinessData } from '@/services/demoCleanupService'
+import { cleanDemoBusinessData, seedAllDemoData } from '@/services/demoCleanupService'
 import { usePlatformStore } from '@/store/platformStore'
 
 export default function PlatformSettingsPage() {
@@ -21,6 +21,7 @@ export default function PlatformSettingsPage() {
   const [allowSelfServe, setAllowSelfServe] = useState(settings.allowSelfServe)
   const [newIndustry, setNewIndustry] = useState('')
   const [cleanConfirmOpen, setCleanConfirmOpen] = useState(false)
+  const [seedConfirmOpen, setSeedConfirmOpen] = useState(false)
 
   const handleSave = () => {
     updateSettings({
@@ -175,12 +176,31 @@ export default function PlatformSettingsPage() {
             </button>
             <Button
               variant="secondary"
+              leftIcon={<Database className="w-4 h-4" />}
+              onClick={() => setSeedConfirmOpen(true)}
+            >
+              Load Demo Data
+            </Button>
+            <Button
+              variant="secondary"
               leftIcon={<RotateCcw className="w-4 h-4" />}
               onClick={() => setCleanConfirmOpen(true)}
             >
               Clean Demo Data (Fresh Start)
             </Button>
           </div>
+          <ConfirmDialog
+            open={seedConfirmOpen}
+            onClose={() => setSeedConfirmOpen(false)}
+            onConfirm={() => {
+              seedAllDemoData()
+              setSeedConfirmOpen(false)
+            }}
+            variant="info"
+            title="Load Non-Ticket Demo Data?"
+            description="Merges missing non-ticket demo records (businesses, owners, teams, customers, plans, subscriptions, invoices, notifications, audit logs, and internal support customers/follow-ups). Existing user records and tickets are preserved, and no demo tickets are created."
+            confirmLabel="Load Demo Data"
+          />
           <ConfirmDialog
             open={cleanConfirmOpen}
             onClose={() => setCleanConfirmOpen(false)}

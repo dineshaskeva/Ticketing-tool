@@ -11,7 +11,6 @@ import {
   Input,
   Modal,
   Select,
-  Tabs,
 } from '@/components/ui'
 import { usePermission } from '@/hooks/usePermission'
 import { isAgentRole, normalizeRole } from '@/services/permissions'
@@ -50,9 +49,7 @@ export default function AdminTeamPage() {
   const addToast = useToastStore((s) => s.addToast)
 
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState(
-    can('user.createManager') ? 'managers' : 'agents'
-  )
+  const [roleFilter, setRoleFilter] = useState('all')
   const [createOpen, setCreateOpen] = useState(false)
   const [highlightedId, setHighlightedId] = useState(null)
 
@@ -90,13 +87,19 @@ export default function AdminTeamPage() {
     [users, currentUser?.companyId]
   )
 
-  const managers = companyUsers.filter((u) => normalizeRole(u.role, u.tier) === 'MANAGER')
-  const tls = companyUsers.filter((u) => normalizeRole(u.role, u.tier) === 'L1_AGENT')
-  const agents = companyUsers.filter((u) => normalizeRole(u.role, u.tier) === 'L2_AGENT')
+  const allTeamMembers = useMemo(
+    () =>
+      companyUsers.filter((u) => {
+        const r = normalizeRole(u.role, u.tier)
+        return r === 'MANAGER' || isAgentRole(r)
+      }),
+    [companyUsers]
+  )
 
-  const activeRole = TAB_TO_ROLE[activeTab] || 'agent'
-  const displayedUsers =
-    activeTab === 'managers' ? managers : activeTab === 'tls' ? tls : agents
+  const displayedUsers = useMemo(() => {
+    if (roleFilter === 'all') return allTeamMembers
+    return allTeamMembers.filter((u) => normalizeRole(u.role, u.tier) === roleFilter)
+  }, [allTeamMembers, roleFilter])
 
   const ticketsHandledCount = (userId) =>
     tickets.filter(
@@ -115,17 +118,10 @@ export default function AdminTeamPage() {
     return opts
   }, [can])
 
-  const canCreateForActiveTab = useMemo(() => {
-    if (activeRole === 'MANAGER') return can('user.createManager')
-    if (isAgentRole(activeRole)) return can('user.createAgent')
-    return false
-  }, [activeRole, can])
+  const canCreateAny = can('user.createManager') || can('user.createAgent')
 
   const openCreateDrawer = () => {
-    const preferred =
-      allowedCreateRoles.find((r) => r.value === activeRole)?.value ||
-      allowedCreateRoles[0]?.value ||
-      'agent'
+    const preferred = allowedCreateRoles[0]?.value || 'L2_AGENT'
     setNewRole(preferred)
     setNewTier('L2')
     setNewSkills('')
@@ -160,8 +156,7 @@ export default function AdminTeamPage() {
       return
     }
     setCreateOpen(false)
-    const tabKey = newRole === 'manager' ? 'managers' : newRole === 'tl' ? 'tls' : 'agents'
-    setActiveTab(tabKey)
+    setRoleFilter('all')
     setHighlightedId(res.user.id)
     setTimeout(() => setHighlightedId(null), 2400)
   }
@@ -184,48 +179,51 @@ export default function AdminTeamPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header (Business Owner Team & Agents reference) */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="text-xs text-slate-500 mb-1">
             Business <span className="mx-1.5 text-slate-300">/</span>{' '}
-            <span className="text-slate-800 font-medium">Agents</span>
+            <span className="text-slate-800 font-medium">Team Management</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Team &amp; Agents</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Team Management</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Create ticketing agents, manage roles &amp; departments, and monitor workload
+            Create managers and support agents (L1/L2), manage roles, and monitor workload in one place
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
-          {canCreateForActiveTab && (
+          {canCreateAny && (
             <Button leftIcon={<Plus className="w-4 h-4" />} onClick={openCreateDrawer}>
-              Add {activeRole === 'manager' ? 'Manager' : activeRole === 'tl' ? 'Team Lead' : 'Agent'}
+              Add Team Member
             </Button>
           )}
         </div>
       </div>
 
-      {/* Tabs + Table */}
+      {/* Unified Team Management Table */}
       <div className="space-y-4">
-        <Tabs
-          activeTab={activeTab}
-          onChange={setActiveTab}
-          tabs={[
-            { key: 'managers', label: 'Managers', count: managers.length },
-            { key: 'tls', label: 'Agents (High Perm)', count: tls.length },
-            { key: 'agents', label: 'Support Agents (L1/L2)', count: agents.length },
-          ]}
-        />
-
         <DataTable
           loading={loading}
           data={displayedUsers}
           highlightedId={highlightedId}
-          searchKeys={['name', 'email', 'phone', 'tier']}
-          searchPlaceholder={`Search ${activeTab}...`}
-          emptyTitle={`No ${activeTab} found`}
-          emptyDescription="Add team members to start routing and resolving customer tickets."
+          searchKeys={['name', 'email', 'phone', 'tier', 'role']}
+          searchPlaceholder="Search team member, email, or phone..."
+          emptyTitle="No team members found"
+          emptyDescription="Add managers or L1/L2 support agents to start routing and resolving tickets."
+          filtersSlot={
+            <select
+              aria-label="Filter by role"
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <option value="all">All Roles ({allTeamMembers.length})</option>
+              <option value="MANAGER">Managers</option>
+              <option value="L1_AGENT">L1 Support Agents</option>
+              <option value="L2_AGENT">L2 Support Agents</option>
+            </select>
+          }
           columns={[
             {
               key: 'name',
@@ -235,14 +233,7 @@ export default function AdminTeamPage() {
                 <div className="flex items-center gap-3">
                   <Avatar name={u.name} size="sm" online={u.availability === 'online' || u.status === 'active'} />
                   <div>
-                    <div className="flex items-center gap-2 font-medium text-slate-900">
-                      <span>{u.name}</span>
-                      {u.role === 'agent' && (
-                        <Badge tone={u.tier === 'L1' ? 'rose' : 'sky'}>
-                          {u.tier || 'L2'}
-                        </Badge>
-                      )}
-                    </div>
+                    <div className="font-medium text-slate-900">{u.name}</div>
                     <div className="text-xs text-slate-500">
                       {u.phone}
                       {u.availability && (
@@ -254,6 +245,17 @@ export default function AdminTeamPage() {
                   </div>
                 </div>
               ),
+            },
+            {
+              key: 'role',
+              label: 'Role / Tier',
+              sortable: true,
+              render: (u) => {
+                const r = normalizeRole(u.role, u.tier)
+                if (r === 'MANAGER') return <Badge tone="purple">Manager</Badge>
+                if (r === 'L1_AGENT') return <Badge tone="rose">L1 Agent</Badge>
+                return <Badge tone="sky">L2 Agent</Badge>
+              },
             },
             { key: 'email', label: 'Email', sortable: true },
             {
@@ -276,29 +278,6 @@ export default function AdminTeamPage() {
                   {ticketsHandledCount(u.id)} tickets
                 </span>
               ),
-            },
-            {
-              key: 'utilisation',
-              label: 'Utilisation',
-              sortable: true,
-              sortValue: (u) => ticketsHandledCount(u.id),
-              render: (u) => {
-                const count = ticketsHandledCount(u.id)
-                const pct = Math.min(100, Math.max(count > 0 ? 12 : 0, Math.round((count / 10) * 100)))
-                return (
-                  <div className="flex items-center gap-2.5 min-w-[130px]">
-                    <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#28a735]"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="text-xs font-semibold text-slate-600 tabular-nums w-8 text-right">
-                      {pct}%
-                    </span>
-                  </div>
-                )
-              },
             },
             {
               key: 'createdAt',
