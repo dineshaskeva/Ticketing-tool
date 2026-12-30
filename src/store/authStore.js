@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { verifyPassword } from '@/services/authService'
-import { getRoleLabel, normalizeRole, ROLE_HOME_ROUTES } from '@/services/permissions'
-import { getSafeStorage, STORAGE_KEYS } from '@/store/persistStorage'
+import { getRoleLabel, normalizeRole, ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
+import { getSafeStorage, STORAGE_KEYS } from '@/utils/storage/persistStorage'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
 

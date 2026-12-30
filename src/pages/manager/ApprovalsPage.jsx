@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Check, CheckSquare, Search, X } from 'lucide-react'
-import { TicketDrawer } from '@/components/tickets/TicketDrawer'
+import { TicketDrawer } from '@/components/modals/TicketDrawer'
 import {
   Avatar,
   Badge,
@@ -11,11 +11,11 @@ import {
   Tabs,
   Textarea,
 } from '@/components/ui'
-import { normalizeRole } from '@/services/permissions'
+import { normalizeRole } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { formatRelativeTime } from '@/utils/formatters'
+import { formatRelativeTime } from '@/utils/helpers/formatters'
 
 export default function ApprovalsPage() {
   const currentUser = useAuthStore((s) => s.currentUser)

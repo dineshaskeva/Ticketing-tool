@@ -8,7 +8,7 @@ import {
   useSensors,
 } from '@dnd-kit/core'
 import { ClipboardList, Plus, RotateCcw } from 'lucide-react'
-import { TicketCard } from '@/components/tickets/TicketCard'
+import { TicketCard } from '@/components/cards/TicketCard'
 import {
   Badge,
   Button,
@@ -23,7 +23,7 @@ import {
   Textarea,
   Toggle,
 } from '@/components/ui'
-import { isAgentRole, normalizeRole } from '@/services/permissions'
+import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import {
   canTransition,
   getTransitionError,
@@ -39,8 +39,8 @@ import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { formatRelativeTime } from '@/utils/formatters'
+import { cn } from '@/utils/helpers/cn'
+import { formatRelativeTime } from '@/utils/helpers/formatters'
 
 const COLUMNS = [
   { key: 'new', title: 'NEW', statuses: ['new'], dotClass: 'bg-rose-600' },

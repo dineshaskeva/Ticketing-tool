@@ -24,8 +24,8 @@ import {
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
-import { cn } from '@/utils/cn'
-import { formatDate } from '@/utils/formatters'
+import { cn } from '@/utils/helpers/cn'
+import { formatDate } from '@/utils/helpers/formatters'
 
 function getCustomerStatusMeta(status) {
   if (status === 'resolved') return { label: 'Review', tone: 'indigo', group: 'resolved' }

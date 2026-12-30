@@ -28,7 +28,7 @@ import {
   useInternalSupportStore,
 } from '@/store/internalSupportStore'
 import { useUserStore } from '@/store/userStore'
-import { formatRelativeTime } from '@/utils/formatters'
+import { formatRelativeTime } from '@/utils/helpers/formatters'
 
 const PAGE_SIZE = 6
 

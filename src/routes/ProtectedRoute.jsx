@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
 import { hasFeatureEntitlement } from '@/services/entitlementService'
-import { can, normalizeRole, ROLE_HOME_ROUTES } from '@/services/permissions'
+import { can, normalizeRole, ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { usePermissionStore } from '@/store/permissionStore'
 import { usePlatformStore } from '@/store/platformStore'

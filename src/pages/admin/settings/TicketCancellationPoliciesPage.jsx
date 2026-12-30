@@ -7,10 +7,7 @@ import { useFinanceStore } from '@/store/financeStore'
 const STATUS_OPTIONS = [
   { key: 'new', label: 'New' },
   { key: 'assigned', label: 'To Do / Assigned' },
-  { key: 'in_progress', label: 'In Progress' },
   { key: 'on_hold', label: 'On Hold / Waiting for Customer' },
-  { key: 'resolved', label: 'Resolved' },
-  { key: 'closed', label: 'Closed' },
 ]
 
 export default function TicketCancellationPoliciesPage({ embedded = false }) {
@@ -24,8 +21,8 @@ export default function TicketCancellationPoliciesPage({ embedded = false }) {
   const [form, setForm] = useState({
     allowCustomerCancellation: saved.allowCustomerCancellation !== false,
     allowedStatuses: Array.isArray(saved.allowedStatuses)
-      ? saved.allowedStatuses
-      : ['new', 'assigned', 'in_progress', 'on_hold'],
+      ? saved.allowedStatuses.filter((s) => ['new', 'assigned', 'on_hold'].includes(s))
+      : ['new', 'assigned', 'on_hold'],
     requireApproval: Boolean(saved.requireApproval),
     autoCancelWhenPermitted: saved.autoCancelWhenPermitted !== false,
     reasonMandatory: saved.reasonMandatory !== false,
@@ -119,22 +116,30 @@ export default function TicketCancellationPoliciesPage({ embedded = false }) {
         <div>
           <h2 className="text-sm font-bold text-slate-900">Allowed Ticket Statuses for Cancellation</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Resolved and Closed tickets are disabled by default unless explicitly permitted.
+            {form.allowCustomerCancellation
+              ? 'Locked while Allow Customer Cancellation is ON. Turn it OFF to edit allowed statuses.'
+              : 'Select which ticket statuses customers are allowed to cancel.'}
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {STATUS_OPTIONS.map((st) => (
-            <label
-              key={st.key}
-              className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer"
-            >
-              <Checkbox
-                checked={form.allowedStatuses.includes(st.key)}
-                onChange={() => toggleStatus(st.key)}
-              />
-              <span className="text-xs font-semibold text-slate-800">{st.label}</span>
-            </label>
-          ))}
+          {STATUS_OPTIONS.map((st) => {
+            const locked = Boolean(form.allowCustomerCancellation)
+            return (
+              <label
+                key={st.key}
+                className={`flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 ${
+                  locked ? 'bg-slate-50 opacity-65 cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer'
+                }`}
+              >
+                <Checkbox
+                  checked={form.allowedStatuses.includes(st.key)}
+                  disabled={locked}
+                  onChange={() => !locked && toggleStatus(st.key)}
+                />
+                <span className="text-xs font-semibold text-slate-800">{st.label}</span>
+              </label>
+            )
+          })}
         </div>
       </div>
     </form>

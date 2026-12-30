@@ -1,8 +1,8 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeftRight } from 'lucide-react'
-import { DEMO_PERSONAS, normalizeRole } from '@/services/permissions'
+import { DEMO_PERSONAS, normalizeRole } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export function RoleSwitcher({ compact = false, theme = 'light', className = '' }) {
   const navigate = useNavigate()

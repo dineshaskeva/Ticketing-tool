@@ -229,10 +229,10 @@ export default function SupportManagementPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+            <div className="rounded-xl border border-slate-200 p-3.5 space-y-3 bg-white">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                 <Select
-                  label="Assign Internal Support Employee"
+                  label="Assign Platform Support Employee"
                   value={assignEmpId}
                   onChange={(e) => setAssignEmpId(e.target.value)}
                   options={activeEmployees.map((emp) => ({
@@ -240,6 +240,18 @@ export default function SupportManagementPage() {
                     label: `${emp.name} (${emp.roleTitle})`,
                   }))}
                 />
+                <Select
+                  label="Update Status"
+                  value={activeTicket.status}
+                  onChange={(e) => updateSupportTicketStatus(activeTicket.id, e.target.value)}
+                  options={[
+                    { value: 'Open', label: 'Open' },
+                    { value: 'In Progress', label: 'In Progress' },
+                    { value: 'Resolved', label: 'Resolved' },
+                  ]}
+                />
+              </div>
+              <div className="flex justify-start">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -249,16 +261,6 @@ export default function SupportManagementPage() {
                   Assign Employee
                 </Button>
               </div>
-              <Select
-                label="Update Status"
-                value={activeTicket.status}
-                onChange={(e) => updateSupportTicketStatus(activeTicket.id, e.target.value)}
-                options={[
-                  { value: 'Open', label: 'Open' },
-                  { value: 'In Progress', label: 'In Progress' },
-                  { value: 'Resolved', label: 'Resolved' },
-                ]}
-              />
             </div>
 
             <div className="space-y-2 pt-2 border-t border-slate-100">

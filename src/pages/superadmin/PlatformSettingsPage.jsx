@@ -1,27 +1,26 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Database, Plus, RotateCcw, Save, Trash2, Users } from 'lucide-react'
-import { Button, ConfirmDialog, Toggle } from '@/components/ui'
-import { cleanDemoBusinessData, seedAllDemoData } from '@/services/demoCleanupService'
+import { ArrowRight, Save, Users } from 'lucide-react'
+import { Button, Toggle } from '@/components/ui'
 import { usePlatformStore } from '@/store/platformStore'
 
 export default function PlatformSettingsPage() {
   const navigate = useNavigate()
   const settings = usePlatformStore((s) => s.settings)
-  const industries = usePlatformStore((s) => s.industries)
   const updateSettings = usePlatformStore((s) => s.updateSettings)
-  const addIndustry = usePlatformStore((s) => s.addIndustry)
-  const removeIndustry = usePlatformStore((s) => s.removeIndustry)
 
-  const [tab, setTab] = useState('defaults')
   const [brandName, setBrandName] = useState(settings.brandName)
   const [currency, setCurrency] = useState(settings.currency)
   const [timezone, setTimezone] = useState(settings.timezone)
   const [trialDays, setTrialDays] = useState(String(settings.trialDays))
   const [allowSelfServe, setAllowSelfServe] = useState(settings.allowSelfServe)
-  const [newIndustry, setNewIndustry] = useState('')
-  const [cleanConfirmOpen, setCleanConfirmOpen] = useState(false)
-  const [seedConfirmOpen, setSeedConfirmOpen] = useState(false)
+  const [rollouts, setRollouts] = useState(() => ({
+    aiTriageSuggestions: settings.rollouts?.aiTriageSuggestions ?? true,
+    whatsappAutoRouting: settings.rollouts?.whatsappAutoRouting ?? true,
+    customerPortalCsat: settings.rollouts?.customerPortalCsat ?? true,
+    strictSlaBreachAlerts: settings.rollouts?.strictSlaBreachAlerts ?? true,
+    proformaGstAutoCalc: settings.rollouts?.proformaGstAutoCalc ?? true,
+  }))
 
   const handleSave = () => {
     updateSettings({
@@ -30,14 +29,8 @@ export default function PlatformSettingsPage() {
       timezone,
       trialDays: Number(trialDays) || 14,
       allowSelfServe,
+      rollouts,
     })
-  }
-
-  const handleAddIndustry = (e) => {
-    e.preventDefault()
-    if (!newIndustry.trim()) return
-    addIndustry(newIndustry)
-    setNewIndustry('')
   }
 
   return (
@@ -49,41 +42,14 @@ export default function PlatformSettingsPage() {
         </div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Platform Settings</h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Global defaults and industry catalog
         </p>
       </div>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-6 border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => setTab('defaults')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
-            tab === 'defaults'
-              ? 'border-brand-600 text-brand-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Global Defaults
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('catalog')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
-            tab === 'catalog'
-              ? 'border-brand-600 text-brand-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Industry Catalog ({industries.length})
-        </button>
-      </div>
-
-      {tab === 'defaults' ? (
-        <div className="space-y-5 max-w-3xl">
-          {/* Global SaaS Defaults */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
-            <h2 className="text-base font-bold text-slate-900">Global SaaS Defaults</h2>
+      <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+            {/* Global SaaS Defaults */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+              <h2 className="text-base font-bold text-slate-900">Global SaaS Defaults</h2>
 
             <div className="space-y-4">
               <div>
@@ -164,6 +130,57 @@ export default function PlatformSettingsPage() {
                 </Button>
               </div>
             </div>
+            </div>
+
+            {/* Controlled Feature Rollouts (Right Card) */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Controlled Feature Rollouts</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Enable or stage platform-wide capabilities across tenant workspaces
+                </p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {[
+                  {
+                    key: 'aiTriageSuggestions',
+                    label: 'AI Triage & Priority Hints',
+                    desc: 'Suggest ticket priority and category during agent triage',
+                  },
+                  {
+                    key: 'whatsappAutoRouting',
+                    label: 'WhatsApp Business Auto-Routing',
+                    desc: 'Route inbound WhatsApp messages directly to tenant queues',
+                  },
+                  {
+                    key: 'customerPortalCsat',
+                    label: 'Customer Portal CSAT Surveys',
+                    desc: 'Prompt customers for 5-star ratings upon ticket resolution',
+                  },
+                  {
+                    key: 'strictSlaBreachAlerts',
+                    label: 'Strict SLA Breach Alerts',
+                    desc: 'Notify Managers when tickets reach 80% of SLA deadline',
+                  },
+                  {
+                    key: 'proformaGstAutoCalc',
+                    label: 'Proforma GST Auto-Calculation',
+                    desc: 'Automatically compute 18% GST on SaaS proforma invoices',
+                  },
+                ].map((item) => (
+                  <div key={item.key} className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-xs font-semibold text-slate-800">{item.label}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">{item.desc}</div>
+                    </div>
+                    <Toggle
+                      checked={Boolean(rollouts[item.key])}
+                      onChange={(val) => setRollouts((prev) => ({ ...prev, [item.key]: val }))}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -174,85 +191,8 @@ export default function PlatformSettingsPage() {
             >
               <Save className="w-4 h-4" /> Save Platform Settings
             </button>
-            <Button
-              variant="secondary"
-              leftIcon={<Database className="w-4 h-4" />}
-              onClick={() => setSeedConfirmOpen(true)}
-            >
-              Load Demo Data
-            </Button>
-            <Button
-              variant="secondary"
-              leftIcon={<RotateCcw className="w-4 h-4" />}
-              onClick={() => setCleanConfirmOpen(true)}
-            >
-              Clean Demo Data (Fresh Start)
-            </Button>
           </div>
-          <ConfirmDialog
-            open={seedConfirmOpen}
-            onClose={() => setSeedConfirmOpen(false)}
-            onConfirm={() => {
-              seedAllDemoData()
-              setSeedConfirmOpen(false)
-            }}
-            variant="info"
-            title="Load Non-Ticket Demo Data?"
-            description="Merges missing non-ticket demo records (businesses, owners, teams, customers, plans, subscriptions, invoices, notifications, audit logs, and internal support customers/follow-ups). Existing user records and tickets are preserved, and no demo tickets are created."
-            confirmLabel="Load Demo Data"
-          />
-          <ConfirmDialog
-            open={cleanConfirmOpen}
-            onClose={() => setCleanConfirmOpen(false)}
-            onConfirm={() => {
-              cleanDemoBusinessData()
-              setCleanConfirmOpen(false)
-            }}
-            variant="danger"
-            title="Clean Demo Business Data?"
-            description="Clears all demo tenants, Business Owners, team members, customers, tickets, leads, approvals, invoices, notifications, and audit logs. Preserves Super Admin login, subscription plans, and platform settings."
-            confirmLabel="Clean Demo Data"
-          />
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5 max-w-2xl">
-          <h2 className="text-base font-bold text-slate-900">Business Industry Catalog</h2>
-          <form onSubmit={handleAddIndustry} className="flex gap-2.5">
-            <input
-              type="text"
-              value={newIndustry}
-              onChange={(e) => setNewIndustry(e.target.value)}
-              placeholder="Add industry (e.g., EdTech, Logistics)..."
-              className="flex-1 h-10 px-3.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="w-4 h-4" /> Add
-            </button>
-          </form>
-
-          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
-            {industries.map((ind) => (
-              <div
-                key={ind}
-                className="px-4 py-3 flex items-center justify-between text-sm text-slate-800 bg-white"
-              >
-                <span className="font-medium">{ind}</span>
-                <button
-                  type="button"
-                  onClick={() => removeIndustry(ind)}
-                  aria-label={`Remove ${ind}`}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   )
 }

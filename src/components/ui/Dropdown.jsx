@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export function Dropdown({ trigger, items = [], align = 'right', className = '' }) {
   const [open, setOpen] = useState(false)

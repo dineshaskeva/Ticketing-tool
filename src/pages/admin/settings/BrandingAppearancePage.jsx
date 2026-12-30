@@ -3,7 +3,7 @@ import { Check, Palette, RotateCcw, Save, Upload } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const COLOR_PRESETS = [
   {

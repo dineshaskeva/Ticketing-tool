@@ -1,5 +1,5 @@
 import { Inbox } from 'lucide-react'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export function EmptyState({
   icon = <Inbox className="w-6 h-6" />,

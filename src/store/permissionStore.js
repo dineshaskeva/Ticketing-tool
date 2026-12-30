@@ -1,12 +1,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { SEED_COMPANY_PERMISSIONS } from '@/data/mockData'
-import { getSafeStorage, registerCrossTabSync, STORAGE_KEYS } from '@/store/persistStorage'
+import { getSeedCompanyPermissions } from '@/utils/entities/permissionUtils'
+import { getSafeStorage, registerCrossTabSync, STORAGE_KEYS } from '@/utils/storage/persistStorage'
 
 export const usePermissionStore = create(
   persist(
     (set) => ({
-      companyPermissions: SEED_COMPANY_PERMISSIONS,
+      companyPermissions: getSeedCompanyPermissions(),
 
       toggleCompanyPermission: (companyId, permissionKey) =>
         set((state) => {
@@ -43,7 +43,7 @@ export const usePermissionStore = create(
       version: 3,
       migrate: (persisted, version) => {
         if (version < 3 || !persisted?.companyPermissions) {
-          return { companyPermissions: SEED_COMPANY_PERMISSIONS }
+          return { companyPermissions: getSeedCompanyPermissions() }
         }
         return persisted
       },

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Paperclip, Save, Upload, X } from 'lucide-react'
 import { Button, CreatableSelect, Modal, Select } from '@/components/ui'
-import { isAgentRole, normalizeRole } from '@/services/permissions'
+import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const COUNTRY_CODES = [
   { value: '+91', label: '+91 India' },

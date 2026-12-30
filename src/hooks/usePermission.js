@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { can } from '@/services/permissions'
+import { can } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { usePermissionStore } from '@/store/permissionStore'
 

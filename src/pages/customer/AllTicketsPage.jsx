@@ -47,8 +47,8 @@ import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { formatDate, formatDateTime, formatRelativeTime } from '@/utils/formatters'
+import { cn } from '@/utils/helpers/cn'
+import { formatDate, formatDateTime, formatRelativeTime } from '@/utils/helpers/formatters'
 
 const CHANNEL_ICON = {
   web: Globe,

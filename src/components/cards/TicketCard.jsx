@@ -3,7 +3,7 @@ import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import { Globe, Eye, Flame, Mail, MessageCircle, Phone, RotateCcw, Terminal } from 'lucide-react'
 import { Avatar, Badge, PriorityBadge, SLARing, StatusBadge } from '@/components/ui'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const SOURCE_ICON = {
   web: Globe,

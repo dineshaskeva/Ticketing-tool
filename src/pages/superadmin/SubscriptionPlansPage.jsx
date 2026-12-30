@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Check, CheckCircle2, Edit3, Plus, Power, XCircle } from 'lucide-react'
+import { Check, CheckCircle2, Edit3, Plus, Power, Trash2, XCircle } from 'lucide-react'
 import { Badge, Button, ConfirmDialog, Input, Modal } from '@/components/ui'
 import { DEFAULT_INTEGRATIONS, DEFAULT_TICKETING_MODULES, usePlatformStore } from '@/store/platformStore'
-import { cn } from '@/utils/cn'
-import { formatINR } from '@/utils/formatters'
+import { cn } from '@/utils/helpers/cn'
+import { formatINR } from '@/utils/helpers/formatters'
 
 const MODULE_GROUPS = [
   {
@@ -51,11 +51,13 @@ export default function SubscriptionPlansPage() {
   const addPlan = usePlatformStore((s) => s.addPlan)
   const updatePlan = usePlatformStore((s) => s.updatePlan)
   const togglePlanStatus = usePlatformStore((s) => s.togglePlanStatus)
+  const deletePlan = usePlatformStore((s) => s.deletePlan)
 
   const [isAddMode, setIsAddMode] = useState(false)
   const [editingPlan, setEditingPlan] = useState(null)
   const [editTab, setEditTab] = useState('basics')
   const [toggleTarget, setToggleTarget] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
 
   const [editForm, setEditForm] = useState({
     name: '',
@@ -71,7 +73,9 @@ export default function SubscriptionPlansPage() {
     enabledIntegrations: [],
   })
 
-  const integrationNames = DEFAULT_INTEGRATIONS.map((i) => i.name)
+  const integrationNames = DEFAULT_INTEGRATIONS.filter(
+    (i) => i.category === 'communication'
+  ).map((i) => i.name)
 
   const openAdd = () => {
     setIsAddMode(true)
@@ -280,6 +284,17 @@ export default function SubscriptionPlansPage() {
                 >
                   {isActive ? 'Deactivate' : 'Activate'}
                 </Button>
+                {!isActive && (
+                  <button
+                    type="button"
+                    title="Delete inactive plan"
+                    aria-label={`Delete ${plan.name}`}
+                    onClick={() => setDeleteTarget(plan)}
+                    className="h-8 w-8 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           )
@@ -525,6 +540,19 @@ export default function SubscriptionPlansPage() {
         description="Plan status controls whether new tenants can select or renew this tier."
         confirmLabel={toggleTarget?.status === 'inactive' ? 'Activate' : 'Deactivate'}
         variant={toggleTarget?.status === 'inactive' ? 'primary' : 'danger'}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deletePlan(deleteTarget.id)
+          setDeleteTarget(null)
+        }}
+        title={`Delete ${deleteTarget?.name}?`}
+        description="This permanently removes the inactive subscription plan tier."
+        confirmLabel="Delete Plan"
+        variant="danger"
       />
     </div>
   )

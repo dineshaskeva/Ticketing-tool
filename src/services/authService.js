@@ -1,5 +1,5 @@
 import { useAuthStore } from '@/store/authStore'
-import { ROLE_HOME_ROUTES } from '@/services/permissions'
+import { ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
 
 /**
  * Deterministic non-plaintext password verifier for frontend-only demo persistence.

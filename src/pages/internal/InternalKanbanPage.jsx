@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { INTERNAL_STATUSES, useInternalSupportStore } from '@/store/internalSupportStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 function KanbanCard({ ticket, assigneeName, isOverlay = false }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({

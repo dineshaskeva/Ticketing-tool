@@ -24,7 +24,7 @@ import {
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
-import { exportToCsv, formatDate, formatDateTime } from '@/utils/formatters'
+import { exportToCsv, formatDate, formatDateTime } from '@/utils/helpers/formatters'
 
 function getCustomerStatusMeta(status) {
   if (status === 'resolved') return { label: 'Review', tone: 'indigo' }

@@ -3,7 +3,7 @@ import { Edit3, Eye, MoreVertical, Plus, Search, Ticket } from 'lucide-react'
 import { Badge, Button, Drawer, Dropdown, Input, Modal, Select, Textarea } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { INTERNAL_PRIORITIES, INTERNAL_SOURCES, useInternalSupportStore } from '@/store/internalSupportStore'
-import { formatDate } from '@/utils/formatters'
+import { formatDate } from '@/utils/helpers/formatters'
 
 const PAGE_SIZE = 6
 

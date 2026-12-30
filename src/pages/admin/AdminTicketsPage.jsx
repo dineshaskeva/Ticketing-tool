@@ -15,8 +15,8 @@ import {
   Trash2,
   User,
 } from 'lucide-react'
-import { CreateTicketModal } from '@/components/tickets/CreateTicketModal'
-import { TicketDrawer } from '@/components/tickets/TicketDrawer'
+import { CreateTicketModal } from '@/components/modals/CreateTicketModal'
+import { TicketDrawer } from '@/components/modals/TicketDrawer'
 import { TicketKanbanBoard } from '@/components/tickets/TicketKanbanBoard'
 import {
   Button,
@@ -35,13 +35,13 @@ import {
   TICKET_STATUSES,
 } from '@/services/ticketService'
 import { hasFeatureEntitlement } from '@/services/entitlementService'
-import { isAgentRole, normalizeRole } from '@/services/permissions'
+import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
-import { formatDate } from '@/utils/formatters'
+import { formatDate } from '@/utils/helpers/formatters'
 
 const isReopenedTicket = (t) =>
   Boolean(t.reopenedAt) ||
@@ -344,12 +344,8 @@ export default function AdminTicketsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Tickets Management</h1>
-          <span className="text-xs text-slate-400">|</span>
-          <div className="text-xs text-slate-500">
-            Home <span className="mx-1 text-slate-400">&gt;</span>{' '}
-            <span className="text-brand-600 font-medium">Tickets Management</span>
-          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Tickets Lifecycle</h1>
+         
         </div>
       </div>
 

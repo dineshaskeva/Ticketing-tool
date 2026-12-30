@@ -10,17 +10,18 @@ import {
   Dropdown,
   EmptyState,
   Input,
+  Modal,
   PriorityBadge,
   RequirePermission,
   Select,
   StatusBadge,
   Tabs,
 } from '@/components/ui'
-import { normalizeRole } from '@/services/permissions'
+import { normalizeRole } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { formatDate, formatRelativeTime } from '@/utils/formatters'
+import { formatDate, formatRelativeTime } from '@/utils/helpers/formatters'
 
 function generateTempPassword() {
   return `AskEva#${Math.floor(1000 + Math.random() * 9000)}`
@@ -38,6 +39,10 @@ export default function AdminCustomersPage() {
 
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('customer')
+  const [customerViewFilter, setCustomerViewFilter] = useState('all')
+  const [companyFilter, setCompanyFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [slaFilter, setSlaFilter] = useState('all')
   const [createOpen, setCreateOpen] = useState(false)
   const [createAccountOpen, setCreateAccountOpen] = useState(false)
   const [selectedCustomer, setSelectedCustomer] = useState(null)
@@ -361,10 +366,77 @@ export default function AdminCustomersPage() {
       ) : (
       <DataTable
         loading={loading}
-        data={customers}
+        data={customers.filter((c) => {
+          const acct = getAccountById(c.accountId)
+          if (statusFilter !== 'all' && (c.status || 'active') !== statusFilter) return false
+          if (companyFilter !== 'all' && c.accountId !== companyFilter) return false
+          if (slaFilter !== 'all') {
+            const sla = acct?.slaTier || acct?.slaId || 'Standard'
+            const normalizedSla = String(sla).toLowerCase().includes('gold') || String(sla).toLowerCase().includes('priority') ? 'Priority' : 'Standard'
+            if (normalizedSla !== slaFilter) return false
+          }
+          if (customerViewFilter === 'active') return c.status === 'active'
+          if (customerViewFilter === 'inactive') return c.status !== 'active'
+          if (customerViewFilter === 'anonymous') return !c.organization && !c.accountId
+          if (customerViewFilter === 'new_today') {
+            return c.createdAt && new Date(c.createdAt).toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)
+          }
+          if (customerViewFilter === 'last_30') {
+            return c.createdAt && Date.now() - new Date(c.createdAt).getTime() <= 30 * 86400000
+          }
+          return true
+        })}
         highlightedId={highlightedId}
         searchKeys={['name', 'email', 'organization', 'phone']}
         searchPlaceholder="Search customers by name, org, or email..."
+        filtersSlot={
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={companyFilter}
+              onChange={(e) => setCompanyFilter(e.target.value)}
+              aria-label="Filter by company"
+              className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <option value="all">All Companies</option>
+              {companyAccounts.map((a) => (
+                <option key={a.id} value={a.id}>{a.name}</option>
+              ))}
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by status"
+              className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            <select
+              value={slaFilter}
+              onChange={(e) => setSlaFilter(e.target.value)}
+              aria-label="Filter by Priority SLA"
+              className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <option value="all">All Priority SLA</option>
+              <option value="Priority">Priority SLA</option>
+              <option value="Standard">Standard SLA</option>
+            </select>
+            <select
+              value={customerViewFilter}
+              onChange={(e) => setCustomerViewFilter(e.target.value)}
+              aria-label="Filter customers"
+              className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <option value="all">All Contacts</option>
+              <option value="active">Active Contacts</option>
+              <option value="inactive">Inactive Contacts</option>
+              <option value="anonymous">Anonymous Contacts</option>
+              <option value="last_30">Last 30 days</option>
+              <option value="new_today">New Today</option>
+            </select>
+          </div>
+        }
         onRowClick={(c) => setSelectedCustomer(c)}
         emptyTitle="No customers added yet"
         emptyDescription="Create a customer account so they can raise and track support tickets."
@@ -527,12 +599,12 @@ export default function AdminCustomersPage() {
         </form>
       </Drawer>
 
-      {/* Create Customer Drawer */}
-      <Drawer
+      {/* Create Customer Modal (Centered Popup, no Temporary Password) */}
+      <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Create Customer Account"
-        subtitle="Customers cannot self-register and receive portal credentials from staff."
+        description="Customers receive portal access linked to your organization."
         size="md"
         footer={
           <>
@@ -553,14 +625,22 @@ export default function AdminCustomersPage() {
             onChange={(e) => setName(e.target.value)}
             required
           />
-          <Input
-            label="Email Address"
-            type="email"
-            placeholder="kavita@clientorg.in"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+          <div>
+            <Input
+              label="Email Address"
+              type="email"
+              placeholder="kavita@clientorg.in"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            {email.trim() &&
+              users.some((u) => (u.email || '').toLowerCase() === email.trim().toLowerCase()) && (
+                <p className="mt-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                  Duplicate email warning: This email address is already registered.
+                </p>
+              )}
+          </div>
           <Input
             label="Organization Name"
             placeholder="e.g., BrightRetail India"
@@ -581,34 +661,13 @@ export default function AdminCustomersPage() {
             tabIndex={-1}
             className="bg-slate-100 text-slate-600 cursor-not-allowed"
           />
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-700">
-              <span className="flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-brand-600" /> Temporary Password
-              </span>
-              <button
-                type="button"
-                onClick={() => setTempPassword(generateTempPassword())}
-                className="text-brand-600 hover:text-brand-700 cursor-pointer"
-              >
-                Regenerate
-              </button>
-            </div>
-            <Input
-              value={tempPassword}
-              onChange={(e) => setTempPassword(e.target.value)}
-              placeholder="Enter temporary password"
-              className="font-mono text-xs"
-              required
-            />
-          </div>
           {error && (
             <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">
               {error}
             </p>
           )}
         </form>
-      </Drawer>
+      </Modal>
 
       {/* Customer History Drawer */}
       <Drawer

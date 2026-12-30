@@ -2,7 +2,7 @@ import { Bell, CheckCheck } from 'lucide-react'
 import { Badge, Button } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useInternalSupportStore } from '@/store/internalSupportStore'
-import { formatRelativeTime } from '@/utils/formatters'
+import { formatRelativeTime } from '@/utils/helpers/formatters'
 
 export default function InternalNotificationsPage() {
   const currentUser = useAuthStore((s) => s.currentUser)

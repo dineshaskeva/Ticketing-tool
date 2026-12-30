@@ -12,13 +12,13 @@ import {
 } from 'lucide-react'
 import { Avatar, Badge, Button, Input, Modal, Select } from '@/components/ui'
 import { hashPassword } from '@/services/authService'
-import { normalizeRole } from '@/services/permissions'
+import { normalizeRole } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { usePermissionStore } from '@/store/permissionStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const MATRIX_STORAGE_KEY = 'askeva-role-matrix-v1'
 
@@ -108,7 +108,10 @@ export default function UserManagementPage() {
   const currentUser = useAuthStore((s) => s.currentUser)
   const updateCurrentUser = useAuthStore((s) => s.updateCurrentUser)
   const users = useUserStore((s) => s.users)
+  const customRoles = useUserStore((s) => s.customRoles) || []
   const createUser = useUserStore((s) => s.createUser)
+  const createCustomRole = useUserStore((s) => s.createCustomRole)
+  const deleteCustomRole = useUserStore((s) => s.deleteCustomRole)
   const updateUser = useUserStore((s) => s.updateUser)
   const toggleStatus = useUserStore((s) => s.toggleStatus)
   const toggleCompanyPermission = usePermissionStore((s) => s.toggleCompanyPermission)
@@ -123,6 +126,10 @@ export default function UserManagementPage() {
 
   // Add User Login Modal
   const [addOpen, setAddOpen] = useState(false)
+  const [roleModalOpen, setRoleModalOpen] = useState(false)
+  const [customRoleName, setCustomRoleName] = useState('')
+  const [customRoleScope, setCustomRoleScope] = useState('tenant')
+  const [customRolePerms, setCustomRolePerms] = useState({ 'tickets.manage': true })
   const [newName, setNewName] = useState('')
   const [newEmail, setNewEmail] = useState('')
   const [newPhone, setNewPhone] = useState('')
@@ -306,19 +313,24 @@ export default function UserManagementPage() {
         <div>
           <div className="text-xs text-slate-500 mb-1">
             Business <span className="mx-1.5 text-slate-300">/</span>{' '}
-            <span className="text-slate-800 font-medium">User Management</span>
+            <span className="text-slate-800 font-medium">Roles & Permissions</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            User Management
+            Roles & Permissions
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
             Portal capabilities, role permissions matrix, and user login credentials
           </p>
         </div>
 
-        <Button leftIcon={<Plus className="w-4 h-4" />} onClick={() => setAddOpen(true)}>
-          Add User Login
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" leftIcon={<ShieldCheck className="w-4 h-4" />} onClick={() => setRoleModalOpen(true)}>
+            Custom Roles ({customRoles.filter((r) => r.companyId === companyId).length})
+          </Button>
+          <Button leftIcon={<Plus className="w-4 h-4" />} onClick={() => setAddOpen(true)}>
+            Add User Login
+          </Button>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -665,6 +677,93 @@ export default function UserManagementPage() {
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* Custom Roles Modal (Tenant / Branch / Department Scope) */}
+      <Modal
+        open={roleModalOpen}
+        onClose={() => setRoleModalOpen(false)}
+        title="Custom Roles & Scoped Permissions"
+        size="lg"
+      >
+        <div className="space-y-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const res = createCustomRole({
+                companyId,
+                name: customRoleName,
+                scope: customRoleScope,
+                permissions: customRolePerms,
+              })
+              if (res?.ok) {
+                setCustomRoleName('')
+                setCustomRoleScope('tenant')
+              }
+            }}
+            className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Custom Role Name *"
+                value={customRoleName}
+                onChange={(e) => setCustomRoleName(e.target.value)}
+                placeholder="e.g., Regional Branch Lead"
+                required
+              />
+              <Select
+                label="Permission Scope"
+                value={customRoleScope}
+                onChange={(e) => setCustomRoleScope(e.target.value)}
+                options={[
+                  { value: 'tenant', label: 'Tenant-wide Scope' },
+                  { value: 'branch', label: 'Branch-level Scope' },
+                  { value: 'department', label: 'Department-level Scope' },
+                ]}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {CAPABILITIES.map((cap) => (
+                <label key={cap.key} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(customRolePerms[cap.key])}
+                    onChange={() =>
+                      setCustomRolePerms((prev) => ({ ...prev, [cap.key]: !prev[cap.key] }))
+                    }
+                    className="accent-brand-600"
+                  />
+                  <span>{cap.label}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm">Create Custom Role</Button>
+            </div>
+          </form>
+
+          <div className="space-y-2">
+            {customRoles.filter((r) => r.companyId === companyId).length === 0 ? (
+              <div className="text-xs text-slate-500 text-center py-4">
+                No custom roles created yet.
+              </div>
+            ) : (
+              customRoles
+                .filter((r) => r.companyId === companyId)
+                .map((r) => (
+                  <div key={r.id} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-bold text-slate-900">{r.name}</span>
+                      <Badge tone="sky" className="ml-2">{r.scope} scope</Badge>
+                    </div>
+                    <Button size="sm" variant="danger" onClick={() => deleteCustomRole(r.id)}>
+                      Delete
+                    </Button>
+                  </div>
+                ))
+            )}
+          </div>
+        </div>
       </Modal>
     </div>
   )

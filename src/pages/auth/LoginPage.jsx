@@ -10,8 +10,8 @@ import {
   User,
 } from 'lucide-react'
 import { Button, Input, Modal } from '@/components/ui'
-import { DEMO_PERSONAS, ROLE_HOME_ROUTES } from '@/services/permissions'
-import { resetAllDemoStorage } from '@/services/storageService'
+import { DEMO_PERSONAS, ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
+import { resetAllDemoStorage } from '@/utils/storage/storageService'
 import { useAuthStore } from '@/store/authStore'
 import { useToastStore } from '@/store/toastStore'
 

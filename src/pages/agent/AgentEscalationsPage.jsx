@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, Plus, RotateCcw } from 'lucide-react'
-import { TicketDrawer } from '@/components/tickets/TicketDrawer'
+import { TicketDrawer } from '@/components/modals/TicketDrawer'
 import { Badge, Button, EmptyState, Modal, Select, Textarea } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
-import { formatRelativeTime } from '@/utils/formatters'
+import { formatRelativeTime } from '@/utils/helpers/formatters'
 
 export default function AgentEscalationsPage() {
   const currentUser = useAuthStore((s) => s.currentUser)

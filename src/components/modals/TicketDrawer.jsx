@@ -46,8 +46,8 @@ import {
   Textarea,
 } from '@/components/ui'
 import { usePermission } from '@/hooks/usePermission'
-import { normalizeRole } from '@/services/permissions'
-import { computeSlaDeadline } from '@/utils/sla'
+import { normalizeRole } from '@/utils/domain/permissions'
+import { computeSlaDeadline } from '@/utils/domain/sla'
 import {
   canTransition,
   getAllowedNextStatuses,
@@ -60,8 +60,8 @@ import { useFinanceStore } from '@/store/financeStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { formatDateTime, formatRelativeTime } from '@/utils/formatters'
+import { cn } from '@/utils/helpers/cn'
+import { formatDateTime, formatRelativeTime } from '@/utils/helpers/formatters'
 
 const SOURCE_ICON = {
   web: Globe,

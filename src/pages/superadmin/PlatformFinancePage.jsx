@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Clock, DollarSign, Download, Eye, FileText, Plus, Search, Settings, Trash2, TrendingUp } from 'lucide-react'
-import { TaxInvoiceModal } from '@/components/common/TaxInvoiceModal'
+import { TaxInvoiceModal } from '@/components/modals/TaxInvoiceModal'
 import {
   CompanySettingsModal,
   loadCompanyProformaSettings,
@@ -12,7 +12,7 @@ import {
 import { Badge, Button } from '@/components/ui'
 import { usePlatformStore } from '@/store/platformStore'
 import { useToastStore } from '@/store/toastStore'
-import { exportToCsv, formatINR } from '@/utils/formatters'
+import { exportToCsv, formatINR } from '@/utils/helpers/formatters'
 
 const PAGE_SIZE = 6
 
@@ -335,7 +335,6 @@ export default function PlatformFinancePage() {
                 <th className="py-3.5 px-4">Amount</th>
                 <th className="py-3.5 px-4">Payment / Due Date</th>
                 <th className="py-3.5 px-4">Transaction Ref</th>
-                <th className="py-3.5 px-4">Proforma Invoice</th>
                 <th className="py-3.5 px-4">Status</th>
                 <th className="py-3.5 px-4 text-right">Action</th>
               </tr>
@@ -343,15 +342,12 @@ export default function PlatformFinancePage() {
             <tbody className="divide-y divide-slate-100 text-xs">
               {paged.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center text-slate-500">
+                  <td colSpan={8} className="py-10 text-center text-slate-500">
                     No billing records found.
                   </td>
                 </tr>
               ) : (
                 paged.map((inv) => {
-                  const linkedProforma = proformas.find(
-                    (p) => p.linkedInvoiceId === inv.id || p.customerName === inv.business
-                  )
                   return (
                   <tr key={inv.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">{inv.id}</td>
@@ -366,47 +362,6 @@ export default function PlatformFinancePage() {
                     </td>
                     <td className="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">
                       {inv.transactionRef || '—'}
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      {linkedProforma ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingProforma(linkedProforma)
-                            setProformaOpen(true)
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 border border-brand-200 font-semibold hover:bg-brand-100 cursor-pointer"
-                        >
-                          <FileText className="w-3 h-3" /> {linkedProforma.proformaNumber}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingProforma({
-                              id: `pi-${inv.id}-${Date.now()}`,
-                              linkedInvoiceId: inv.id,
-                              proformaNumber: `ASK/PI/${new Date().getFullYear()}/${String(proformas.length + 1).padStart(3, '0')}`,
-                              date: new Date().toISOString().slice(0, 10),
-                              heading: `${inv.plan.toUpperCase()} SUBSCRIPTION`,
-                              projectTenantId: inv.tenantId || '',
-                              customerName: inv.business,
-                              billingAddress: '',
-                              items: [{ description: `${inv.plan} Plan (${inv.cycle})`, amount: Number(inv.amount) || 0 }],
-                              discount: 0,
-                              taxName: 'GST',
-                              taxPercent: 0,
-                              note: inv.transactionRef ? `Ref: ${inv.transactionRef}` : '',
-                              status: 'Draft',
-                              companyOverride: { ...companySettings },
-                            })
-                            setProformaOpen(true)
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-dashed border-brand-300 text-brand-700 font-semibold hover:bg-brand-50 cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" /> Create Proforma
-                        </button>
-                      )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <Badge tone={inv.status === 'Paid' ? 'emerald' : inv.status === 'Trial' ? 'sky' : 'amber'}>

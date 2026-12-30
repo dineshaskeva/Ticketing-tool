@@ -1,16 +1,18 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import {
-  SEED_ACCOUNTS,
-  SEED_COMPANIES,
-  SEED_KB_ARTICLES,
-  SEED_USERS,
-} from '@/data/mockData'
+import { getSeedCompanies } from '@/utils/entities/companyUtils'
+import { getSeedKbArticles } from '@/utils/entities/settingsUtils'
+import { getSeedAccounts, getSeedUsers } from '@/utils/entities/userUtils'
+
+const SEED_ACCOUNTS = getSeedAccounts()
+const SEED_COMPANIES = getSeedCompanies()
+const SEED_KB_ARTICLES = getSeedKbArticles()
+const SEED_USERS = getSeedUsers()
 import { hashPassword } from '@/services/authService'
 import { checkQuota } from '@/services/entitlementService'
-import { isAgentRole, normalizeRole } from '@/services/permissions'
+import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { usePermissionStore } from '@/store/permissionStore'
-import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/store/persistStorage'
+import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/utils/storage/persistStorage'
 import { useToastStore } from '@/store/toastStore'
 
 let userSeq = 200
@@ -32,8 +34,150 @@ export const useUserStore = create(
       accounts: SEED_ACCOUNTS,
       kbArticles: SEED_KB_ARTICLES,
       developers: [],
+      branches: [],
+      customRoles: [],
 
       getCompanyById: (companyId) => get().companies.find((c) => c.id === companyId) || null,
+
+      getCompanyBranches: (companyId) =>
+        (get().branches || []).filter((b) => b.companyId === companyId),
+
+      getCompanyCustomRoles: (companyId) =>
+        (get().customRoles || []).filter((r) => r.companyId === companyId),
+
+      createBranch: ({
+        companyId,
+        name,
+        code = '',
+        city = '',
+        address = '',
+        managerIds = [],
+        departments = [],
+        isDefault = false,
+      }) => {
+        if (!companyId || !name?.trim()) {
+          return { ok: false, error: 'Branch name is required.' }
+        }
+        const existing = (get().branches || []).find(
+          (b) => b.companyId === companyId && b.name.toLowerCase() === name.trim().toLowerCase()
+        )
+        if (existing) {
+          return { ok: false, error: 'A branch with this name already exists.' }
+        }
+        const branch = {
+          id: nextUid('br', companySeq++),
+          companyId,
+          name: name.trim(),
+          code: code.trim() || name.trim().slice(0, 3).toUpperCase(),
+          city: city.trim(),
+          address: address.trim(),
+          managerIds: Array.isArray(managerIds) ? managerIds : [],
+          departments: Array.isArray(departments) ? departments : [],
+          isDefault: Boolean(isDefault),
+          status: 'active',
+          createdAt: new Date().toISOString(),
+        }
+        set((s) => ({
+          branches: [
+            ...(s.branches || []).map((b) =>
+              b.companyId === companyId && isDefault ? { ...b, isDefault: false } : b
+            ),
+            branch,
+          ],
+        }))
+        useToastStore.getState().addToast({
+          title: 'Branch created',
+          message: `${branch.name} is ready.`,
+          type: 'success',
+        })
+        return { ok: true, branch }
+      },
+
+      updateBranch: (branchId, patch) => {
+        const target = (get().branches || []).find((b) => b.id === branchId)
+        if (!target) return { ok: false, error: 'Branch not found.' }
+        set((s) => ({
+          branches: (s.branches || []).map((b) => {
+            if (b.id === branchId) return { ...b, ...patch }
+            if (patch.isDefault && b.companyId === target.companyId) {
+              return { ...b, isDefault: false }
+            }
+            return b
+          }),
+        }))
+        useToastStore.getState().addToast({
+          title: 'Branch updated',
+          message: `${patch.name || target.name} saved.`,
+          type: 'success',
+        })
+        return { ok: true }
+      },
+
+      toggleBranchStatus: (branchId) => {
+        const target = (get().branches || []).find((b) => b.id === branchId)
+        if (!target) return
+        const nextStatus = target.status === 'active' ? 'inactive' : 'active'
+        set((s) => ({
+          branches: (s.branches || []).map((b) =>
+            b.id === branchId
+              ? { ...b, status: nextStatus, isDefault: nextStatus === 'inactive' ? false : b.isDefault }
+              : b
+          ),
+        }))
+        useToastStore.getState().addToast({
+          title: nextStatus === 'active' ? 'Branch activated' : 'Branch deactivated',
+          message: `${target.name} is now ${nextStatus}. Historical tickets remain preserved.`,
+          type: 'info',
+        })
+      },
+
+      assignUserScope: (userId, { branchIds, departments, customRoleId } = {}) => {
+        set((s) => ({
+          users: s.users.map((u) =>
+            u.id === userId
+              ? {
+                  ...u,
+                  ...(branchIds !== undefined ? { branchIds } : {}),
+                  ...(departments !== undefined ? { departments } : {}),
+                  ...(customRoleId !== undefined ? { customRoleId } : {}),
+                }
+              : u
+          ),
+        }))
+        useToastStore.getState().addToast({
+          title: 'User scope updated',
+          message: 'Branch, department, and role scope saved.',
+          type: 'success',
+        })
+      },
+
+      createCustomRole: ({ companyId, name, description = '', scope = 'tenant', permissions = {} }) => {
+        if (!companyId || !name?.trim()) {
+          return { ok: false, error: 'Role name is required.' }
+        }
+        const role = {
+          id: nextUid('crole', userSeq++),
+          companyId,
+          name: name.trim(),
+          description: description.trim(),
+          scope,
+          permissions,
+          createdAt: new Date().toISOString(),
+        }
+        set((s) => ({ customRoles: [...(s.customRoles || []), role] }))
+        useToastStore.getState().addToast({
+          title: 'Custom role created',
+          message: `${role.name} (${scope} scope) saved.`,
+          type: 'success',
+        })
+        return { ok: true, role }
+      },
+
+      deleteCustomRole: (roleId) => {
+        set((s) => ({
+          customRoles: (s.customRoles || []).filter((r) => r.id !== roleId),
+        }))
+      },
 
       getCompanyUsers: (companyId, roleFilter) =>
         get().users.filter((u) => {
@@ -362,6 +506,8 @@ export const useUserStore = create(
         users: state.users,
         accounts: state.accounts,
         kbArticles: state.kbArticles,
+        branches: state.branches,
+        customRoles: state.customRoles,
       }),
     }
   )

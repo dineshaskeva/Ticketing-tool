@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Compass } from 'lucide-react'
 import { Button } from '@/components/ui'
-import { ROLE_HOME_ROUTES } from '@/services/permissions'
+import { ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 
 export default function NotFoundPage() {

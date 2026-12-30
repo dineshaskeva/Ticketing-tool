@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, Download, Search } from 'lucide-react'
-import { TicketDrawer } from '@/components/tickets/TicketDrawer'
+import { TicketDrawer } from '@/components/modals/TicketDrawer'
 import { Badge, Button, Modal, PriorityBadge, StatusBadge } from '@/components/ui'
-import { isAgentRole, normalizeRole } from '@/services/permissions'
+import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { getSlaStatus } from '@/utils/sla'
+import { cn } from '@/utils/helpers/cn'
+import { getSlaStatus } from '@/utils/domain/sla'
 
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 

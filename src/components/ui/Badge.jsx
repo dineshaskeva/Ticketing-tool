@@ -1,4 +1,4 @@
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 import { PRIORITY_LABELS, STATUS_LABELS } from '@/services/ticketService'
 
 const TONE_CLASSES = {

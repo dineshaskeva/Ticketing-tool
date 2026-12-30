@@ -23,7 +23,7 @@ import {
 } from 'recharts'
 import { getTrialStatus } from '@/services/tenantService'
 import { usePlatformStore } from '@/store/platformStore'
-import { formatINR } from '@/utils/formatters'
+import { formatINR } from '@/utils/helpers/formatters'
 
 function StatusPill({ status, isExpired }) {
   if (isExpired) {

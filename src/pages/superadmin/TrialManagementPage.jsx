@@ -3,7 +3,7 @@ import { Eye, History, MessageSquareQuote, MoreVertical, Search, ShieldCheck } f
 import { Badge, Button, Drawer, Dropdown } from '@/components/ui'
 import { getTrialStatus } from '@/services/tenantService'
 import { usePlatformStore } from '@/store/platformStore'
-import { formatDate, formatINR } from '@/utils/formatters'
+import { formatDate, formatINR } from '@/utils/helpers/formatters'
 
 const PAGE_SIZE = 6
 

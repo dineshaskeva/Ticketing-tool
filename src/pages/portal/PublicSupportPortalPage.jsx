@@ -36,8 +36,8 @@ import { useFinanceStore } from '@/store/financeStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
-import { isAgentRole, normalizeRole, ROLE_HOME_ROUTES } from '@/services/permissions'
-import { cn } from '@/utils/cn'
+import { isAgentRole, normalizeRole, ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
+import { cn } from '@/utils/helpers/cn'
 
 const SUPPORT_TOPICS = [
   {

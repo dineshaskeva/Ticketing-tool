@@ -1,11 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Bell,
   CheckCircle2,
   Clock,
   Eye,
+  FileText,
+  Mail,
+  MessageCircle,
   MessageSquareQuote,
   Rocket,
   Upload,
@@ -13,15 +17,16 @@ import {
 } from 'lucide-react'
 import { Badge, Button, Input, Modal, Select, Textarea } from '@/components/ui'
 import { getTenantEntitlements } from '@/services/entitlementService'
-import { isAgentRole, isStaffRole, normalizeRole } from '@/services/permissions'
+import { isAgentRole, isStaffRole, normalizeRole } from '@/utils/domain/permissions'
 import { getTrialStatus } from '@/services/tenantService'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
+import { useNotificationStore } from '@/store/notificationStore'
 import { DEFAULT_INTEGRATIONS, usePlatformStore } from '@/store/platformStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { formatDate, formatINR } from '@/utils/formatters'
+import { cn } from '@/utils/helpers/cn'
+import { formatDate, formatINR } from '@/utils/helpers/formatters'
 
 const COMPARE_MODULES = [
   'Kanban Board',
@@ -50,9 +55,12 @@ export default function SubscriptionPage() {
   const users = useUserStore((s) => s.users)
   const tickets = useTicketStore((s) => s.tickets)
   const getTicketSettings = useFinanceStore((s) => s.getTicketSettings)
+  const addNotification = useNotificationStore((s) => s.addNotification)
 
   const [addonIntegration, setAddonIntegration] = useState(DEFAULT_INTEGRATIONS[0]?.name || 'Gmail')
   const [addonNotes, setAddonNotes] = useState('')
+  const [showSideBySideCompare, setShowSideBySideCompare] = useState(false)
+  const [trialChannels, setTrialChannels] = useState({ inApp: true, email: true, whatsapp: true })
 
   const tenant = useMemo(
     () => tenants.find((t) => t.id === currentUser?.companyId) || null,
@@ -142,7 +150,29 @@ export default function SubscriptionPage() {
   const [txRef, setTxRef] = useState('')
   const [proofName, setProofName] = useState('')
   const [proofImageUrl, setProofImageUrl] = useState('')
+  const [proofFileSizeKb, setProofFileSizeKb] = useState(0)
   const [proofError, setProofError] = useState('')
+
+  // Change 47: Automated trial-expiry reminders at 7 days, 3 days, 1 day
+  useEffect(() => {
+    if (!tenant || !trial.isTrial || trial.isExpired) return
+    const milestones = [7, 3, 1]
+    const matched = milestones.find((d) => trial.daysRemaining <= d)
+    if (!matched) return
+    const key = `askeva-trial-rem-${tenant.id}-${matched}d`
+    try {
+      if (localStorage.getItem(key)) return
+      localStorage.setItem(key, new Date().toISOString())
+      addNotification({
+        companyId: tenant.id,
+        category: 'Subscription',
+        title: `Trial expires in ${trial.daysRemaining} day(s)`,
+        message: `Automated ${matched}-day trial expiry reminder dispatched via In-App, Email, and WhatsApp.`,
+      })
+    } catch {
+      // ignore
+    }
+  }, [tenant, trial.isTrial, trial.isExpired, trial.daysRemaining, addNotification])
 
   if (!tenant) return null
 
@@ -419,11 +449,77 @@ export default function SubscriptionPage() {
         </div>
       </div>
 
-      {/* Row 2: Compare Plans — Upgrade or Downgrade (Image 1 bottom) */}
+      {/* Row 2: Compare Plans — Upgrade or Downgrade (Image 1 bottom + Change 48 Side-by-Side) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
-        <h2 className="text-base font-bold text-slate-900">
-          Compare Plans — Upgrade or Downgrade
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-slate-900">
+            Compare Plans — Upgrade or Downgrade
+          </h2>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setShowSideBySideCompare((v) => !v)}
+          >
+            {showSideBySideCompare ? 'Hide Side-by-Side Matrix' : 'Plan Comparison View'}
+          </Button>
+        </div>
+
+        {showSideBySideCompare && (
+          <div className="rounded-xl border border-slate-200 overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                  <th className="py-2.5 px-4 font-semibold">Feature / Limit</th>
+                  {plans.map((p) => (
+                    <th key={p.id} className="py-2.5 px-4 font-semibold text-slate-900">
+                      {p.name} ({formatINR(p.monthlyPrice)}/mo)
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                <tr>
+                  <td className="py-2 px-4 font-medium text-slate-700">Agent Capacity</td>
+                  {plans.map((p) => <td key={p.id} className="py-2 px-4 font-semibold">{p.maxAgents}</td>)}
+                </tr>
+                <tr>
+                  <td className="py-2 px-4 font-medium text-slate-700">Monthly Ticket Limit</td>
+                  {plans.map((p) => <td key={p.id} className="py-2 px-4 font-semibold">{p.maxTicketsPerMonth}/mo</td>)}
+                </tr>
+                <tr>
+                  <td className="py-2 px-4 font-medium text-slate-700">Departments / Queues</td>
+                  {plans.map((p) => <td key={p.id} className="py-2 px-4 font-semibold">{p.maxDepartments} / {p.maxQueues}</td>)}
+                </tr>
+                <tr>
+                  <td className="py-2 px-4 font-medium text-slate-700">SLA Features</td>
+                  {plans.map((p) => (
+                    <td key={p.id} className="py-2 px-4">
+                      {(p.enabledModules || []).includes('SLA Escalations & Alerts') ? (
+                        <Badge tone="emerald">Included</Badge>
+                      ) : (
+                        <Badge tone="slate">Basic</Badge>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+                {COMPARE_MODULES.map((mod) => (
+                  <tr key={mod}>
+                    <td className="py-2 px-4 font-medium text-slate-700">{mod}</td>
+                    {plans.map((p) => (
+                      <td key={p.id} className="py-2 px-4">
+                        {(p.enabledModules || []).includes(mod) ? (
+                          <span className="text-emerald-700 font-semibold">Included</span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {plans.map((p) => {
             const isCurrent = !trial.isTrial && p.id === currentPlan?.id
@@ -498,6 +594,68 @@ export default function SubscriptionPage() {
           })}
         </div>
       </div>
+
+      {/* Plan Requests & Payment Verification Status Timeline (Change 49) */}
+      {myRequests.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+          <div className="text-sm font-bold text-slate-900">
+            Plan Requests &amp; Payment Verification Status
+          </div>
+          <div className="space-y-3">
+            {myRequests.map((req) => {
+              const steps = ['Submitted', 'Under Review', 'Payment Verified', req.status === 'rejected' ? 'Rejected' : 'Approved']
+              const activeIdx =
+                req.status === 'approved' || req.status === 'rejected'
+                  ? 3
+                  : req.status === 'proof_submitted'
+                  ? 2
+                  : req.status === 'invoice_sent'
+                  ? 1
+                  : 0
+              return (
+                <div key={req.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="font-bold text-slate-900">
+                      {req.requestedPlanName} ({req.cycle}) · {formatINR(req.amount || 0)}
+                    </div>
+                    <span className="text-slate-500">Submitted {formatDate(req.submittedAt)}</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {steps.map((label, idx) => {
+                      const done = idx <= activeIdx
+                      const isRejected = req.status === 'rejected' && idx === 3
+                      return (
+                        <div key={label} className="space-y-1">
+                          <div
+                            className={cn(
+                              'h-1.5 rounded-full',
+                              isRejected ? 'bg-rose-500' : done ? 'bg-[#28a735]' : 'bg-slate-200'
+                            )}
+                          />
+                          <div
+                            className={cn(
+                              'text-[11px] font-semibold',
+                              isRejected ? 'text-rose-700' : done ? 'text-slate-900' : 'text-slate-400'
+                            )}
+                          >
+                            {label}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  {(req.adminRemarks || req.notes) && (
+                    <div className="text-xs text-slate-600 bg-white rounded-lg border border-slate-200 px-3 py-2">
+                      <strong className="text-slate-800">Admin Remarks:</strong>{' '}
+                      {req.adminRemarks || req.notes}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Pending Invoices Received from Super Admin */}
       {awaitingPaymentReqs.length > 0 && (
@@ -671,40 +829,75 @@ export default function SubscriptionPage() {
         </form>
 
         {integrationRequests.filter((r) => r.tenantId === tenant?.id).length > 0 && (
-          <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
-            {integrationRequests
-              .filter((r) => r.tenantId === tenant?.id)
-              .map((r) => (
-                <div key={r.id} className="px-4 py-2.5 flex items-center justify-between">
-                  <div>
-                    <span className="font-semibold text-slate-900">{r.integrationName}</span>
-                    {r.notes && <span className="text-slate-500"> · {r.notes}</span>}
-                  </div>
-                  <Badge
-                    tone={
-                      r.status === 'approved' ? 'emerald' : r.status === 'rejected' ? 'rose' : 'amber'
-                    }
-                  >
-                    {r.status}
-                  </Badge>
-                </div>
-              ))}
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                  <th className="py-2.5 px-4 font-semibold">Requested Integration</th>
+                  <th className="py-2.5 px-4 font-semibold">Submission Date</th>
+                  <th className="py-2.5 px-4 font-semibold">Approval Status</th>
+                  <th className="py-2.5 px-4 font-semibold">Admin Remarks</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {integrationRequests
+                  .filter((r) => r.tenantId === tenant?.id)
+                  .map((r) => (
+                    <tr key={r.id}>
+                      <td className="py-2.5 px-4 font-semibold text-slate-900">{r.integrationName}</td>
+                      <td className="py-2.5 px-4 text-slate-600">
+                        {formatDate(r.createdAt || r.submittedAt || new Date().toISOString())}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <Badge
+                          tone={
+                            r.status === 'approved' ? 'emerald' : r.status === 'rejected' ? 'rose' : 'amber'
+                          }
+                        >
+                          {r.status}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-600">
+                        {r.adminRemarks || r.notes || 'Pending Super Admin review'}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
 
-      {/* Trial Feedback History */}
+      {/* Trial Feedback History + Response Tracking (Change 52) */}
       {myFeedbacks.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-2">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
           <div className="text-sm font-bold text-slate-900">Submitted Trial Feedback</div>
-          {myFeedbacks.map((f) => (
-            <div
-              key={f.id}
-              className="text-xs text-slate-700 p-3 rounded-lg bg-slate-50 border border-slate-200"
-            >
-              <strong>Rating {f.rating}/5:</strong> {f.feedback}
-            </div>
-          ))}
+          <div className="space-y-2.5">
+            {myFeedbacks.map((f) => (
+              <div
+                key={f.id}
+                className="text-xs text-slate-700 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>Rating {f.rating}/5</strong>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={f.adminReply ? 'emerald' : 'amber'}>
+                      {f.adminReply ? 'Reviewed' : 'Pending Review'}
+                    </Badge>
+                    {f.respondedAt && (
+                      <span className="text-slate-500">Responded {formatDate(f.respondedAt)}</span>
+                    )}
+                  </div>
+                </div>
+                <div>{f.feedback}</div>
+                {f.adminReply && (
+                  <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-slate-700">
+                    <strong className="text-slate-900">Admin Reply:</strong> {f.adminReply}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -1061,19 +1254,27 @@ export default function SubscriptionPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Payment Proof Screenshot / Image
+                Payment Proof File (PNG, JPG, WEBP, or PDF · Max 5 MB)
               </label>
               {proofImageUrl ? (
                 <div className="rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3 bg-slate-50">
                   <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src={proofImageUrl}
-                      alt="Payment proof"
-                      className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
-                    />
+                    {proofName.toLowerCase().endsWith('.pdf') ? (
+                      <div className="w-12 h-12 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                        <FileText className="w-5 h-5 text-rose-600" />
+                      </div>
+                    ) : (
+                      <img
+                        src={proofImageUrl}
+                        alt="Payment proof"
+                        className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
+                      />
+                    )}
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-slate-900 truncate">{proofName}</div>
-                      <div className="text-[11px] text-emerald-700">Uploaded</div>
+                      <div className="text-[11px] text-emerald-700">
+                        Validated &amp; ready ({proofFileSizeKb} KB)
+                      </div>
                     </div>
                   </div>
                   <button
@@ -1081,6 +1282,7 @@ export default function SubscriptionPage() {
                     onClick={() => {
                       setProofName('')
                       setProofImageUrl('')
+                      setProofFileSizeKb(0)
                     }}
                     aria-label="Remove payment proof"
                     className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
@@ -1091,15 +1293,26 @@ export default function SubscriptionPage() {
               ) : (
                 <label className="flex items-center justify-center gap-2 h-12 rounded-xl border border-dashed border-brand-400 bg-brand-50/30 hover:bg-brand-50/60 text-xs font-semibold text-brand-700 cursor-pointer transition-colors">
                   <Upload className="w-4 h-4" />
-                  <span>Upload Payment Proof Image (PNG, JPG, PDF)</span>
+                  <span>Upload Payment Proof (PNG, JPG, WEBP, PDF · Max 5 MB)</span>
                   <input
                     type="file"
-                    accept="image/*,.pdf"
+                    accept="image/png,image/jpeg,image/webp,application/pdf"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0]
                       if (!file) return
+                      setProofError('')
+                      const allowed = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
+                      if (!allowed.includes(file.type)) {
+                        setProofError('Invalid file format. Please upload PNG, JPG, WEBP, or PDF.')
+                        return
+                      }
+                      if (file.size > 5 * 1024 * 1024) {
+                        setProofError('File exceeds 5 MB maximum upload size.')
+                        return
+                      }
                       setProofName(file.name)
+                      setProofFileSizeKb(Math.max(1, Math.round(file.size / 1024)))
                       const reader = new FileReader()
                       reader.onload = () => setProofImageUrl(String(reader.result || ''))
                       reader.readAsDataURL(file)

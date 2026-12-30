@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { Tooltip } from '@/components/ui/Tooltip'
-import { cn } from '@/utils/cn'
-import { getSlaStatus } from '@/utils/sla'
+import { cn } from '@/utils/helpers/cn'
+import { getSlaStatus } from '@/utils/domain/sla'
 
 const SIZE_CONFIG = {
   sm: { box: 28, stroke: 3, text: 'text-[10px]' },

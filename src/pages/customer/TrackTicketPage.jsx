@@ -24,8 +24,8 @@ import {
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { formatDateTime, formatRelativeTime } from '@/utils/formatters'
+import { cn } from '@/utils/helpers/cn'
+import { formatDateTime, formatRelativeTime } from '@/utils/helpers/formatters'
 
 function normalizeTicketId(raw) {
   if (!raw) return ''

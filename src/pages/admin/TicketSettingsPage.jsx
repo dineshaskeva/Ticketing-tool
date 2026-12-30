@@ -37,7 +37,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const SETTINGS_CATALOG = {
   business_hours: {
@@ -285,18 +285,6 @@ export default function TicketSettingsPage() {
             />
           </div>
 
-          {/* Recent Section */}
-          {!q && (
-            <section className="space-y-3">
-              <h2 className="text-base font-semibold text-slate-700">Recent</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {recentItems.map((item) => (
-                  <SettingCard key={`recent-${item.key}`} item={item} onClick={openCard} />
-                ))}
-              </div>
-            </section>
-          )}
-
           {/* Categorized Sections */}
           {SECTIONS.map((sec) => {
             const items = sec.keys
@@ -407,7 +395,7 @@ export default function TicketSettingsPage() {
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <Input
                     label="Schedule Name"
                     value={bh.name}
@@ -416,6 +404,28 @@ export default function TicketSettingsPage() {
                       next[idx] = { ...bh, name: e.target.value }
                       setBhDraft(next)
                     }}
+                  />
+                  <Select
+                    label="Shift Mode"
+                    value={bh.shiftMode || 'fixed'}
+                    onChange={(e) => {
+                      const next = [...bhDraft]
+                      next[idx] = {
+                        ...bh,
+                        shiftMode: e.target.value,
+                        rotationCycle: bh.rotationCycle || 'Weekly',
+                        rotationalShifts: bh.rotationalShifts || [
+                          { name: 'Morning Shift', start: '06:00', end: '14:00' },
+                          { name: 'Afternoon Shift', start: '14:00', end: '22:00' },
+                          { name: 'Night Shift', start: '22:00', end: '06:00' },
+                        ],
+                      }
+                      setBhDraft(next)
+                    }}
+                    options={[
+                      { value: 'fixed', label: 'Standard Fixed Shift' },
+                      { value: 'rotational', label: 'Rotational Shift' },
+                    ]}
                   />
                   <Select
                     label="Timezone"
@@ -434,6 +444,67 @@ export default function TicketSettingsPage() {
                     ]}
                   />
                 </div>
+                {bh.shiftMode === 'rotational' && (
+                  <div className="p-3.5 rounded-xl bg-white border border-brand-200/80 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">
+                        Rotational Shift Schedule
+                      </span>
+                      <select
+                        value={bh.rotationCycle || 'Weekly'}
+                        onChange={(e) => {
+                          const next = [...bhDraft]
+                          next[idx] = { ...bh, rotationCycle: e.target.value }
+                          setBhDraft(next)
+                        }}
+                        className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium bg-white"
+                      >
+                        <option value="Daily">Daily Rotation</option>
+                        <option value="Weekly">Weekly Rotation</option>
+                        <option value="Bi-Weekly">Bi-Weekly Rotation</option>
+                        <option value="Monthly">Monthly Rotation</option>
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {(bh.rotationalShifts || [
+                        { name: 'Morning Shift', start: '06:00', end: '14:00' },
+                        { name: 'Afternoon Shift', start: '14:00', end: '22:00' },
+                        { name: 'Night Shift', start: '22:00', end: '06:00' },
+                      ]).map((rs, rIdx) => (
+                        <div key={rIdx} className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs">
+                          <div className="font-semibold text-slate-800">{rs.name}</div>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="time"
+                              value={rs.start}
+                              onChange={(e) => {
+                                const next = [...bhDraft]
+                                const shifts = [...(bh.rotationalShifts || [])]
+                                shifts[rIdx] = { ...rs, start: e.target.value }
+                                next[idx] = { ...bh, rotationalShifts: shifts }
+                                setBhDraft(next)
+                              }}
+                              className="px-1.5 py-1 rounded border border-slate-200 font-mono text-[11px] bg-white"
+                            />
+                            <span className="text-slate-400">&ndash;</span>
+                            <input
+                              type="time"
+                              value={rs.end}
+                              onChange={(e) => {
+                                const next = [...bhDraft]
+                                const shifts = [...(bh.rotationalShifts || [])]
+                                shifts[rIdx] = { ...rs, end: e.target.value }
+                                next[idx] = { ...bh, rotationalShifts: shifts }
+                                setBhDraft(next)
+                              }}
+                              className="px-1.5 py-1 rounded border border-slate-200 font-mono text-[11px] bg-white"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     Per-Day Shifts & Split Shifts
@@ -526,10 +597,20 @@ export default function TicketSettingsPage() {
           </div>
 
           <div className="space-y-3 pt-2 border-t border-slate-200">
-            <h3 className="text-sm font-semibold text-ink-900 flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-brand-600" />
-              Attachable Holidays
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-ink-900 flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-brand-600" />
+                Attachable Holidays
+              </h3>
+              {newHolDate && (
+                <span className="text-xs font-medium text-brand-700 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-lg">
+                  Detected Weekday:{' '}
+                  <strong>
+                    {new Date(`${newHolDate}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}
+                  </strong>
+                </span>
+              )}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <Input
                 placeholder="Holiday name..."
@@ -546,10 +627,18 @@ export default function TicketSettingsPage() {
                 leftIcon={<Plus className="w-4 h-4" />}
                 onClick={() => {
                   if (!newHolName.trim() || !newHolDate) return
+                  const weekdayShort = new Date(`${newHolDate}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
                   setHolidaysDraft([
                     ...holidaysDraft,
-                    { id: `hol-${Date.now()}`, name: newHolName.trim(), date: newHolDate },
+                    { id: `hol-${Date.now()}`, name: newHolName.trim(), date: newHolDate, weekday: weekdayShort },
                   ])
+                  setBhDraft((prev) =>
+                    prev.map((bh) =>
+                      bh.isDefault
+                        ? { ...bh, days: { ...(bh.days || {}), [weekdayShort]: [] } }
+                        : bh
+                    )
+                  )
                   setNewHolName('')
                   setNewHolDate('')
                 }}
@@ -558,11 +647,18 @@ export default function TicketSettingsPage() {
               </Button>
             </div>
             <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
-              {holidaysDraft.map((h) => (
+              {holidaysDraft.map((h) => {
+                const wd =
+                  h.weekday ||
+                  (h.date
+                    ? new Date(`${h.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
+                    : '')
+                return (
                 <div key={h.id} className="px-4 py-2.5 flex items-center justify-between text-xs">
-                  <div>
+                  <div className="flex items-center gap-2">
                     <span className="font-semibold text-ink-900">{h.name}</span>
-                    <span className="text-slate-500 ml-2 font-mono">{h.date}</span>
+                    <span className="text-slate-500 font-mono">{h.date}</span>
+                    {wd && <Badge tone="amber">{wd} &middot; Week Off</Badge>}
                   </div>
                   <button
                     type="button"
@@ -572,7 +668,8 @@ export default function TicketSettingsPage() {
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              ))}
+                )
+              })}
             </div>
           </div>
           </div>

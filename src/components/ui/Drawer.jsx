@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const SIZE_CLASSES = {
   sm: 'sm:max-w-md',

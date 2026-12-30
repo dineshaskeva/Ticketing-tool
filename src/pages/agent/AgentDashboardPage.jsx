@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, Clock, Ticket } from 'lucide-react'
-import { TicketDrawer } from '@/components/tickets/TicketDrawer'
+import { TicketDrawer } from '@/components/modals/TicketDrawer'
 import { Badge, Button, PriorityBadge, SLARing, StatusBadge } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
-import { formatRelativeTime } from '@/utils/formatters'
-import { getSlaStatus } from '@/utils/sla'
+import { formatRelativeTime } from '@/utils/helpers/formatters'
+import { getSlaStatus } from '@/utils/domain/sla'
 
 export default function AgentDashboardPage() {
   const navigate = useNavigate()

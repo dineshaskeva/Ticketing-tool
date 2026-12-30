@@ -3,7 +3,7 @@ import { LayoutList, RotateCcw, Save } from 'lucide-react'
 import { Button, Select, Toggle } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const SIDEBAR_STYLES = [
   { id: 'dark', name: 'Dark Sidebar', bg: '#0F172A', text: '#F8FAFC', desc: 'High-contrast dark navigation rail' },

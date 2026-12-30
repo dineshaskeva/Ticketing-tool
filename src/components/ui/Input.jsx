@@ -1,5 +1,5 @@
 import { forwardRef, useId } from 'react'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export const Input = forwardRef(function Input(
   { label, error, hint, leftIcon, rightSlot, className = '', id, ...props },

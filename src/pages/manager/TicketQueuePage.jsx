@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Eye, Flame, Kanban, List, MoreVertical, Plus, ShieldAlert, Sparkles, Ticket, Trash2 } from 'lucide-react'
-import { CreateTicketModal } from '@/components/tickets/CreateTicketModal'
-import { TicketDrawer } from '@/components/tickets/TicketDrawer'
+import { CreateTicketModal } from '@/components/modals/CreateTicketModal'
+import { TicketDrawer } from '@/components/modals/TicketDrawer'
 import { TicketKanbanBoard } from '@/components/tickets/TicketKanbanBoard'
 import {
   Avatar,
@@ -24,9 +24,9 @@ import { getAllowedNextStatuses, STATUS_LABELS, ticketService } from '@/services
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { formatDate, formatDateTime } from '@/utils/formatters'
-import { getSlaStatus } from '@/utils/sla'
+import { cn } from '@/utils/helpers/cn'
+import { formatDate, formatDateTime } from '@/utils/helpers/formatters'
+import { getSlaStatus } from '@/utils/domain/sla'
 
 export default function TicketQueuePage() {
   const currentUser = useAuthStore((s) => s.currentUser)

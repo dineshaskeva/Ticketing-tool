@@ -14,7 +14,7 @@ import {
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useToastStore } from '@/store/toastStore'
-import { formatDate } from '@/utils/formatters'
+import { formatDate } from '@/utils/helpers/formatters'
 
 export default function FeedbackPage() {
   const navigate = useNavigate()

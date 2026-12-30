@@ -22,7 +22,7 @@ import {
 } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
-import { exportToCsv, formatDate, formatINR } from '@/utils/formatters'
+import { exportToCsv, formatDate, formatINR } from '@/utils/helpers/formatters'
 
 export default function CompanyFinancePage() {
   const currentUser = useAuthStore((s) => s.currentUser)

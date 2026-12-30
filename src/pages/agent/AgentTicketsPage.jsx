@@ -13,14 +13,14 @@ import {
   Search,
   UserCheck,
 } from 'lucide-react'
-import { TicketDrawer } from '@/components/tickets/TicketDrawer'
+import { TicketDrawer } from '@/components/modals/TicketDrawer'
 import { Badge, PriorityBadge, StatusBadge } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { formatDate, formatRelativeTime } from '@/utils/formatters'
-import { getSlaStatus } from '@/utils/sla'
+import { cn } from '@/utils/helpers/cn'
+import { formatDate, formatRelativeTime } from '@/utils/helpers/formatters'
+import { getSlaStatus } from '@/utils/domain/sla'
 
 export default function AgentTicketsPage() {
   const [searchParams, setSearchParams] = useSearchParams()

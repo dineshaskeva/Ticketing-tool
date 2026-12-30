@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export function Tabs({
   tabs = [],

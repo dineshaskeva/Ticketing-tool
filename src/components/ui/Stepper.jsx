@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { Check } from 'lucide-react'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export function Stepper({ steps = [], currentStep = 0, className = '' }) {
   const shouldReduceMotion = useReducedMotion()

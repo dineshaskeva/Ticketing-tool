@@ -18,13 +18,13 @@ import {
 } from 'lucide-react'
 import { CustomerAiWidget } from '@/components/customer/CustomerAiWidget'
 import { Avatar, Badge, Dropdown, Modal, SkeletonCard, SkeletonTable } from '@/components/ui'
-import { NotificationBell } from '@/components/layout/NotificationBell'
-import { DEMO_PERSONAS, getRoleLabel } from '@/services/permissions'
+import { NotificationBell } from '@/components/notifications/NotificationBell'
+import { DEMO_PERSONAS, getRoleLabel } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useNotificationStore } from '@/store/notificationStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 function getGreeting() {
   const hr = new Date().getHours()

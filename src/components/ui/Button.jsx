@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { Loader2 } from 'lucide-react'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const VARIANT_CLASSES = {
   primary:

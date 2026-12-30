@@ -1,16 +1,25 @@
+import { getSeedCompanies } from '@/utils/entities/companyUtils'
 import {
-  SEED_ACCOUNTS,
-  SEED_COMPANIES,
-  SEED_COMPANY_FINANCE,
-  SEED_COMPANY_PERMISSIONS,
-  SEED_KB_ARTICLES,
-  SEED_LEADS,
-  SEED_NOTIFICATIONS,
-  SEED_PLATFORM_FINANCE,
-  SEED_USERS,
-} from '@/data/mockData'
-import { normalizeRole } from '@/services/permissions'
-import { storageService, STORAGE_KEYS } from '@/services/storageService'
+  getSeedCompanyFinance,
+  getSeedLeads,
+  getSeedPlatformFinance,
+} from '@/utils/entities/financeUtils'
+import { getSeedNotifications } from '@/utils/entities/notificationUtils'
+import { getSeedCompanyPermissions } from '@/utils/entities/permissionUtils'
+import { getSeedKbArticles } from '@/utils/entities/settingsUtils'
+import { getSeedAccounts, getSeedUsers } from '@/utils/entities/userUtils'
+
+const SEED_ACCOUNTS = getSeedAccounts()
+const SEED_COMPANIES = getSeedCompanies()
+const SEED_COMPANY_FINANCE = getSeedCompanyFinance()
+const SEED_COMPANY_PERMISSIONS = getSeedCompanyPermissions()
+const SEED_KB_ARTICLES = getSeedKbArticles()
+const SEED_LEADS = getSeedLeads()
+const SEED_NOTIFICATIONS = getSeedNotifications()
+const SEED_PLATFORM_FINANCE = getSeedPlatformFinance()
+const SEED_USERS = getSeedUsers()
+import { normalizeRole } from '@/utils/domain/permissions'
+import { storageService, STORAGE_KEYS } from '@/utils/storage/storageService'
 import { useFinanceStore } from '@/store/financeStore'
 import {
   SEED_INTERNAL_AUDIT,

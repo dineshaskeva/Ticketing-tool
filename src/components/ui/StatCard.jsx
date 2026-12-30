@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { useCountUp } from '@/hooks/useCountUp'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const TONE_ICON = {
   indigo: 'bg-brand-100 text-brand-700',

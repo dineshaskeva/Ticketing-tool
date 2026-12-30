@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { FileText, Paperclip, UploadCloud, X } from 'lucide-react'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export function FileDropzone({
   files = [],

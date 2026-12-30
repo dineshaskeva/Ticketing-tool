@@ -8,13 +8,13 @@ import {
   StarRating,
   StatCard,
 } from '@/components/ui'
-import { isAgentRole, normalizeRole } from '@/services/permissions'
+import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { PRIORITIES, STATUS_LABELS, TICKET_STATUSES } from '@/services/ticketService'
 import { useAuthStore } from '@/store/authStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { exportToCsv } from '@/utils/formatters'
-import { getSlaStatus } from '@/utils/sla'
+import { exportToCsv } from '@/utils/helpers/formatters'
+import { getSlaStatus } from '@/utils/domain/sla'
 
 export default function ReportsPage() {
   const currentUser = useAuthStore((s) => s.currentUser)

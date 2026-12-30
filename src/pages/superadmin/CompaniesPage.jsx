@@ -27,11 +27,11 @@ import {
   Modal,
   Select,
 } from '@/components/ui'
-import { isAgentRole, normalizeRole } from '@/services/permissions'
+import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { getTrialStatus } from '@/services/tenantService'
 import { usePlatformStore } from '@/store/platformStore'
 import { useUserStore } from '@/store/userStore'
-import { formatDate, formatINR } from '@/utils/formatters'
+import { formatDate, formatINR } from '@/utils/helpers/formatters'
 
 function TenantStatusBadge({ status, isExpired }) {
   if (isExpired) {

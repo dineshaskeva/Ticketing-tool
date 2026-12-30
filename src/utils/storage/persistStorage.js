@@ -1,4 +1,4 @@
-import { getSafeZustandStorage, STORAGE_KEYS } from '@/services/storageService'
+import { getSafeZustandStorage, STORAGE_KEYS } from '@/utils/storage/storageService'
 
 export { STORAGE_KEYS }
 

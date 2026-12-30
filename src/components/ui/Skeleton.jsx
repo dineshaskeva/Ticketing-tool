@@ -1,4 +1,4 @@
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export function Skeleton({ className = '' }) {
   return <div className={cn('animate-shimmer rounded-lg bg-slate-200', className)} />

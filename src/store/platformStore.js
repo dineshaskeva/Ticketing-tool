@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { SEED_COMPANIES } from '@/data/mockData'
+import { getSeedCompanies } from '@/utils/entities/companyUtils'
 import { useNotificationStore } from '@/store/notificationStore'
 import { usePermissionStore } from '@/store/permissionStore'
-import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/store/persistStorage'
+import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/utils/storage/persistStorage'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
 
@@ -105,7 +105,7 @@ export const SEED_PLANS = [
   },
 ]
 
-export const SEED_TENANTS = SEED_COMPANIES
+export const SEED_TENANTS = getSeedCompanies()
 
 export const SEED_INVOICES = [
   {
@@ -489,11 +489,12 @@ export const DEFAULT_PLATFORM_SETTINGS = {
 }
 
 export const DEFAULT_INTEGRATIONS = [
-  // Communication & Support
+  // Business Integrations — Communication & Email
   {
     id: 'int-gmail',
     name: 'Gmail',
     category: 'communication',
+    section: 'Communication & Email',
     purpose: 'Receive and reply to customer support tickets via Gmail',
     enabled: false,
     configured: false,
@@ -503,6 +504,7 @@ export const DEFAULT_INTEGRATIONS = [
     id: 'int-outlook',
     name: 'Microsoft Outlook',
     category: 'communication',
+    section: 'Communication & Email',
     purpose: 'Outlook email support for incoming and outgoing ticket threads',
     enabled: false,
     configured: false,
@@ -512,6 +514,7 @@ export const DEFAULT_INTEGRATIONS = [
     id: 'int-whatsapp',
     name: 'WhatsApp Business API',
     category: 'communication',
+    section: 'Communication & Email',
     purpose: 'Customer support messages and automated ticket notifications',
     enabled: false,
     configured: false,
@@ -521,25 +524,71 @@ export const DEFAULT_INTEGRATIONS = [
     id: 'int-sms',
     name: 'SMS Gateway',
     category: 'communication',
+    section: 'Communication & Email',
     purpose: 'Ticket updates, OTP verification, and SLA breach alerts',
     enabled: false,
     configured: false,
     config: { provider: 'MSG91 / Twilio', senderId: 'ASKEVA', route: 'Transactional' },
   },
-  // Lead Generation
+  // Business Integrations — Payment & Billing
+  {
+    id: 'int-biz-razorpay',
+    name: 'Razorpay',
+    category: 'communication',
+    section: 'Payment & Billing',
+    purpose: 'Accept customer invoice & support add-on payments via Razorpay',
+    enabled: false,
+    configured: false,
+    config: { mode: 'Test', keyId: '', webhookSecret: '' },
+  },
+  // Business Integrations — Collaboration
+  {
+    id: 'int-jira',
+    name: 'Jira',
+    category: 'communication',
+    section: 'Collaboration',
+    purpose: 'Link engineering issues and sync escalation status updates',
+    enabled: false,
+    configured: false,
+    config: { siteUrl: '', projectKey: '', apiToken: '' },
+  },
+  {
+    id: 'int-slack',
+    name: 'Slack',
+    category: 'communication',
+    section: 'Collaboration & Calendar Apps',
+    purpose: 'Real-time ticket alerts, SLA breach notifications, and channel replies',
+    enabled: false,
+    configured: false,
+    config: { workspaceUrl: '', channelName: '#support-alerts', webhookUrl: '' },
+  },
+  {
+    id: 'int-gmeet',
+    name: 'Google Meet Links',
+    category: 'communication',
+    section: 'Collaboration & Calendar Apps',
+    purpose: 'Generate instant Google Meet links for live customer troubleshooting',
+    enabled: false,
+    configured: false,
+    config: { organizerEmail: '', autoAttachToTicket: 'Yes' },
+  },
+  // Platform Integrations — ASKEVA Webs & Other Sites
   {
     id: 'int-web-lead',
     name: 'Website Lead Form',
     category: 'lead_gen',
-    purpose: 'Collect website enquiries directly into Leads Pipeline',
+    section: 'ASKEVA Webs & Other Sites',
+    purpose: 'Collect website enquiries from ASKEVA webs & other sites into Leads Pipeline',
     enabled: false,
     configured: false,
     config: { webhookUrl: 'https://api.askeva.in/webhooks/leads/web', defaultSource: 'Website' },
   },
+  // Platform Integrations — Lead Integrations
   {
     id: 'int-meta-lead',
     name: 'Meta Lead Ads',
     category: 'lead_gen',
+    section: 'Lead Integrations',
     purpose: 'Collect Facebook & Instagram campaign leads automatically',
     enabled: false,
     configured: false,
@@ -549,16 +598,18 @@ export const DEFAULT_INTEGRATIONS = [
     id: 'int-whatsapp-leads',
     name: 'WhatsApp Leads',
     category: 'lead_gen',
+    section: 'Lead Integrations',
     purpose: 'Collect WhatsApp enquiries directly into Leads Pipeline',
     enabled: false,
     configured: false,
     config: { phoneNumberId: '', verifyToken: '', defaultSource: 'WhatsApp' },
   },
-  // Payment Gateway
+  // Platform Integrations — Payment Integration
   {
     id: 'int-razorpay',
     name: 'Razorpay',
     category: 'payment',
+    section: 'Payment Integration',
     purpose: 'Subscription billing, plan upgrades, and automated payment verification',
     enabled: false,
     configured: false,
@@ -868,14 +919,45 @@ export const usePlatformStore = create(
         })
       },
 
-      assignTenantPlan: (tenantId, planId) => {
+      assignTenantPlan: (tenantId, planId, options = {}) => {
         const t = get().tenants.find((x) => x.id === tenantId)
         const p = get().plans.find((x) => x.id === planId)
         if (!t || !p) return
+        const billingCycle = options.billingCycle || t.billingCycle || 'Monthly'
+        if (options.scheduleAtRenewal) {
+          const scheduledDate = t.renewalDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+          const updated = {
+            ...t,
+            scheduledPlanId: planId,
+            scheduledPlanName: p.name,
+            scheduledDate,
+          }
+          set((s) => ({
+            tenants: s.tenants.map((x) => (x.id === tenantId ? updated : x)),
+          }))
+          syncTenantToUserStore(updated)
+          get().logAudit(
+            'Platform Super Admin',
+            'SUPER_ADMIN',
+            `Scheduled plan change to ${p.name} for ${t.name} on ${scheduledDate}`,
+            t.name
+          )
+          useToastStore.getState().addToast({
+            title: 'Plan change scheduled',
+            message: `${t.name} will switch to ${p.name} on ${scheduledDate}.`,
+            type: 'info',
+          })
+          return
+        }
+        const days = billingCycle === 'Annual' ? 365 : 30
         const updated = {
           ...t,
           planId,
           plan: p.name,
+          billingCycle,
+          scheduledPlanId: null,
+          scheduledPlanName: null,
+          scheduledDate: null,
           maxDepartments: p.maxDepartments,
           maxAgents: p.maxAgents,
           maxQueues: p.maxQueues,
@@ -884,7 +966,7 @@ export const usePlatformStore = create(
           maxMessagesPerMonth: p.maxMessagesPerMonth,
           status: t.status === 'trial' ? 'active' : t.status,
           subscriptionStartedAt: t.subscriptionStartedAt || new Date().toISOString(),
-          renewalDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+          renewalDate: new Date(Date.now() + days * 86400000).toISOString().slice(0, 10),
         }
         set((s) => ({
           tenants: s.tenants.map((x) => (x.id === tenantId ? updated : x)),
@@ -1123,6 +1205,28 @@ export const usePlatformStore = create(
           message: `${plan.name} is now ${nextStatus}.`,
           type: 'info',
         })
+      },
+
+      deletePlan: (planId) => {
+        const plan = get().plans.find((p) => p.id === planId)
+        if (!plan) return { ok: false, error: 'Plan not found.' }
+        const inUse = get().tenants.some((t) => t.planId === planId)
+        if (inUse) {
+          useToastStore.getState().addToast({
+            title: 'Cannot delete plan',
+            message: `${plan.name} is currently assigned to active or trial businesses.`,
+            type: 'error',
+          })
+          return { ok: false, error: 'Plan in use.' }
+        }
+        set((s) => ({ plans: s.plans.filter((p) => p.id !== planId) }))
+        get().logAudit('Platform Super Admin', 'SUPER_ADMIN', `Deleted inactive plan ${plan.name}`, 'Subscription Plans')
+        useToastStore.getState().addToast({
+          title: 'Plan deleted',
+          message: `${plan.name} has been removed.`,
+          type: 'info',
+        })
+        return { ok: true }
       },
 
       generateAndSendPlanInvoice: (reqId, proformaData = {}) => {
@@ -1889,7 +1993,7 @@ export const usePlatformStore = create(
     }),
     {
       name: STORAGE_KEYS.TENANTS,
-      version: 8,
+      version: 10,
       migrate: (persisted, version) => {
         if (version < 5 || !Array.isArray(persisted?.tenants)) {
           return {
@@ -1932,6 +2036,22 @@ export const usePlatformStore = create(
           const existingIndustries = Array.isArray(next.industries) ? next.industries : []
           const merged = Array.from(new Set([...existingIndustries, ...SEED_DEPARTMENTS]))
           next = { ...next, industries: merged }
+        }
+        if (version < 9) {
+          const existingInts = Array.isArray(next.integrations) ? next.integrations : []
+          const byId = new Map(existingInts.map((i) => [i.id, i]))
+          const mergedInts = DEFAULT_INTEGRATIONS.map((seed) =>
+            byId.has(seed.id) ? { ...seed, ...byId.get(seed.id), section: seed.section } : seed
+          )
+          existingInts.forEach((i) => {
+            if (!mergedInts.some((m) => m.id === i.id)) mergedInts.push(i)
+          })
+          next = { ...next, integrations: mergedInts }
+        }
+        if (version < 10) {
+          const removedIds = new Set(['int-gcal', 'int-teams'])
+          const currentInts = Array.isArray(next.integrations) ? next.integrations : DEFAULT_INTEGRATIONS
+          next = { ...next, integrations: currentInts.filter((i) => !removedIds.has(i.id)) }
         }
         return next
       },

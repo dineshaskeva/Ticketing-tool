@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react'
-import { AlertCircle, AlertTriangle, CheckCircle2, Search } from 'lucide-react'
-import { Badge } from '@/components/ui'
-import { isAgentRole, normalizeRole } from '@/services/permissions'
+import { useNavigate } from 'react-router-dom'
+import { AlertCircle, ArrowLeftRight, Eye, MoreVertical, Search } from 'lucide-react'
+import { Dropdown } from '@/components/ui'
+import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { getTrialStatus } from '@/services/tenantService'
 import { usePlatformStore } from '@/store/platformStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export default function UsageMonitoringPage() {
+  const navigate = useNavigate()
   const tenants = usePlatformStore((s) => s.tenants)
   const plans = usePlatformStore((s) => s.plans)
   const users = useUserStore((s) => s.users)
@@ -32,11 +34,20 @@ export default function UsageMonitoringPage() {
       const tenantTicketsCount = tickets.filter((tk) => tk.companyId === t.id).length
       const maxTicketsPerMonth = plan?.maxTicketsPerMonth || t.maxTicketsPerMonth || 1000
       const maxAgents = plan?.maxAgents || t.maxAgents || 15
+      const maxDepts = plan?.maxDepartments || t.maxDepartments || 5
+      const maxQueues = plan?.maxQueues || t.maxQueues || 5
+      const deptsUsed = t.departmentsUsed || 0
+      const queuesUsed = t.queuesUsed || 0
+
+      const messagesSent = t.messagesSent || 0
+      const maxMessagesPerMonth = plan?.maxMessagesPerMonth || t.maxMessagesPerMonth || 5000
 
       const ticketPct = Math.round((tenantTicketsCount / Math.max(1, maxTicketsPerMonth)) * 100)
+      const msgPct = Math.round((messagesSent / Math.max(1, maxMessagesPerMonth)) * 100)
+      const maxPct = Math.max(ticketPct, msgPct)
 
       const alertState =
-        ticketPct >= 100 ? 'Quota Exceeded' : ticketPct >= 80 ? 'Near Limit' : 'Healthy'
+        maxPct >= 100 ? 'Quota Exceeded' : maxPct >= 80 ? 'Near Limit (≥80%)' : 'Healthy'
 
       return {
         t,
@@ -46,10 +57,17 @@ export default function UsageMonitoringPage() {
         agents,
         managers,
         customers,
+        deptsUsed,
+        maxDepts,
+        queuesUsed,
+        maxQueues,
         tenantTicketsCount,
         maxTicketsPerMonth,
+        messagesSent,
+        maxMessagesPerMonth,
         maxAgents,
-        quotaPct: Math.min(100, ticketPct),
+        ticketPct: Math.min(100, ticketPct),
+        msgPct: Math.min(100, msgPct),
         alertState,
       }
     })
@@ -138,7 +156,7 @@ export default function UsageMonitoringPage() {
           >
             <option value="all">All Quota States</option>
             <option value="Healthy">Healthy</option>
-            <option value="Near Limit">Near Limit (&ge;80%)</option>
+            <option value="Near Limit (≥80%)">Near Limit (&ge;80%)</option>
             <option value="Quota Exceeded">Quota Exceeded</option>
           </select>
         </div>
@@ -148,16 +166,17 @@ export default function UsageMonitoringPage() {
             <thead>
               <tr className="askeva-table-head text-xs font-semibold text-slate-700 border-b border-slate-200">
                 <th className="py-3.5 px-4">Business</th>
-                <th className="py-3.5 px-4">Plan</th>
-                <th className="py-3.5 px-4">Customers / Agents / Managers</th>
-                <th className="py-3.5 px-4">Tickets (Plan-wise)</th>
-                <th className="py-3.5 px-4 min-w-[200px]">Quota Limit</th>
+                <th className="py-3.5 px-4">Depts / Agents / Queues</th>
+                <th className="py-3.5 px-4 min-w-[190px]">Monthly Tickets (Live)</th>
+                <th className="py-3.5 px-4 min-w-[190px]">Messaging Quota (Live)</th>
+                <th className="py-3.5 px-4">Alert State</th>
+                <th className="py-3.5 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-500">
+                  <td colSpan={6} className="py-10 text-center text-slate-500">
                     No {activeTab} records match your filters.
                   </td>
                 </tr>
@@ -166,60 +185,105 @@ export default function UsageMonitoringPage() {
                   <tr key={r.t.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-4 px-4">
                       <div className="font-semibold text-slate-900 text-sm">{r.t.name}</div>
-                    </td>
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      {r.isTrialAccount ? (
-                        <Badge tone="sky">
-                          14-Day Trial ({r.trial.daysRemaining}d left)
-                        </Badge>
-                      ) : (
-                        <Badge tone="emerald">{r.plan?.name || r.t.plan}</Badge>
-                      )}
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {r.isTrialAccount
+                          ? `14-Day Trial (${r.trial.daysRemaining}d left)`
+                          : `${r.plan?.name || r.t.plan} Plan`}
+                      </div>
                     </td>
                     <td className="py-4 px-4 text-slate-700 whitespace-nowrap">
-                      <strong>{r.customers}</strong> Customers · <strong>{r.agents}</strong> Agents ·{' '}
-                      <strong>{r.managers}</strong> Manager
-                    </td>
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <span className="font-semibold text-slate-900">
-                        {r.tenantTicketsCount}
-                      </span>{' '}
-                      <span className="text-slate-500">/ {r.maxTicketsPerMonth}</span>
+                      <div>
+                        <strong>{r.deptsUsed}/{r.maxDepts}</strong> depts · <strong>{r.agents}/{r.maxAgents}</strong> agents
+                      </div>
+                      <div className="text-slate-500 mt-0.5">
+                        <strong>{r.queuesUsed}/{r.maxQueues}</strong> queues · <strong>{r.customers}</strong> customers
+                      </div>
                     </td>
                     <td className="py-4 px-4">
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-700">
-                            {r.tenantTicketsCount}/{r.maxTicketsPerMonth} tickets ({r.quotaPct}%)
-                          </span>
-                          <Badge
-                            tone={
-                              r.alertState === 'Quota Exceeded'
-                                ? 'rose'
-                                : r.alertState === 'Near Limit'
-                                ? 'amber'
-                                : 'emerald'
-                            }
-                          >
-                            {r.alertState === 'Healthy' && <CheckCircle2 className="w-3 h-3 mr-1 inline" />}
-                            {r.alertState === 'Near Limit' && <AlertTriangle className="w-3 h-3 mr-1 inline" />}
-                            {r.alertState === 'Quota Exceeded' && <AlertCircle className="w-3 h-3 mr-1 inline" />}
-                            {r.alertState}
-                          </Badge>
+                        <div className="font-semibold text-slate-800">
+                          {r.tenantTicketsCount.toLocaleString()} / {r.maxTicketsPerMonth.toLocaleString()}
                         </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${
-                              r.quotaPct >= 100
-                                ? 'bg-rose-500'
-                                : r.quotaPct >= 80
-                                ? 'bg-amber-500'
-                                : 'bg-brand-600'
-                            }`}
-                            style={{ width: `${Math.max(4, r.quotaPct)}%` }}
-                          />
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                r.ticketPct >= 100
+                                  ? 'bg-rose-500'
+                                  : r.ticketPct >= 80
+                                  ? 'bg-amber-500'
+                                  : 'bg-brand-600'
+                              }`}
+                              style={{ width: `${r.ticketPct}%` }}
+                            />
+                          </div>
+                          <span className="text-[11px] font-medium text-slate-500 w-8 text-right">
+                            {r.ticketPct}%
+                          </span>
                         </div>
                       </div>
+                    </td>
+                    <td className="py-4 px-4">
+                      <div className="space-y-1.5">
+                        <div className="font-semibold text-slate-800">
+                          {r.messagesSent.toLocaleString()} / {r.maxMessagesPerMonth.toLocaleString()}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                r.msgPct >= 100
+                                  ? 'bg-rose-500'
+                                  : r.msgPct >= 80
+                                  ? 'bg-amber-500'
+                                  : 'bg-brand-600'
+                              }`}
+                              style={{ width: `${r.msgPct}%` }}
+                            />
+                          </div>
+                          <span className="text-[11px] font-medium text-slate-500 w-8 text-right">
+                            {r.msgPct}%
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <span
+                        className={cn(
+                          'inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold',
+                          r.alertState === 'Quota Exceeded'
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : r.alertState === 'Near Limit (≥80%)'
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                            : 'bg-lime-50 text-emerald-700 border border-emerald-200/70'
+                        )}
+                      >
+                        {r.alertState}
+                      </span>
+                    </td>
+                    <td className="py-4 px-4 text-right whitespace-nowrap">
+                      <Dropdown
+                        trigger={
+                          <button
+                            type="button"
+                            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 cursor-pointer"
+                          >
+                            <MoreVertical className="w-4 h-4" />
+                          </button>
+                        }
+                        items={[
+                          {
+                            label: 'View Business Details',
+                            icon: <Eye className="w-4 h-4" />,
+                            onClick: () => navigate(`/superadmin/companies?tenant=${r.t.id}`),
+                          },
+                          {
+                            label: 'Manage Subscription',
+                            icon: <ArrowLeftRight className="w-4 h-4" />,
+                            onClick: () => navigate('/superadmin/subscriptions'),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

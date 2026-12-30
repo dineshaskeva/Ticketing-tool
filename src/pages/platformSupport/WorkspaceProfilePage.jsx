@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Avatar, Badge, Button, Input } from '@/components/ui'
-import { getRoleLabel } from '@/services/permissions'
+import { getRoleLabel } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'

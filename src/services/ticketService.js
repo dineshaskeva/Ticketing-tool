@@ -1,5 +1,5 @@
-import { isAgentRole, normalizeRole } from '@/services/permissions'
-import { SLA_HOURS, computeSlaDeadline } from '@/utils/sla'
+import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
+import { SLA_HOURS, computeSlaDeadline } from '@/utils/domain/sla'
 
 /**
  * Priority-to-agent-tier routing map (single source of truth).
@@ -175,13 +175,21 @@ export function getTransitionError(role, from, to) {
 /**
  * Compute open ticket load per active agent in a company (excluding On Hold & Closed from active load).
  */
-export function getAgentLoads(users, tickets, companyId, { tierFilter = null, onlyAvailable = false } = {}) {
+export function getAgentLoads(
+  users,
+  tickets,
+  companyId,
+  { tierFilter = null, onlyAvailable = false, branchId = null, department = '' } = {}
+) {
   const activeAgents = users.filter((u) => {
     const canonical = normalizeRole(u.role, u.tier)
     if (u.companyId !== companyId || !isAgentRole(canonical) || u.status !== 'active') return false
     const agentTier = u.tier || (canonical === 'L1_AGENT' ? 'L1' : 'L2')
     if (tierFilter && agentTier !== tierFilter) return false
     if (onlyAvailable && (u.availability || 'online') !== 'online') return false
+    if (branchId && Array.isArray(u.branchIds) && u.branchIds.length > 0 && !u.branchIds.includes(branchId)) {
+      return false
+    }
     return true
   })
 
@@ -193,21 +201,31 @@ export function getAgentLoads(users, tickets, companyId, { tierFilter = null, on
           (t.ownerAgentId === agent.id || t.assigneeId === agent.id) &&
           !['resolved', 'closed', 'on_hold'].includes(t.status)
       ).length
-      return { agent, openCount }
+      const deptMatch =
+        department && Array.isArray(agent.departments) && agent.departments.length > 0
+          ? agent.departments.includes(department)
+          : true
+      return { agent, openCount, deptMatch }
     })
-    .sort((a, b) => a.openCount - b.openCount)
+    .sort((a, b) => {
+      if (a.deptMatch !== b.deptMatch) return a.deptMatch ? -1 : 1
+      return a.openCount - b.openCount
+    })
 }
 
 /**
- * Route a ticket using PRIORITY_TIER ({ critical: 'L1', high: 'L1', medium: 'L2', low: 'L2' })
- * to the least-loaded available (online) agent within capacity.
- * If nobody is free, leaves it in queue (`new`) and alerts Manager.
+ * Flexible Ticket Routing:
+ * 1. Branch-scoped + Department-preferred eligible agents
+ * 2. Respects PRIORITY_TIER and capacityLimit
+ * 3. Keeps unassigned when manual or no eligible agent exists
  */
 export function routeTicket({
   priority,
   companyId,
   users,
   tickets,
+  branchId = null,
+  department = '',
   priorityTierMap = PRIORITY_TIER,
   capacityLimit = 6,
   autoAssign = true,
@@ -218,12 +236,14 @@ export function routeTicket({
     const candidates = getAgentLoads(users, tickets, companyId, {
       tierFilter: targetTier,
       onlyAvailable: true,
+      branchId,
+      department,
     }).filter((entry) => entry.openCount < capacityLimit)
 
     if (candidates.length > 0) {
       const chosen = candidates[0].agent
       return {
-        queue: `tier_${targetTier}`,
+        queue: branchId ? `branch_${branchId}_tier_${targetTier}` : `tier_${targetTier}`,
         targetTier,
         assigneeId: chosen.id,
         ownerAgentId: chosen.id,
@@ -235,7 +255,7 @@ export function routeTicket({
   }
 
   return {
-    queue: 'manager_queue',
+    queue: branchId ? `branch_${branchId}_manager_queue` : 'manager_queue',
     targetTier,
     assigneeId: null,
     ownerAgentId: null,

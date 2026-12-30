@@ -1,4 +1,4 @@
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const PALETTE = [
   'bg-brand-100 text-brand-700',

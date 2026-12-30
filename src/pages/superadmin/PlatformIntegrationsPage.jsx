@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Globe,
+  Layers,
   Lock,
   Mail,
   MessageSquare,
@@ -15,14 +16,15 @@ import {
   Settings2,
   Smartphone,
   Target,
+  Video,
 } from 'lucide-react'
 import { Button, Input, Modal, Select, Toggle } from '@/components/ui'
 import { getTenantEntitlements } from '@/services/entitlementService'
-import { normalizeRole } from '@/services/permissions'
+import { normalizeRole } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { DEFAULT_INTEGRATIONS, usePlatformStore } from '@/store/platformStore'
 import { useToastStore } from '@/store/toastStore'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 const CATEGORY_META = {
   communication: { label: 'Communication & Support', subtitle: 'Messaging & Email Dispatch' },
@@ -35,6 +37,10 @@ const ICON_MAP = {
   'int-outlook': Mail,
   'int-whatsapp': MessageSquare,
   'int-sms': Smartphone,
+  'int-biz-razorpay': CreditCard,
+  'int-jira': Layers,
+  'int-slack': MessageSquare,
+  'int-gmeet': Video,
   'int-web-lead': Globe,
   'int-meta-lead': Target,
   'int-whatsapp-leads': MessageSquare,
@@ -46,6 +52,10 @@ const DEFAULT_TAGS = {
   'int-outlook': ['Microsoft Graph', 'Shared Mailbox', 'OAuth'],
   'int-whatsapp': ['Meta / Gupshup / WATI', 'Template Messaging', 'Webhook Verify'],
   'int-sms': ['OTP & SLA Alerts', 'DLT Templates', 'Transactional'],
+  'int-biz-razorpay': ['Test / Live Modes', 'Invoice Payments', 'Auto-Capture'],
+  'int-jira': ['Issue Sync', 'Escalation Link', 'Webhook'],
+  'int-slack': ['Channel Alerts', 'SLA Notifications', 'Slash Cmds'],
+  'int-gmeet': ['Instant Meet', 'Ticket Call', 'Auto-Attach'],
   'int-web-lead': ['REST Webhook', 'Spam Filter', 'Auto-Source'],
   'int-meta-lead': ['Facebook & IG', 'Instant Sync', 'Lead Ads'],
   'int-whatsapp-leads': ['WhatsApp Cloud', 'Lead Capture', 'Auto-Source'],
@@ -154,17 +164,20 @@ export default function PlatformIntegrationsPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return integrations.filter((item) => {
-      if (categoryTab !== 'all' && item.category !== categoryTab) return false
+      if (!isBusinessOwner) {
+        if (categoryTab === 'all' && item.category === 'communication') return false
+        if (categoryTab !== 'all' && item.category !== categoryTab) return false
+      }
       if (!q) return true
       return (
         item.name.toLowerCase().includes(q) ||
         item.purpose.toLowerCase().includes(q)
       )
     })
-  }, [integrations, categoryTab, search])
+  }, [integrations, categoryTab, search, isBusinessOwner])
 
   const counts = useMemo(() => ({
-    all: integrations.length,
+    all: integrations.filter((i) => i.category !== 'communication').length,
     communication: integrations.filter((i) => i.category === 'communication').length,
   }), [integrations])
 
@@ -292,7 +305,7 @@ export default function PlatformIntegrationsPage() {
       {!isBusinessOwner && (
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
           {[
-            { key: 'all', label: `All Integrations (${counts.all})` },
+            { key: 'all', label: `Integrations (${counts.all})` },
             { key: 'communication', label: `Business Integrations (${counts.communication})` },
           ].map((tab) => (
             <button
@@ -312,117 +325,150 @@ export default function PlatformIntegrationsPage() {
         </div>
       )}
 
-      {/* Integration Cards (Image 6 style) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {filtered.map((item) => {
-          const Icon = ICON_MAP[item.id] || Plug
-          const catMeta = CATEGORY_META[item.category] || { label: item.category, subtitle: 'Integration' }
-          const tags = Array.isArray(item.tags) && item.tags.length > 0
-            ? item.tags
-            : DEFAULT_TAGS[item.id] || [catMeta.label]
-          const modeSuffix = item.id === 'int-razorpay' && item.config?.mode ? ` (${item.config.mode})` : ''
+      {/* Sectioned Integration Cards (Heading + Card layout) */}
+      <div className="space-y-7">
+        {(() => {
+          const grouped = []
+          const seen = new Map()
+          filtered.forEach((item) => {
+            const secTitle =
+              item.section ||
+              (item.category === 'communication'
+                ? 'Business Integrations'
+                : item.category === 'payment'
+                ? 'Payment Integration'
+                : 'ASKEVA Webs & Other Sites')
+            if (!seen.has(secTitle)) {
+              const bucket = { title: secTitle, items: [] }
+              seen.set(secTitle, bucket)
+              grouped.push(bucket)
+            }
+            seen.get(secTitle).items.push(item)
+          })
 
-          return (
-            <div
-              key={item.id}
-              className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col justify-between gap-4 hover:border-brand-300 transition-colors"
-            >
-              <div className="space-y-3.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-700 border border-brand-200/70 flex items-center justify-center shrink-0">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">{item.name}</h3>
-                      <div className="text-[11px] text-slate-500">
-                        {item.subtitle || catMeta.subtitle}
+          if (grouped.length === 0) {
+            return (
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-sm text-slate-500">
+                No integrations match your search.
+              </div>
+            )
+          }
+
+          return grouped.map((section) => (
+            <div key={section.title} className="space-y-3">
+              <h2 className="text-lg font-bold text-slate-900 tracking-tight">{section.title}</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                {section.items.map((item) => {
+                  const Icon = ICON_MAP[item.id] || Plug
+                  const catMeta = CATEGORY_META[item.category] || { label: item.category, subtitle: 'Integration' }
+                  const tags = Array.isArray(item.tags) && item.tags.length > 0
+                    ? item.tags
+                    : DEFAULT_TAGS[item.id] || [catMeta.label]
+                  const modeSuffix =
+                    (item.id === 'int-razorpay' || item.id === 'int-biz-razorpay') && item.config?.mode
+                      ? ` (${item.config.mode})`
+                      : ''
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="h-full bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 flex flex-col justify-between gap-3 hover:border-brand-300 transition-colors"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-brand-50 text-brand-700 border border-brand-200/70 flex items-center justify-center shrink-0">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="text-sm font-bold text-slate-900 truncate">{item.name}</h3>
+                              <div className="text-[11px] text-slate-500 truncate">
+                                {item.subtitle || catMeta.subtitle}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {!isIntegrationAllowed(item) ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-semibold text-[11px]">
+                                <Lock className="w-3 h-3" /> Upgrade
+                              </span>
+                            ) : item.enabled && item.configured ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">
+                                <CheckCircle2 className="w-3 h-3" /> Active{modeSuffix}
+                              </span>
+                            ) : item.enabled ? (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold text-[11px]">
+                                Setup Required
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-50 text-slate-600 border border-slate-200 font-medium text-[11px]">
+                                Not Connected
+                              </span>
+                            )}
+                            <Toggle
+                              checked={Boolean(item.enabled) && isIntegrationAllowed(item)}
+                              disabled={!isIntegrationAllowed(item)}
+                              onChange={() => {
+                                if (!isIntegrationAllowed(item)) {
+                                  addToast({
+                                    title: 'Upgrade required',
+                                    message: `${item.name} is not included in your current subscription plan.`,
+                                    type: 'warning',
+                                  })
+                                  return
+                                }
+                                toggleIntegration(item.id)
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-slate-600 leading-relaxed">{item.purpose}</p>
+
+                        <div className="flex flex-wrap gap-1.5">
+                          {tags.map((tg) => (
+                            <span
+                              key={tg}
+                              className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-700"
+                            >
+                              {tg}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2.5">
+                        <Button
+                          size="sm"
+                          leftIcon={<Settings2 className="w-3.5 h-3.5" />}
+                          onClick={() => openConfigure(item)}
+                        >
+                          Configure
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<Send className="w-3.5 h-3.5" />}
+                          onClick={() =>
+                            addToast({
+                              title: `${item.name} test ${item.enabled ? 'passed' : 'simulated'}`,
+                              message: item.enabled
+                                ? 'Connection verified (200 OK).'
+                                : 'Enable and configure credentials to run a live test.',
+                              type: item.enabled ? 'success' : 'info',
+                            })
+                          }
+                        >
+                          Test
+                        </Button>
                       </div>
                     </div>
-                  </div>
-                  <Toggle
-                    checked={Boolean(item.enabled) && isIntegrationAllowed(item)}
-                    disabled={!isIntegrationAllowed(item)}
-                    onChange={() => {
-                      if (!isIntegrationAllowed(item)) {
-                        addToast({
-                          title: 'Upgrade required',
-                          message: `${item.name} is not included in your current subscription plan.`,
-                          type: 'warning',
-                        })
-                        return
-                      }
-                      toggleIntegration(item.id)
-                    }}
-                  />
-                </div>
-
-                <p className="text-xs text-slate-600 leading-relaxed">{item.purpose}</p>
-
-                {/* Status Box */}
-                <div className="rounded-xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 flex items-center justify-between text-xs">
-                  <span className="text-slate-500 font-medium">Status</span>
-                  {!isIntegrationAllowed(item) ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-semibold text-[11px]">
-                      <Lock className="w-3 h-3" /> Plan Upgrade Required
-                    </span>
-                  ) : item.enabled && item.configured ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">
-                      <CheckCircle2 className="w-3 h-3" /> Active{modeSuffix}
-                    </span>
-                  ) : item.enabled ? (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold text-[11px]">
-                      Setup Required
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 font-medium text-[11px]">
-                      Not Connected
-                    </span>
-                  )}
-                </div>
-
-                {/* Capability Tags */}
-                <div className="flex flex-wrap gap-1.5">
-                  {tags.map((tg) => (
-                    <span
-                      key={tg}
-                      className="px-2.5 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-700"
-                    >
-                      {tg}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-2 flex items-center justify-between gap-2.5">
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  leftIcon={<Settings2 className="w-3.5 h-3.5" />}
-                  onClick={() => openConfigure(item)}
-                >
-                  Configure
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  leftIcon={<Send className="w-3.5 h-3.5" />}
-                  onClick={() =>
-                    addToast({
-                      title: `${item.name} test ${item.enabled ? 'passed' : 'simulated'}`,
-                      message: item.enabled
-                        ? 'Connection verified (200 OK).'
-                        : 'Enable and configure credentials to run a live test.',
-                      type: item.enabled ? 'success' : 'info',
-                    })
-                  }
-                >
-                  Test
-                </Button>
+                  )
+                })}
               </div>
             </div>
-          )
-        })}
+          ))
+        })()}
       </div>
 
       {/* Configure Modal (Images 4 & 5 style) */}

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, Copy, MailCheck, Plus, Search } from 'lucide-react'
-import { TicketForm } from '@/components/tickets/TicketForm'
+import { TicketForm } from '@/components/forms/TicketForm'
 import { Badge, Button, ConfettiCheck, PriorityBadge } from '@/components/ui'
 import { useToastStore } from '@/store/toastStore'
-import { SLA_LABEL } from '@/utils/sla'
+import { SLA_LABEL } from '@/utils/domain/sla'
 
 export default function RaiseTicketPage() {
   const navigate = useNavigate()

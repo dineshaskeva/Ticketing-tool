@@ -4,7 +4,7 @@ import { Badge, Button, Modal, Select, Textarea } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useInternalSupportStore } from '@/store/internalSupportStore'
 import { useUserStore } from '@/store/userStore'
-import { formatRelativeTime } from '@/utils/formatters'
+import { formatRelativeTime } from '@/utils/helpers/formatters'
 
 export default function InternalEscalationsPage() {
   const currentUser = useAuthStore((s) => s.currentUser)

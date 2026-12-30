@@ -331,7 +331,7 @@ export function CompanySettingsModal({ open, onClose, settings, onSave }) {
         </div>
       }
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 max-h-[70vh]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 max-h-[72vh] overflow-hidden">
         {/* Left Form */}
         <div className="lg:col-span-6 overflow-y-auto pr-2 space-y-5 max-h-[68vh]">
           <div className="space-y-3">
@@ -482,8 +482,10 @@ export function CompanySettingsModal({ open, onClose, settings, onSave }) {
         </div>
 
         {/* Right Live Preview */}
-        <div className="lg:col-span-6 overflow-auto bg-slate-100 rounded-xl p-3 max-h-[68vh]">
-          <ProformaPreviewSheet doc={sampleDoc} company={draft} />
+        <div className="lg:col-span-6 min-w-0 overflow-y-auto overflow-x-hidden bg-slate-100 rounded-xl p-3 max-h-[68vh]">
+          <div className="w-full min-w-0 [&_table]:table-fixed [&_table]:w-full [&_td]:break-words [&_th]:break-words">
+            <ProformaPreviewSheet doc={sampleDoc} company={draft} />
+          </div>
         </div>
       </div>
     </Modal>

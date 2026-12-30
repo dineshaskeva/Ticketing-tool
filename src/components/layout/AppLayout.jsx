@@ -43,18 +43,18 @@ import {
   X,
 } from 'lucide-react'
 import { Avatar, Badge, Button, Dropdown, Modal, SkeletonCard, SkeletonTable } from '@/components/ui'
-import { NotificationBell } from '@/components/layout/NotificationBell'
+import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { usePermission } from '@/hooks/usePermission'
 import { hasFeatureEntitlement } from '@/services/entitlementService'
-import { DEMO_PERSONAS, getRoleLabel, isAgentRole, isInternalSupportRole, isStaffRole, normalizeRole } from '@/services/permissions'
+import { DEMO_PERSONAS, getRoleLabel, isAgentRole, isInternalSupportRole, isStaffRole, normalizeRole } from '@/utils/domain/permissions'
 import { useAuthStore } from '@/store/authStore'
 import { useFinanceStore } from '@/store/financeStore'
 import { useNotificationStore } from '@/store/notificationStore'
 import { usePlatformStore } from '@/store/platformStore'
 import { useTicketStore } from '@/store/ticketStore'
 import { useUserStore } from '@/store/userStore'
-import { cn } from '@/utils/cn'
-import { getSlaStatus } from '@/utils/sla'
+import { cn } from '@/utils/helpers/cn'
+import { getSlaStatus } from '@/utils/domain/sla'
 
 function buildNavItems({ role, companyId, can, queueCount, approvalCount, unreadNotifCount }) {
   const canonical = normalizeRole(role)
@@ -143,13 +143,15 @@ function buildNavItems({ role, companyId, can, queueCount, approvalCount, unread
         ],
       },
       { header: 'ADMINISTRATOR' },
+      { to: '/owner/branches', label: 'Branches', icon: Store },
       { to: '/owner/integrations', label: 'Integrations', icon: Plug },
       { to: '/owner/business-settings', label: 'Business Settings', icon: Settings },
-      { to: '/owner/users', label: 'User Management', icon: ShieldCheck },
+      { to: '/owner/users', label: 'Roles & Permissions', icon: ShieldCheck },
       { to: '/owner/team', label: 'Team Management', icon: Users },
       { to: '/owner/subscription', label: 'Subscription & Trial', icon: CreditCard },
       { to: '/owner/help', label: 'ASKEVA Support', icon: HelpCircle },
       { to: '/owner/notifications', label: 'Notifications', icon: Bell, badge: unreadNotifCount },
+      { to: '/owner/templates', label: 'Templates', icon: FileText },
       can('audit.view') && { to: '/owner/audit', label: 'Activity History', icon: FileText },
     ].filter(Boolean)
   }
@@ -657,7 +659,7 @@ export function AppLayout() {
                     type="button"
                     onClick={() => toggleGroup(item.id)}
                     className={cn(
-                      'w-full flex items-center justify-between px-3 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer',
+                      'w-full flex items-center justify-between px-3 py-2 rounded-xl text-[11.5px] font-semibold uppercase tracking-wider transition-colors cursor-pointer',
                       hasActiveChild ? 'text-white bg-white/10' : 'text-white/75 hover:text-white hover:bg-white/10',
                       !isMobile && 'hidden lg:flex'
                     )}
@@ -686,7 +688,7 @@ export function AppLayout() {
                             end={child.end}
                             onClick={() => isMobile && setMobileOpen(false)}
                             className={cn(
-                              'relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-colors',
+                              'relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors',
                               isActive
                                 ? 'text-white font-semibold'
                                 : 'text-white/90 hover:text-white hover:bg-white/10',
@@ -719,7 +721,7 @@ export function AppLayout() {
                 <div
                   key={`hdr-${idx}`}
                   className={cn(
-                    'px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/70',
+                    'px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/70',
                     idx === 0 && 'pt-1',
                     !isMobile && 'hidden lg:block'
                   )}
@@ -741,7 +743,7 @@ export function AppLayout() {
                 end={item.end}
                 onClick={() => isMobile && setMobileOpen(false)}
                 className={cn(
-                  'relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-colors',
+                  'relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-colors',
                   isActive
                     ? 'text-white font-semibold'
                     : 'text-white/90 hover:text-white hover:bg-white/10',

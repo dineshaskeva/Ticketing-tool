@@ -1,6 +1,6 @@
 import { ShieldCheck } from 'lucide-react'
 import { Badge, Toggle } from '@/components/ui'
-import { COMPANY_TOGGLEABLE_PERMISSIONS } from '@/services/permissions'
+import { COMPANY_TOGGLEABLE_PERMISSIONS } from '@/utils/domain/permissions'
 import { usePermissionStore } from '@/store/permissionStore'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'

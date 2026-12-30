@@ -1,6 +1,6 @@
 import { forwardRef, useId } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export const Select = forwardRef(function Select(
   { label, error, hint, options = [], placeholder, className = '', wrapperClassName = '', id, children, ...props },

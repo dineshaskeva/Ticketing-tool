@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ChevronDown } from 'lucide-react'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export function Accordion({ items = [], allowMultiple = false, className = '' }) {
   const [openKeys, setOpenKeys] = useState(() => (items[0] ? [items[0].key || 0] : []))

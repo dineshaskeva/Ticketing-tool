@@ -1,5 +1,5 @@
 import { forwardRef, useId } from 'react'
-import { cn } from '@/utils/cn'
+import { cn } from '@/utils/helpers/cn'
 
 export const Textarea = forwardRef(function Textarea(
   { label, error, hint, className = '', rows = 4, id, ...props },

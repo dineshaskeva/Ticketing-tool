@@ -13,7 +13,7 @@ import {
 } from 'recharts'
 import { getTrialStatus } from '@/services/tenantService'
 import { DEFAULT_TICKETING_MODULES, usePlatformStore } from '@/store/platformStore'
-import { formatINR } from '@/utils/formatters'
+import { formatINR } from '@/utils/helpers/formatters'
 
 const STATUS_COLORS = {
   Active: '#28a735',

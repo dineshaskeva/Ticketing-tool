@@ -1,6 +1,6 @@
 import { CheckCircle2, Clock, Download, Printer } from 'lucide-react'
 import { Button, Dropdown, Modal } from '@/components/ui'
-import { formatINR } from '@/utils/formatters'
+import { formatINR } from '@/utils/helpers/formatters'
 
 export function TaxInvoiceModal({ open, onClose, invoice, tenant = null }) {
   if (!invoice) return null

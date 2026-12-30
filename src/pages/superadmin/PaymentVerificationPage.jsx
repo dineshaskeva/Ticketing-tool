@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { CheckCircle2, Eye, FileImage, MoreVertical, Search, XCircle } from 'lucide-react'
 import { Badge, Button, ConfirmDialog, Dropdown, Modal, Textarea } from '@/components/ui'
 import { usePlatformStore } from '@/store/platformStore'
-import { formatDate, formatINR } from '@/utils/formatters'
+import { formatDate, formatINR } from '@/utils/helpers/formatters'
 
 const PAGE_SIZE = 6
 

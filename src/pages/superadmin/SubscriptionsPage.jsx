@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { ArrowLeftRight, Ban, CheckCircle2, Clock, XCircle } from 'lucide-react'
-import { Badge, Button, Modal, Select } from '@/components/ui'
+import { ArrowLeftRight, Ban, CheckCircle2, Clock, MoreVertical, Power, XCircle } from 'lucide-react'
+import { Badge, Button, Dropdown, Modal } from '@/components/ui'
 import { usePlatformStore } from '@/store/platformStore'
-import { cn } from '@/utils/cn'
-import { formatDate, formatINR } from '@/utils/formatters'
+import { cn } from '@/utils/helpers/cn'
+import { formatDate, formatINR } from '@/utils/helpers/formatters'
 
 function AccountStateBadge({ status }) {
   if (status === 'trial') {
@@ -32,21 +32,24 @@ export default function SubscriptionsPage() {
   const plans = usePlatformStore((s) => s.plans)
   const integrationRequests = usePlatformStore((s) => s.integrationRequests) || []
   const assignTenantPlan = usePlatformStore((s) => s.assignTenantPlan)
+  const toggleTenantStatus = usePlatformStore((s) => s.toggleTenantStatus)
   const resolveIntegrationRequest = usePlatformStore((s) => s.resolveIntegrationRequest)
 
   const [activeTab, setActiveTab] = useState('subscriptions') // subscriptions | integrations
   const [editingTenant, setEditingTenant] = useState(null)
   const [nextPlanId, setNextPlanId] = useState('')
+  const [billingCycle, setBillingCycle] = useState('Monthly')
 
   const openChangeModal = (tenant) => {
     setEditingTenant(tenant)
     setNextPlanId(tenant.planId)
+    setBillingCycle(tenant.billingCycle || 'Monthly')
   }
 
-  const handleSave = (e) => {
-    e.preventDefault()
+  const handleSave = (e, scheduleAtRenewal = false) => {
+    e?.preventDefault()
     if (!editingTenant || !nextPlanId) return
-    assignTenantPlan(editingTenant.id, nextPlanId)
+    assignTenantPlan(editingTenant.id, nextPlanId, { billingCycle, scheduleAtRenewal })
     setEditingTenant(null)
   }
 
@@ -110,10 +113,17 @@ export default function SubscriptionsPage() {
                           {t.ownerName} · {t.ownerEmail}
                         </div>
                       </td>
-                      <td className="py-4 px-5 whitespace-nowrap">
-                        <span className="inline-flex px-2.5 py-1 rounded-lg bg-lime-50 text-emerald-700 border border-emerald-200/70 text-xs font-semibold">
-                          {plan?.name || t.plan || 'Growth'} ({formatINR(plan?.monthlyPrice || 3999)}/mo · Monthly)
-                        </span>
+                      <td className="py-4 px-5">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="inline-flex px-2.5 py-1 rounded-lg bg-lime-50 text-emerald-700 border border-emerald-200/70 text-xs font-semibold whitespace-nowrap">
+                            {plan?.name || t.plan || 'Growth'} ({formatINR(plan?.monthlyPrice || 3999)}/mo · {t.billingCycle || 'Monthly'})
+                          </span>
+                          {t.scheduledPlanName && (
+                            <span className="inline-flex px-2.5 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/70 text-[11px] font-medium whitespace-nowrap">
+                              Scheduled &rarr; {t.scheduledPlanName} on {t.scheduledDate || formatDate(t.renewalDate)}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-4 px-5 whitespace-nowrap">
                         <AccountStateBadge status={t.status} />
@@ -122,13 +132,29 @@ export default function SubscriptionsPage() {
                         {formatDate(t.renewalDate || t.trialEndsAt)}
                       </td>
                       <td className="py-4 px-5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => openChangeModal(t)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer"
-                        >
-                          <ArrowLeftRight className="w-3.5 h-3.5" /> Change Plan
-                        </button>
+                        <Dropdown
+                          trigger={
+                            <button
+                              type="button"
+                              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 cursor-pointer"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                          }
+                          items={[
+                            {
+                              label: 'Change Plan',
+                              icon: <ArrowLeftRight className="w-4 h-4" />,
+                              onClick: () => openChangeModal(t),
+                            },
+                            {
+                              label: t.status === 'suspended' ? 'Activate' : 'Deactivate',
+                              icon: <Power className="w-4 h-4" />,
+                              danger: t.status !== 'suspended',
+                              onClick: () => toggleTenantStatus(t.id),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   )
@@ -223,30 +249,96 @@ export default function SubscriptionsPage() {
       <Modal
         open={Boolean(editingTenant)}
         onClose={() => setEditingTenant(null)}
-        title="Change / Renew Subscription"
-        description={editingTenant ? `Select a plan tier for ${editingTenant.name}.` : ''}
-        size="sm"
+        title={editingTenant ? `Change Subscription — ${editingTenant.name}` : 'Change Subscription'}
+        size="lg"
         footer={
-          <>
+          <div className="flex flex-wrap items-center justify-end gap-2 w-full">
             <Button variant="secondary" onClick={() => setEditingTenant(null)}>
               Cancel
             </Button>
-            <Button type="submit" form="change-plan-form">
-              Save Plan
+            <Button
+              variant="secondary"
+              type="button"
+              onClick={() => handleSave(null, true)}
+            >
+              Schedule at Renewal
             </Button>
-          </>
+            <Button type="submit" form="change-plan-form">
+              Apply Plan Change
+            </Button>
+          </div>
         }
       >
-        <form id="change-plan-form" onSubmit={handleSave} className="space-y-4">
-          <Select
-            label="Subscription Plan"
-            value={nextPlanId}
-            onChange={(e) => setNextPlanId(e.target.value)}
-            options={plans.map((p) => ({
-              value: p.id,
-              label: `${p.name} — ${formatINR(p.monthlyPrice)}/mo`,
-            }))}
-          />
+        <form id="change-plan-form" onSubmit={(e) => handleSave(e, false)} className="space-y-4">
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-slate-700">Billing Cycle</div>
+            <div className="flex flex-wrap items-center gap-5">
+              {[
+                { value: 'Monthly', label: 'Monthly' },
+                { value: 'Annual', label: 'Annual (2 months free)' },
+              ].map((opt) => (
+                <label key={opt.value} className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="billingCycle"
+                    checked={billingCycle === opt.value}
+                    onChange={() => setBillingCycle(opt.value)}
+                    className="accent-brand-600"
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {plans.filter((p) => p.status !== 'inactive').map((p, idx) => {
+              const currentIdx = plans.findIndex((cp) => cp.id === editingTenant?.planId)
+              const isCurrent = p.id === editingTenant?.planId
+              const isSelected = p.id === nextPlanId
+              const relation = isCurrent ? 'Current' : idx > currentIdx ? 'Upgrade' : 'Downgrade'
+              const price = billingCycle === 'Annual' ? p.annualPrice : p.monthlyPrice
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setNextPlanId(p.id)}
+                  className={cn(
+                    'w-full text-left rounded-xl border p-3.5 transition-all flex items-center justify-between gap-3 cursor-pointer',
+                    isSelected
+                      ? 'border-brand-600 bg-brand-50/40 ring-1 ring-brand-500'
+                      : 'border-slate-200 bg-white hover:border-brand-300'
+                  )}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-slate-900">{p.name}</span>
+                      <span
+                        className={cn(
+                          'px-2 py-0.5 rounded-md text-[10px] font-semibold',
+                          isCurrent
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : relation === 'Upgrade'
+                            ? 'bg-sky-50 text-sky-700'
+                            : 'bg-amber-50 text-amber-700'
+                        )}
+                      >
+                        {relation}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Depts: <strong>{p.maxDepartments}</strong> · Agents: <strong>{p.maxAgents}</strong> · Queues:{' '}
+                      <strong>{p.maxQueues}</strong> · Tickets/mo: <strong>{p.maxTicketsPerMonth?.toLocaleString()}</strong>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-sm font-bold text-slate-900">{formatINR(price)}</span>
+                    <span className="text-xs text-slate-500">/{billingCycle === 'Annual' ? 'yr' : 'mo'}</span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
         </form>
       </Modal>
     </div>

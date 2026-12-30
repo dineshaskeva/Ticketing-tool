@@ -1,14 +1,23 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
-  SEED_BUSINESS_HOURS,
-  SEED_COMPANY_FINANCE,
-  SEED_HOLIDAYS,
-  SEED_LEADS,
-  SEED_MACROS,
-  SEED_PLATFORM_FINANCE,
-} from '@/data/mockData'
-import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/store/persistStorage'
+  getSeedCompanyFinance,
+  getSeedLeads,
+  getSeedPlatformFinance,
+} from '@/utils/entities/financeUtils'
+import {
+  getSeedBusinessHours,
+  getSeedHolidays,
+  getSeedMacros,
+} from '@/utils/entities/settingsUtils'
+
+const SEED_BUSINESS_HOURS = getSeedBusinessHours()
+const SEED_COMPANY_FINANCE = getSeedCompanyFinance()
+const SEED_HOLIDAYS = getSeedHolidays()
+const SEED_LEADS = getSeedLeads()
+const SEED_MACROS = getSeedMacros()
+const SEED_PLATFORM_FINANCE = getSeedPlatformFinance()
+import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/utils/storage/persistStorage'
 import { useToastStore } from '@/store/toastStore'
 
 let txSeq = 300

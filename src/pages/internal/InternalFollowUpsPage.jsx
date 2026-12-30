@@ -3,7 +3,7 @@ import { Calendar, Plus, Search } from 'lucide-react'
 import { Badge, Button, Input, Modal, Select, Textarea } from '@/components/ui'
 import { useAuthStore } from '@/store/authStore'
 import { useInternalSupportStore } from '@/store/internalSupportStore'
-import { formatDate, formatRelativeTime } from '@/utils/formatters'
+import { formatDate, formatRelativeTime } from '@/utils/helpers/formatters'
 
 export default function InternalFollowUpsPage() {
   const currentUser = useAuthStore((s) => s.currentUser)

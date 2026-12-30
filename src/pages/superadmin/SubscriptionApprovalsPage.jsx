@@ -3,7 +3,7 @@ import { CheckCircle2, Eye, FileText, MoreVertical, Search, ShieldCheck, XCircle
 import { ProformaBuilderPage, loadCompanyProformaSettings } from '@/components/superadmin/ProformaInvoiceStudio'
 import { Badge, Button, ConfirmDialog, Dropdown, Modal, Textarea } from '@/components/ui'
 import { usePlatformStore } from '@/store/platformStore'
-import { formatDate, formatINR } from '@/utils/formatters'
+import { formatDate, formatINR } from '@/utils/helpers/formatters'
 
 const PAGE_SIZE = 6
 
@@ -300,21 +300,65 @@ export default function SubscriptionApprovalsPage() {
         open={Boolean(viewReq)}
         onClose={() => setViewReq(null)}
         title="Subscription Request Details"
+        size="md"
       >
         {viewReq && (
-          <div className="space-y-2.5 text-xs">
-            <div><span className="text-slate-400">Business:</span> <strong>{viewReq.tenant?.name}</strong></div>
-            <div><span className="text-slate-400">Type:</span> <strong>{viewReq.req.requestType}</strong></div>
-            <div><span className="text-slate-400">Requested Plan:</span> <strong>{viewReq.req.requestedPlanName} ({viewReq.req.cycle})</strong></div>
-            <div><span className="text-slate-400">Amount:</span> <strong>{formatINR(viewReq.req.amount)}</strong></div>
-            <div><span className="text-slate-400">Invoice #:</span> <strong className="font-mono">{viewReq.req.invoiceId || 'Not generated yet'}</strong></div>
-            <div><span className="text-slate-400">Status:</span> <strong>{viewReq.req.status}</strong></div>
-            {viewReq.req.transactionRef && (
-              <div><span className="text-slate-400">Transaction / UTR Ref:</span> <strong className="font-mono">{viewReq.req.transactionRef}</strong></div>
-            )}
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div>
+                <div className="text-[11px] font-medium text-slate-400">Business</div>
+                <div className="font-semibold text-slate-900 mt-0.5">{viewReq.tenant?.name || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-slate-400">Request Type</div>
+                <div className="font-semibold text-slate-900 mt-0.5">{viewReq.req.requestType}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-slate-400">Requested Plan</div>
+                <div className="font-semibold text-slate-900 mt-0.5">
+                  {viewReq.req.requestedPlanName} ({viewReq.req.cycle})
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-slate-400">Amount</div>
+                <div className="font-semibold text-slate-900 mt-0.5">{formatINR(viewReq.req.amount)}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-slate-400">Invoice #</div>
+                <div className="font-mono font-semibold text-slate-900 mt-0.5">
+                  {viewReq.req.invoiceId || 'Not generated yet'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-medium text-slate-400">Status</div>
+                <div className="mt-0.5">
+                  <Badge
+                    tone={
+                      viewReq.req.status === 'approved'
+                        ? 'emerald'
+                        : viewReq.req.status === 'rejected'
+                        ? 'rose'
+                        : viewReq.req.status === 'proof_submitted'
+                        ? 'sky'
+                        : 'amber'
+                    }
+                  >
+                    {viewReq.req.status}
+                  </Badge>
+                </div>
+              </div>
+              {viewReq.req.transactionRef && (
+                <div className="sm:col-span-2">
+                  <div className="text-[11px] font-medium text-slate-400">Transaction / UTR Ref</div>
+                  <div className="font-mono font-semibold text-slate-900 mt-0.5">{viewReq.req.transactionRef}</div>
+                </div>
+              )}
+            </div>
             {viewReq.req.proofImageUrl && (
-              <div className="pt-1">
-                <span className="text-slate-400 block mb-1">Payment Proof ({viewReq.req.proofName || 'receipt'}):</span>
+              <div className="rounded-xl border border-slate-200 p-3 space-y-1.5">
+                <span className="text-[11px] font-medium text-slate-400 block">
+                  Payment Proof ({viewReq.req.proofName || 'receipt'})
+                </span>
                 <img
                   src={viewReq.req.proofImageUrl}
                   alt="Payment proof"
@@ -323,11 +367,14 @@ export default function SubscriptionApprovalsPage() {
               </div>
             )}
             {viewReq.req.rejectionReason && (
-              <div className="p-2.5 rounded-lg bg-rose-50 text-rose-700">
-                Rejection Reason: {viewReq.req.rejectionReason}
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700">
+                <span className="font-semibold">Rejection Reason:</span> {viewReq.req.rejectionReason}
               </div>
             )}
-            <div><span className="text-slate-400">Notes:</span> <p className="mt-1 text-slate-700">{viewReq.req.notes || '—'}</p></div>
+            <div className="rounded-xl border border-slate-200 p-3">
+              <div className="text-[11px] font-medium text-slate-400">Notes</div>
+              <p className="mt-1 text-slate-700 leading-relaxed">{viewReq.req.notes || '—'}</p>
+            </div>
           </div>
         )}
       </Modal>

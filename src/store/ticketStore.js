@@ -1,14 +1,20 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
-  SEED_ACTIVITY_LOG,
-  SEED_APPROVALS,
-  SEED_CANNED_REPLIES,
-  SEED_MESSAGES,
-  SEED_TICKETS,
-} from '@/data/mockData'
+  getSeedActivityLog,
+  getSeedApprovals,
+  getSeedMessages,
+  getSeedTickets,
+} from '@/utils/entities/ticketUtils'
+import { getSeedCannedReplies } from '@/utils/entities/settingsUtils'
+
+const SEED_ACTIVITY_LOG = getSeedActivityLog()
+const SEED_APPROVALS = getSeedApprovals()
+const SEED_CANNED_REPLIES = getSeedCannedReplies()
+const SEED_MESSAGES = getSeedMessages()
+const SEED_TICKETS = getSeedTickets()
 import { checkQuota } from '@/services/entitlementService'
-import { normalizeRole } from '@/services/permissions'
+import { normalizeRole } from '@/utils/domain/permissions'
 import {
   canTransition,
   getTransitionError,
@@ -19,10 +25,10 @@ import {
 } from '@/services/ticketService'
 import { useFinanceStore } from '@/store/financeStore'
 import { useNotificationStore } from '@/store/notificationStore'
-import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/store/persistStorage'
+import { getSafeStorage, nextUid, registerCrossTabSync, STORAGE_KEYS } from '@/utils/storage/persistStorage'
 import { useToastStore } from '@/store/toastStore'
 import { useUserStore } from '@/store/userStore'
-import { computeSlaDeadline, getSlaStatus } from '@/utils/sla'
+import { computeSlaDeadline, getSlaStatus } from '@/utils/domain/sla'
 
 let msgSeq = 500
 let actSeq = 500
@@ -138,8 +144,20 @@ export const useTicketStore = create(
         testField = '',
         stepsToReproduce = '',
         accountId = null,
+        branchId = undefined,
       }) => {
-        const users = useUserStore.getState().users
+        const userState = useUserStore.getState()
+        const users = userState.users
+        const branches = (userState.branches || []).filter(
+          (b) => b.companyId === companyId && b.status === 'active'
+        )
+        const customerRecord = users.find((u) => u.id === customerId)
+        const resolvedBranchId =
+          branchId !== undefined
+            ? branchId
+            : customerRecord?.branchId ||
+              branches.find((b) => b.isDefault)?.id ||
+              null
         const state = get()
         const companyTicketCount = state.tickets.filter((t) => t.companyId === companyId).length
         const ticketQuota = checkQuota(companyId, 'tickets', companyTicketCount)
@@ -180,6 +198,8 @@ export const useTicketStore = create(
               companyId,
               users,
               tickets: state.tickets,
+              branchId: resolvedBranchId,
+              department: department || category,
               priorityTierMap: assignmentCfg.priorityTierMap || PRIORITY_TIER,
               capacityLimit: assignmentCfg.capacityLimit || 10,
               autoAssign: assignmentCfg.autoAssign !== false,
@@ -203,6 +223,7 @@ export const useTicketStore = create(
         const newTicket = {
           id,
           companyId,
+          branchId: resolvedBranchId,
           accountId: accountId || customer?.accountId || null,
           businessHoursId: activeBh?.id || null,
           businessHoursName: activeBh?.name || '',
@@ -2311,7 +2332,7 @@ export const useTicketStore = create(
     }),
     {
       name: TICKET_STORAGE_KEY,
-      version: 3,
+      version: 4,
       storage: getSafeStorage('local'),
       migrate: (persisted, version) => {
         if (version < 2) {
@@ -2323,18 +2344,25 @@ export const useTicketStore = create(
             cannedReplies: SEED_CANNED_REPLIES,
             starredIds: [],
             spamIds: [],
-            nextTicketNum: 110,
+            nextTicketNum: 410,
             nextJiraNum: 1,
           }
         }
-        if (version < 3) {
+        if (version < 4) {
           const existing = Array.isArray(persisted?.tickets) ? persisted.tickets : []
-          const existingIds = new Set(existing.map((t) => t.id))
-          const missing = SEED_TICKETS.filter((t) => !existingIds.has(t.id))
+          if (existing.length === 0) {
+            return {
+              ...persisted,
+              tickets: SEED_TICKETS,
+              messages: SEED_MESSAGES,
+              activityLog: SEED_ACTIVITY_LOG,
+              approvals: SEED_APPROVALS,
+              nextTicketNum: Math.max(persisted?.nextTicketNum || 410, 410),
+            }
+          }
           return {
             ...persisted,
-            tickets: [...existing, ...missing],
-            nextTicketNum: Math.max(persisted?.nextTicketNum || 110, 110),
+            nextTicketNum: Math.max(persisted?.nextTicketNum || 410, 410),
           }
         }
         return persisted
