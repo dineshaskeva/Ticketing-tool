@@ -140,7 +140,3 @@ export const SEED_COMPANIES = [
 ]
 
 
-const test = [{
-  id : 1,
-  name : "Madhan"
-}]
