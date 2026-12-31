@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Avatar, Badge, Button, Input } from '@/components/elements'
+import { Avatar, Badge, Button, Form, Input } from '@/components/elements'
 import { getRoleLabel } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import { updateCurrentUser } from '@/redux/slices/authSlice'
@@ -42,12 +42,12 @@ export default function WorkspaceProfilePage() {
           </div>
         </div>
 
-        <form onSubmit={handleSave} className="stack-md">
+        <Form onSubmit={handleSave} className="stack-md">
           <Input label="Full Name" value={name} onChange={(e) => setName(e.target.value)} required />
           <Input label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
           <Input label="Email (Read-Only)" value={currentUser.email} disabled />
           <Button type="submit">Save Profile</Button>
-        </form>
+        </Form>
       </div>
     </div>
   )

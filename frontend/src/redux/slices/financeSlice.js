@@ -10,7 +10,7 @@ import {
   getSeedMacros,
 } from '@/utils/entities/settingsUtils'
 import { addToast } from '@/redux/slices/toastsSlice'
-import { nextUid, STORAGE_KEYS } from '@/utils/storage/storageService'
+import { nextUid, STORAGE_KEYS } from '@/store/storageService'
 
 const SEED_BUSINESS_HOURS = getSeedBusinessHours()
 const SEED_COMPANY_FINANCE = getSeedCompanyFinance()

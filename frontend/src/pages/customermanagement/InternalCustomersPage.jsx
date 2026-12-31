@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Edit3, Eye, MoreVertical, Plus, Search, Ticket } from 'lucide-react'
-import { Badge, Button, Drawer, Dropdown, Input, Modal, Select, Textarea } from '@/components/elements'
+import { Badge, Button, Drawer, Dropdown, Input, Select, Table } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { createCustomer, createTicket, updateCustomer } from '@/redux/slices/internalSupportSlice'
-import { getInternalPriorities, getInternalSources } from '@/utils/entities/internalSupportUtils'
 import { formatDate } from '@/utils/helpers/formatters'
-
-const INTERNAL_PRIORITIES = getInternalPriorities()
-const INTERNAL_SOURCES = getInternalSources()
+import { AddInternalCustomerModal } from '@/components/modals/customermanagement/AddInternalCustomerModal'
+import { EditInternalCustomerModal } from '@/components/modals/customermanagement/EditInternalCustomerModal'
+import { CustomerTicketModal } from '@/components/modals/customermanagement/CustomerTicketModal'
 
 const PAGE_SIZE = 6
 
@@ -125,86 +124,109 @@ export default function InternalCustomersPage({ historyView = false }) {
       <div className="row toolbar-box gap-3 wrap">
         <div className="fill-space anchor search-box-small">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search customer, email, or company..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={productFilter}
           onChange={(e) => {
             setProductFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="all">All Products</option>
           {products.map((p) => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
-        </select>
+        </Select>
       </div>
 
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">Customer</th>
-                <th className="data-cell">Company</th>
-                <th className="data-cell">Product / Website</th>
-                <th className="data-cell">Tickets</th>
-                <th className="data-cell">Status</th>
-                <th className="text-right data-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center-muted pt-10-pb-10">No customers found.</td>
-                </tr>
-              ) : (
-                paged.map((c) => {
+          <Table
+            columns={[
+              {
+                key: 'customer',
+                label: 'Customer',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (c) => (
+                  <><div className="card-title-soft">{c.name}</div>
+                  <div className="text-muted">{c.email} {c.phone ? `· ${c.phone}` : ''}</div></>
+                ),
+              },
+              {
+                key: 'company',
+                label: 'Company',
+                headerClassName: 'data-cell',
+                className: 'data-cell-body',
+                render: (c) => c.companyName || '—',
+              },
+              {
+                key: 'product_website',
+                label: 'Product / Website',
+                headerClassName: 'data-cell',
+                className: 'data-cell-body',
+                render: (c) => {
                   const prod = products.find((p) => p.id === c.productId)
+                  return prod?.name || '—'
+                },
+              },
+              {
+                key: 'tickets',
+                label: 'Tickets',
+                headerClassName: 'data-cell',
+                className: 'text-semibold-title data-cell',
+                render: (c) => {
                   const custTickets = tickets.filter((t) => t.customerId === c.id)
-                  return (
-                    <tr key={c.id} className="hover-bg-surface-muted-70 smooth">
-                      <td className="data-cell">
-                        <div className="card-title-soft">{c.name}</div>
-                        <div className="text-muted">{c.email} {c.phone ? `· ${c.phone}` : ''}</div>
-                      </td>
-                      <td className="data-cell-body">{c.companyName || '—'}</td>
-                      <td className="data-cell-body">{prod?.name || '—'}</td>
-                      <td className="text-semibold-title data-cell">{custTickets.length}</td>
-                      <td className="data-cell">
-                        <Badge tone={c.status === 'active' ? 'emerald' : 'slate'}>{c.status}</Badge>
-                      </td>
-                      <td className="text-right data-cell">
-                        <Dropdown
-                          trigger={
-                            <button type="button" className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle">
-                              <MoreVertical className="icon-md" />
-                            </button>
-                          }
-                          items={[
-                            { label: 'View Profile & History', icon: <Eye className="icon-md" />, onClick: () => setViewTarget(c) },
-                            isManager && { label: 'Edit Customer', icon: <Edit3 className="icon-md" />, onClick: () => setEditTarget({ ...c }) },
-                            isManager && { label: 'Create Ticket for Customer', icon: <Ticket className="icon-md" />, onClick: () => setTicketForCustomer(c) },
-                          ].filter(Boolean)}
-                        />
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
+                  return custTickets.length
+                },
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (c) => <Badge tone={c.status === 'active' ? 'emerald' : 'slate'}>{c.status}</Badge>,
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right data-cell',
+                render: (c) => (
+                  <Dropdown
+                    trigger={
+                      <Button variant="plain" className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle">
+                        <MoreVertical className="icon-md" />
+                      </Button>
+                    }
+                    items={[
+                      { label: 'View Profile & History', icon: <Eye className="icon-md" />, onClick: () => setViewTarget(c) },
+                      isManager && { label: 'Edit Customer', icon: <Edit3 className="icon-md" />, onClick: () => setEditTarget({ ...c }) },
+                      isManager && { label: 'Create Ticket for Customer', icon: <Ticket className="icon-md" />, onClick: () => setTicketForCustomer(c) },
+                    ].filter(Boolean)}
+                  />
+                ),
+              },
+            ]}
+            data={paged}
+            rowKey="id"
+            emptyText="No customers found."
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
 
         <div className="row text-small text-muted between p-3x5 table-footer">
@@ -212,56 +234,36 @@ export default function InternalCustomersPage({ historyView = false }) {
           <div className="row gap-2">
             <Button variant="secondary" size="sm" disabled={safePage <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
             <span className="medium text-body-2">Page {safePage} of {totalPages}</span>
-            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </Button>
           </div>
         </div>
       </div>
 
       {/* Add Customer Modal */}
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add Internal Customer">
-        <form onSubmit={handleAdd} className="stack-md">
-          {addError && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{addError}</div>}
-          <div className="grid-1 gap-3 form-grid">
-            <Input label="Customer Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-            <Input label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-          </div>
-          <div className="grid-1 gap-3 form-grid">
-            <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            <Input label="Company Name" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
-          </div>
-          <Select
-            label="Associated Product / Website"
-            value={form.productId}
-            onChange={(e) => setForm({ ...form, productId: e.target.value })}
-            options={products.map((p) => ({ value: p.id, label: p.name }))}
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">Create Customer</Button>
-          </div>
-        </form>
-      </Modal>
+      <AddInternalCustomerModal
+        products={products}
+        addOpen={addOpen}
+        setAddOpen={setAddOpen}
+        addError={addError}
+        form={form}
+        setForm={setForm}
+        handleAdd={handleAdd}
+      />
 
       {/* Edit Customer Modal */}
-      <Modal open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title="Edit Internal Customer">
-        {editTarget && (
-          <form onSubmit={handleEdit} className="stack-md">
-            <Input label="Customer Name" value={editTarget.name} onChange={(e) => setEditTarget({ ...editTarget, name: e.target.value })} required />
-            <Input label="Phone" value={editTarget.phone || ''} onChange={(e) => setEditTarget({ ...editTarget, phone: e.target.value })} />
-            <Input label="Company Name" value={editTarget.companyName || ''} onChange={(e) => setEditTarget({ ...editTarget, companyName: e.target.value })} />
-            <Select
-              label="Product / Website"
-              value={editTarget.productId}
-              onChange={(e) => setEditTarget({ ...editTarget, productId: e.target.value })}
-              options={products.map((p) => ({ value: p.id, label: p.name }))}
-            />
-            <div className="justify-end flex-gap-2">
-              <Button variant="secondary" type="button" onClick={() => setEditTarget(null)}>Cancel</Button>
-              <Button variant="primary" type="submit">Save Changes</Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <EditInternalCustomerModal
+        products={products}
+        editTarget={editTarget}
+        setEditTarget={setEditTarget}
+        handleEdit={handleEdit}
+      />
 
       {/* Customer Profile & Ticket History Drawer */}
       <Drawer open={Boolean(viewTarget)} onClose={() => setViewTarget(null)} title={viewTarget?.name || 'Customer Profile'}>
@@ -290,34 +292,13 @@ export default function InternalCustomersPage({ historyView = false }) {
       </Drawer>
 
       {/* Create Ticket on Behalf of Customer */}
-      <Modal
-        open={Boolean(ticketForCustomer)}
-        onClose={() => setTicketForCustomer(null)}
-        title={`New Ticket for ${ticketForCustomer?.name || ''}`}
-      >
-        <form onSubmit={handleCreateTicket} className="stack-md">
-          <Input label="Subject" value={tkForm.subject} onChange={(e) => setTkForm({ ...tkForm, subject: e.target.value })} required />
-          <Textarea label="Description" value={tkForm.description} onChange={(e) => setTkForm({ ...tkForm, description: e.target.value })} rows={3} />
-          <div className="half-grid">
-            <Select
-              label="Priority"
-              value={tkForm.priority}
-              onChange={(e) => setTkForm({ ...tkForm, priority: e.target.value })}
-              options={INTERNAL_PRIORITIES.map((p) => ({ value: p, label: p }))}
-            />
-            <Select
-              label="Source"
-              value={tkForm.source}
-              onChange={(e) => setTkForm({ ...tkForm, source: e.target.value })}
-              options={INTERNAL_SOURCES.map((s) => ({ value: s, label: s }))}
-            />
-          </div>
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setTicketForCustomer(null)}>Cancel</Button>
-            <Button variant="primary" type="submit">Create Ticket</Button>
-          </div>
-        </form>
-      </Modal>
+      <CustomerTicketModal
+        ticketForCustomer={ticketForCustomer}
+        setTicketForCustomer={setTicketForCustomer}
+        tkForm={tkForm}
+        setTkForm={setTkForm}
+        handleCreateTicket={handleCreateTicket}
+      />
     </div>
   )
 }

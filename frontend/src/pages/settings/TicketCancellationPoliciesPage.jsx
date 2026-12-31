@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Ban, RotateCcw, Save } from 'lucide-react'
-import { Button, Checkbox, Toggle } from '@/components/elements'
+import { Button, Checkbox, Form, Toggle } from '@/components/elements'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import {
   resetTenantSettingsGroup,
@@ -59,7 +59,7 @@ export default function TicketCancellationPoliciesPage({ embedded = false }) {
   }
 
   return (
-    <form onSubmit={handleSave} noValidate className="stack-xl">
+    <Form onSubmit={handleSave} noValidate className="stack-xl">
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
@@ -76,7 +76,12 @@ export default function TicketCancellationPoliciesPage({ embedded = false }) {
           </div>
 
           <div className="row gap-2-5">
-            <Button type="button" variant="secondary" leftIcon={<RotateCcw className="icon-md" />} onClick={handleReset}>
+            <Button
+              type="button"
+              variant="secondary"
+              leftIcon={<RotateCcw className="icon-md" />}
+              onClick={handleReset}
+            >
               Reset
             </Button>
             <Button type="button" leftIcon={<Save className="icon-md" />} onClick={handleSave}>
@@ -142,6 +147,6 @@ export default function TicketCancellationPoliciesPage({ embedded = false }) {
           })}
         </div>
       </div>
-    </form>
+    </Form>
   )
 }

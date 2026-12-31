@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Clock, DollarSign, Download, Eye, FileText, Plus, Search, Settings, Trash2, TrendingUp } from 'lucide-react'
-import { TaxInvoiceModal } from '@/components/modals/TaxInvoiceModal'
+import { CompanySettingsModal } from '@/components/modals/finance/CompanySettingsModal'
+import { TaxInvoiceModal } from '@/components/modals/finance/TaxInvoiceModal'
 import {
-  CompanySettingsModal,
   loadCompanyProformaSettings,
   loadSavedProformas,
   ProformaBuilderPage,
   saveCompanyProformaSettings,
   saveProformasList,
 } from '@/components/tabs/ProformaInvoiceStudio'
-import { Badge, Button } from '@/components/elements'
+import { Badge, Button, Input, Select, Table } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { exportToCsv, formatINR } from '@/utils/helpers/formatters'
@@ -205,8 +205,8 @@ export default function PlatformFinancePage() {
 
       {/* Tabs: Subscription Invoices vs Proforma Invoices */}
       <div className="row border-bottom gap-6">
-        <button
-          type="button"
+        <Button
+          variant="plain"
           onClick={() => setActiveTab('invoices')}
           className={`platform-finance-active-tab-button ${
             activeTab === 'invoices'
@@ -215,9 +215,9 @@ export default function PlatformFinancePage() {
           }`}
         >
           Subscription Invoices ({filtered.length})
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="plain"
           onClick={() => setActiveTab('proformas')}
           className={`platform-finance-active-tab-button ${
             activeTab === 'proformas'
@@ -226,70 +226,89 @@ export default function PlatformFinancePage() {
           }`}
         >
           Proforma Invoices ({proformas.length})
-        </button>
+        </Button>
       </div>
 
       {activeTab === 'proformas' ? (
         <div className="table-card">
           <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr className="text-small-semibold-white askeva-table-head">
-                  <th className="data-cell">Proforma #</th>
-                  <th className="data-cell">Customer</th>
-                  <th className="data-cell">Heading</th>
-                  <th className="data-cell">Date</th>
-                  <th className="data-cell">Total</th>
-                  <th className="text-right data-cell">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divided-list text-small">
-                {proformas.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="text-center-muted pt-10-pb-10">
-                      No proforma invoices saved yet. Click <strong>+ New Proforma</strong> to create one.
-                    </td>
-                  </tr>
-                ) : (
-                  proformas.map((pf) => (
-                    <tr key={pf.id} className="hover-bg-surface-muted-70 smooth">
-                      <td className="text-semibold data-cell text-strong-2">{pf.proformaNumber}</td>
-                      <td className="medium data-cell text-title">{pf.customerName || '—'}</td>
-                      <td className="data-cell-secondary">{pf.heading || 'Standard'}</td>
-                      <td className="data-cell-secondary">{pf.date}</td>
-                      <td className="bold data-cell text-strong-2">{formatINR(pf.total || 0)}</td>
-                      <td className="text-right nowrap data-cell">
-                        <div className="inline-row gap-1-5">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            leftIcon={<Eye className="icon-sm" />}
-                            onClick={() => {
-                              setEditingProforma(pf)
-                              setProformaOpen(true)
-                            }}
-                          >
-                            Open
-                          </Button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = proformas.filter((x) => x.id !== pf.id)
-                              setProformas(next)
-                              saveProformasList(next)
-                            }}
-                            aria-label={`Delete ${pf.proformaNumber}`}
-                            className="p-1-5-rounded-2 hover-bg-danger-50 required-mark clickable platform-finance-button"
-                          >
-                            <Trash2 className="icon-sm" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            <Table
+              columns={[
+                {
+                  key: 'proforma',
+                  label: 'Proforma #',
+                  headerClassName: 'data-cell',
+                  className: 'text-semibold data-cell text-strong-2',
+                  render: (pf) => pf.proformaNumber,
+                },
+                {
+                  key: 'customer',
+                  label: 'Customer',
+                  headerClassName: 'data-cell',
+                  className: 'medium data-cell text-title',
+                  render: (pf) => pf.customerName || '—',
+                },
+                {
+                  key: 'heading',
+                  label: 'Heading',
+                  headerClassName: 'data-cell',
+                  className: 'data-cell-secondary',
+                  render: (pf) => pf.heading || 'Standard',
+                },
+                {
+                  key: 'date',
+                  label: 'Date',
+                  headerClassName: 'data-cell',
+                  className: 'data-cell-secondary',
+                  render: (pf) => pf.date,
+                },
+                {
+                  key: 'total',
+                  label: 'Total',
+                  headerClassName: 'data-cell',
+                  className: 'bold data-cell text-strong-2',
+                  render: (pf) => formatINR(pf.total || 0),
+                },
+                {
+                  key: 'actions',
+                  label: 'Actions',
+                  headerClassName: 'text-right data-cell',
+                  className: 'text-right nowrap data-cell',
+                  render: (pf) => (
+                    <div className="inline-row gap-1-5">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Eye className="icon-sm" />}
+                        onClick={() => {
+                          setEditingProforma(pf)
+                          setProformaOpen(true)
+                        }}
+                      >
+                        Open
+                      </Button>
+                      <Button
+                        variant="plain"
+                        onClick={() => {
+                          const next = proformas.filter((x) => x.id !== pf.id)
+                          setProformas(next)
+                          saveProformasList(next)
+                        }}
+                        aria-label={`Delete ${pf.proformaNumber}`}
+                        className="p-1-5-rounded-2 hover-bg-danger-50 required-mark clickable platform-finance-button"
+                      >
+                        <Trash2 className="icon-sm" />
+                      </Button>
+                    </div>
+                  ),
+                },
+              ]}
+              data={proformas}
+              rowKey="id"
+              emptyText={<>No proforma invoices saved yet. Click <strong>+ New Proforma</strong> to create one.</>}
+              headerRowClassName="text-small-semibold-white askeva-table-head"
+              className="text-small"
+            />
           </div>
         </div>
       ) : (
@@ -298,92 +317,117 @@ export default function PlatformFinancePage() {
       <div className="row toolbar-box gap-3 wrap">
         <div className="fill-space anchor search-box">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search invoice, business, plan, or transaction ref..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="all">All Statuses</option>
           <option value="Paid">Paid</option>
           <option value="Pending">Pending</option>
-        </select>
+        </Select>
       </div>
 
       {/* Invoices Table */}
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">Invoice #</th>
-                <th className="data-cell">Business</th>
-                <th className="data-cell">Plan &amp; Cycle</th>
-                <th className="data-cell">Amount</th>
-                <th className="data-cell">Payment / Due Date</th>
-                <th className="data-cell">Transaction Ref</th>
-                <th className="data-cell">Status</th>
-                <th className="text-right data-cell">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="text-center-muted pt-10-pb-10">
-                    No billing records found.
-                  </td>
-                </tr>
-              ) : (
-                paged.map((inv) => {
-                  return (
-                  <tr key={inv.id} className="hover-bg-surface-muted-70 smooth">
-                    <td className="nowrap text-semibold data-cell text-strong-2">{inv.id}</td>
-                    <td className="medium data-cell text-title">{inv.business}</td>
-                    <td className="nowrap data-cell">{inv.plan} ({inv.cycle})</td>
-                    <td className="bold-tabular-strong nowrap data-cell">
-                      {formatINR(inv.amount)}
-                    </td>
-                    <td className="nowrap data-cell-secondary">
-                      <div>Paid: {inv.date}</div>
-                      {inv.dueDate && <div className="text-faint">Due: {inv.dueDate}</div>}
-                    </td>
-                    <td className="nowrap data-cell-secondary code-text">
-                      {inv.transactionRef || '—'}
-                    </td>
-                    <td className="nowrap data-cell">
-                      <Badge tone={inv.status === 'Paid' ? 'emerald' : inv.status === 'Trial' ? 'sky' : 'amber'}>
-                        {inv.status}
-                      </Badge>
-                    </td>
-                    <td className="text-right nowrap data-cell">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<Eye className="icon-sm" />}
-                        onClick={() => setViewInvoice(inv)}
-                      >
-                        View Invoice
-                      </Button>
-                    </td>
-                  </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              {
+                key: 'invoice',
+                label: 'Invoice #',
+                headerClassName: 'data-cell',
+                className: 'nowrap text-semibold data-cell text-strong-2',
+                render: (inv) => inv.id,
+              },
+              {
+                key: 'business',
+                label: 'Business',
+                headerClassName: 'data-cell',
+                className: 'medium data-cell text-title',
+                render: (inv) => inv.business,
+              },
+              {
+                key: 'plan_cycle',
+                label: <>Plan &amp; Cycle</>,
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (inv) => <>{inv.plan} ({inv.cycle})</>,
+              },
+              {
+                key: 'amount',
+                label: 'Amount',
+                headerClassName: 'data-cell',
+                className: 'bold-tabular-strong nowrap data-cell',
+                render: (inv) => formatINR(inv.amount),
+              },
+              {
+                key: 'payment_due_date',
+                label: 'Payment / Due Date',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell-secondary',
+                render: (inv) => (
+                  <><div>Paid: {inv.date}</div>
+                  {inv.dueDate && <div className="text-faint">Due: {inv.dueDate}</div>}</>
+                ),
+              },
+              {
+                key: 'transaction_ref',
+                label: 'Transaction Ref',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell-secondary code-text',
+                render: (inv) => inv.transactionRef || '—',
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (inv) => (
+                  <Badge tone={inv.status === 'Paid' ? 'emerald' : inv.status === 'Trial' ? 'sky' : 'amber'}>
+                    {inv.status}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'action',
+                label: 'Action',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right nowrap data-cell',
+                render: (inv) => (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Eye className="icon-sm" />}
+                    onClick={() => setViewInvoice(inv)}
+                  >
+                    View Invoice
+                  </Button>
+                ),
+              },
+            ]}
+            data={paged}
+            rowKey="id"
+            emptyText="No billing records found."
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
 
         <div className="row text-small text-muted between p-3x5 table-footer">
@@ -393,7 +437,12 @@ export default function PlatformFinancePage() {
               Previous
             </Button>
             <span className="medium text-body-2">Page {safePage} of {totalPages}</span>
-            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
               Next
             </Button>
           </div>

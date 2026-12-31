@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CheckCircle2, Eye, EyeOff, Link2, RefreshCw } from 'lucide-react'
-import { Badge, Button, Input, Select, Toggle } from '@/components/elements'
+import { Badge, Button, Form, Input, Select, Toggle } from '@/components/elements'
 import { STATUS_LABELS } from '@/services/ticketService'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { selectJiraSettings, updateJiraSettings } from '@/redux/slices/financeSlice'
@@ -90,7 +90,7 @@ export default function JiraSettingsPage() {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="stack-xl">
+      <Form onSubmit={handleSave} className="stack-xl">
         <div className="stack-lg card-p-6">
           <div className="row border-bottom-light gap-2 pb-3">
             <Link2 className="icon-md text-primary" />
@@ -120,14 +120,14 @@ export default function JiraSettingsPage() {
               onChange={(e) => setApiToken(e.target.value)}
               required
               rightSlot={
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => setShowToken((s) => !s)}
                   aria-label={showToken ? 'Hide API token' : 'Show API token'}
                   className="hover-body text-faint"
                 >
                   {showToken ? <EyeOff className="icon-md" /> : <Eye className="icon-md" />}
-                </button>
+                </Button>
               }
             />
             <Input
@@ -201,7 +201,7 @@ export default function JiraSettingsPage() {
             Save Configuration
           </Button>
         </div>
-      </form>
+      </Form>
     </div>
   )
 }

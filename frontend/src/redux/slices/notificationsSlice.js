@@ -1,7 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit'
 import { getSeedNotifications } from '@/utils/entities/notificationUtils'
 import { normalizeRole } from '@/utils/domain/permissions'
-import { nextUid, STORAGE_KEYS } from '@/utils/storage/storageService'
+import { nextUid, STORAGE_KEYS } from '@/store/storageService'
 
 let notifSeq = 100
 

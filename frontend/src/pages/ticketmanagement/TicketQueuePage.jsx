@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Eye, Flame, Kanban, List, MoreVertical, Plus, ShieldAlert, Sparkles, Ticket, Trash2 } from 'lucide-react'
-import { CreateTicketModal } from '@/components/modals/CreateTicketModal'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
+import { CreateTicketModal } from '@/components/modals/ticketmanagement/CreateTicketModal'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
 import { TicketKanbanBoard } from '@/components/elements/TicketKanbanBoard'
 import {
   Avatar,
-  Badge,
   Button,
   ConfirmDialog,
   DataTable,
   Dropdown,
-  Modal,
   PriorityBadge,
   RequirePermission,
   Select,
@@ -33,6 +31,7 @@ import {
 import { cn } from '@/utils/helpers/cn'
 import { formatDate, formatDateTime } from '@/utils/helpers/formatters'
 import { getSlaStatus } from '@/utils/domain/sla'
+import { TicketPeekModal } from '@/components/modals/ticketmanagement/TicketPeekModal'
 
 export default function TicketQueuePage() {
   const dispatch = useDispatch()
@@ -243,9 +242,9 @@ export default function TicketQueuePage() {
             const Icon = m.icon
             const active = workMode === m.key
             return (
-              <button
+              <Button
                 key={m.key}
-                type="button"
+                variant="plain"
                 onClick={() => setWorkMode(m.key)}
                 className={cn(
                   'inline-row text-small gap-1-5 medium clickable ticket-queue-work-mode-button',
@@ -256,7 +255,7 @@ export default function TicketQueuePage() {
               >
                 <Icon className="icon-sm" />
                 <span>{m.label}</span>
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -417,14 +416,14 @@ export default function TicketQueuePage() {
                     <Dropdown
                       align="right"
                       trigger={
-                        <button
-                          type="button"
+                        <Button
+                          variant="plain"
                           aria-label={`Actions for ${t.id}`}
                           title="Actions"
                           className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle smooth icon-button-smooth"
                         >
                           <MoreVertical className="icon-md" />
-                        </button>
+                        </Button>
                       }
                       items={[
                         {
@@ -464,45 +463,11 @@ export default function TicketQueuePage() {
       )}
 
       {/* Ticket Peek Modal */}
-      <Modal
-        open={Boolean(peekTicket)}
-        onClose={() => setPeekTicket(null)}
-        title={peekTicket ? `${peekTicket.id} — Ticket Peek` : 'Ticket Peek'}
-        size="md"
-        footer={
-          peekTicket && (
-            <>
-              <Button variant="secondary" onClick={() => setPeekTicket(null)}>
-                Close
-              </Button>
-              <Button
-                onClick={() => {
-                  const id = peekTicket.id
-                  setPeekTicket(null)
-                  setDrawerTicketId(id)
-                }}
-              >
-                Open Full Detail
-              </Button>
-            </>
-          )
-        }
-      >
-        {peekTicket && (
-          <div className="stack-sm">
-            <div className="row wrap-gap-2">
-              <StatusBadge status={peekTicket.status} />
-              <PriorityBadge priority={peekTicket.priority} />
-              {peekTicket.escalated && <Badge tone="rose">Escalated</Badge>}
-              <SLARing ticket={peekTicket} size="sm" showLabel />
-            </div>
-            <h4 className="text-body semibold-ink">{peekTicket.title}</h4>
-            <p className="text-small-leading-1-625 text-secondary pre-line">
-              {peekTicket.description}
-            </p>
-          </div>
-        )}
-      </Modal>
+      <TicketPeekModal
+        setDrawerTicketId={setDrawerTicketId}
+        peekTicket={peekTicket}
+        setPeekTicket={setPeekTicket}
+      />
 
       <CreateTicketModal
         open={createOpen}

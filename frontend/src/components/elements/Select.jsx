@@ -1,55 +1,85 @@
-import { forwardRef, useId } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { Children, Fragment, isValidElement, useId } from 'react'
+import { Select as AntSelect } from 'antd'
+import { Field, RequiredCheck } from '@/components/elements/Field'
 import { cn } from '@/utils/helpers/cn'
 
-export const Select = forwardRef(function Select(
-  { label, error, hint, options = [], placeholder, className = '', wrapperClassName = '', id, children, ...props },
-  ref
-) {
+const toText = (node) => Children.toArray(node).join('')
+
+/** Turn <option> / <optgroup> children into Ant Design options. */
+function optionsFromChildren(children) {
+  return Children.toArray(children).flatMap((child) => {
+    if (!isValidElement(child)) return []
+    const { props } = child
+    if (child.type === Fragment) return optionsFromChildren(props.children)
+    if (child.type === 'optgroup') {
+      return [{ label: props.label, title: props.label, options: optionsFromChildren(props.children) }]
+    }
+    const label = toText(props.children)
+    return [{ value: String(props.value ?? label), label, disabled: props.disabled }]
+  })
+}
+
+const normalizeOption = (option) =>
+  typeof option === 'string' ? { value: option, label: option } : { ...option, value: String(option.value) }
+
+/**
+ * Give it `options` or <option> children. `onChange` gets { target: { value } }, like a
+ * normal select. `bare` leaves out the label / error wrapper.
+ */
+export function Select({
+  label,
+  error,
+  hint,
+  options = [],
+  placeholder,
+  bare = false,
+  className = '',
+  wrapperClassName = '',
+  id,
+  children,
+  value,
+  onChange,
+  required = false,
+  name,
+  ...props
+}) {
   const autoId = useId()
   const selectId = id || autoId
+  const items = options.length > 0 ? options.map(normalizeOption) : optionsFromChildren(children)
+  const text = value === undefined || value === null ? '' : String(value)
+  const hasEmptyOption = items.some((item) => item.value === '')
+  const emit = (next) => onChange?.({ target: { name, value: next ?? '' } })
 
-  return (
-    <div className={cn('field-stack-full', wrapperClassName)}>
-      {label && (
-        <label htmlFor={selectId} className="text-body block medium text-body-2">
-          {label}
-          {props.required && <span className="required-mark required-mark-spaced">*</span>}
-        </label>
-      )}
-      <div className="anchor">
-        <select
-          ref={ref}
-          id={selectId}
-          className={cn(
-            'input select',
-            error ? 'field-invalid' : 'edge-hover',
-            className
-          )}
-          aria-invalid={error ? 'true' : undefined}
-          {...props}
-        >
-          {placeholder && (
-            <option value="">{placeholder}</option>
-          )}
-          {options.length > 0
-            ? options.map((opt) =>
-                typeof opt === 'string' ? (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ) : (
-                  <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-                    {opt.label}
-                  </option>
-                )
-              )
-            : children}
-        </select>
-        <ChevronDown className="icon-md text-faint pointer-events-none absolute select-chevron-down-icon" />
-      </div>
-      {error && <p className="text-small text-danger-600">{error}</p>}
-      {!error && hint && <p className="text-small text-muted">{hint}</p>}
-    </div>
+  const control = (
+    <AntSelect
+      {...props}
+      id={selectId}
+      value={text === '' && !hasEmptyOption ? undefined : text}
+      onChange={emit}
+      options={items}
+      placeholder={placeholder}
+      allowClear={Boolean(placeholder) && !required}
+      status={error ? 'error' : undefined}
+      popupMatchSelectWidth={false}
+      popupRender={(menu) => <div onClick={(e) => e.stopPropagation()}>{menu}</div>}
+      className={cn(!bare && 'full-width', className)}
+    />
   )
-})
+
+  if (bare) return control
+  return (
+    <Field
+      id={selectId}
+      label={label}
+      required={required}
+      error={error}
+      hint={hint}
+      className={wrapperClassName}
+    >
+      <div className="anchor">
+        {control}
+        {required && <RequiredCheck value={text} disabled={props.disabled} />}
+      </div>
+    </Field>
+  )
+}

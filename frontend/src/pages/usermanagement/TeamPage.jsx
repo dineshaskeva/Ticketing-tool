@@ -17,7 +17,7 @@ import {
   Ticket,
   Trash2,
 } from 'lucide-react'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
 import {
   Avatar,
   Badge,
@@ -26,20 +26,23 @@ import {
   DataTable,
   Drawer,
   Dropdown,
+  Form,
   Input,
-  Modal,
   PriorityBadge,
   Select,
   StatusBadge,
 } from '@/components/elements'
 import { usePermission } from '@/hooks/usePermission'
 import { BASE_PERMISSIONS, isAgentRole, normalizeRole } from '@/utils/domain/permissions'
-import { getSlaStatus } from '@/utils/domain/sla'
 import { useDispatch, useSelector } from 'react-redux'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { createUser, deleteUser, toggleStatus, updateUser } from '@/redux/slices/usersSlice'
-import { formatDate, formatRelativeTime } from '@/utils/helpers/formatters'
+import { formatRelativeTime } from '@/utils/helpers/formatters'
 import { getTeamDepartments } from '@/utils/entities/userUtils'
+import { ConfirmMemberModal } from '@/components/modals/usermanagement/ConfirmMemberModal'
+import { AssignedTicketsModal } from '@/components/modals/usermanagement/AssignedTicketsModal'
+import { PerformanceHistoryModal } from '@/components/modals/usermanagement/PerformanceHistoryModal'
+import { EditMemberModal } from '@/components/modals/usermanagement/EditMemberModal'
 
 const CAPACITY_LIMIT = 6
 const NEAR_CAPACITY_THRESHOLD = 4
@@ -359,49 +362,53 @@ export default function TeamPage() {
           emptyDescription="Add managers or L1/L2 support agents to start routing and resolving tickets."
           filtersSlot={
             <div className="row wrap-gap-2">
-              <select
+              <Select
+                bare
+                size="small"
                 aria-label="Filter by role"
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="input input-sm"
               >
                 <option value="all">All Roles ({allTeamMembers.length})</option>
                 <option value="MANAGER">Managers</option>
                 <option value="L1_AGENT">L1 Support Agents</option>
                 <option value="L2_AGENT">L2 Support Agents</option>
-              </select>
-              <select
+              </Select>
+              <Select
+                bare
+                size="small"
                 aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="input input-sm"
               >
                 <option value="all">All Status</option>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
-              </select>
-              <select
+              </Select>
+              <Select
+                bare
+                size="small"
                 aria-label="Filter by availability"
                 value={availabilityFilter}
                 onChange={(e) => setAvailabilityFilter(e.target.value)}
-                className="input input-sm"
               >
                 <option value="all">All Availability</option>
                 <option value="online">Online</option>
                 <option value="away">Away</option>
                 <option value="offline">Offline</option>
-              </select>
-              <select
+              </Select>
+              <Select
+                bare
+                size="small"
                 aria-label="Filter by workload"
                 value={workloadFilter}
                 onChange={(e) => setWorkloadFilter(e.target.value)}
-                className="input input-sm"
               >
                 <option value="all">All Workloads</option>
                 <option value="available">Within Capacity</option>
                 <option value="near">Near Capacity</option>
                 <option value="over">Over Capacity</option>
-              </select>
+              </Select>
             </div>
           }
           columns={[
@@ -471,8 +478,8 @@ export default function TeamPage() {
               render: (u) => {
                 const stats = getWorkloadStats(u.id)
                 return (
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={(e) => {
                       e.stopPropagation()
                       setAssignedTicketsUser(u)
@@ -481,7 +488,7 @@ export default function TeamPage() {
                   >
                     <Ticket className="icon-sm" />
                     {stats.openTickets.length} open ({stats.total} total)
-                  </button>
+                  </Button>
                 )
               },
             },
@@ -493,14 +500,14 @@ export default function TeamPage() {
                   <Dropdown
                     align="right"
                     trigger={
-                      <button
-                        type="button"
+                      <Button
+                        variant="plain"
                         aria-label={`Actions for ${u.name}`}
                         title="Actions"
                         className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle smooth icon-button-smooth"
                       >
                         <MoreVertical className="icon-md" />
-                      </button>
+                      </Button>
                     }
                     items={[
                       {
@@ -572,7 +579,7 @@ export default function TeamPage() {
           </>
         }
       >
-        <form id="create-team-form" onSubmit={handleCreateValidateAndConfirm} className="stack-md">
+        <Form id="create-team-form" onSubmit={handleCreateValidateAndConfirm} className="stack-md">
           <Select
             label="Role"
             value={newRole}
@@ -589,12 +596,13 @@ export default function TeamPage() {
               options={departmentList.map((d) => ({ value: d, label: d }))}
             />
             <div className="row gap-2">
-              <input
-                type="text"
+              <Input
+                bare
+                size="small"
                 placeholder="Add new department..."
                 value={customDepartmentInput}
                 onChange={(e) => setCustomDepartmentInput(e.target.value)}
-                className="input input-sm fill-space"
+                className="fill-space"
               />
               <Button
                 type="button"
@@ -670,14 +678,14 @@ export default function TeamPage() {
           <div className="stack-sm">
             <div className="row between">
               <span className="text-small text-semibold text-body-2">Account Password</span>
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={() => setShowPassword((v) => !v)}
                 className="inline-row text-small option-idle gap-1-medium-clickable"
               >
                 {showPassword ? <EyeOff className="icon-sm" /> : <Eye className="icon-sm" />}
                 {showPassword ? 'Hide' : 'Show'}
-              </button>
+              </Button>
             </div>
             <Input
               label="Password"
@@ -703,42 +711,21 @@ export default function TeamPage() {
               <span>{formError}</span>
             </div>
           )}
-        </form>
+        </Form>
       </Drawer>
 
       {/* Create Account Confirmation Modal (Change 34) */}
-      <Modal
-        open={confirmCreateOpen}
-        onClose={() => setConfirmCreateOpen(false)}
-        title="Confirm New Team Member"
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmCreateOpen(false)}>
-              Back to Edit
-            </Button>
-            <Button onClick={handleConfirmedCreate}>
-              Confirm & Create Account
-            </Button>
-          </>
-        }
-      >
-        <div className="stack-sm text-body">
-          <p className="text-small text-muted">
-            Please verify the entered member details before creating the account:
-          </p>
-          <div className="stack-xs text-small rounded-3-border p-3-5 bg-surface-muted">
-            <div className="between flex"><span className="text-muted">Name</span><span className="text-semibold text-strong-2">{newName}</span></div>
-            <div className="between flex"><span className="text-muted">Role</span><span className="text-semibold text-strong-2">{newRole.replace('_', ' ')}</span></div>
-            <div className="between flex"><span className="text-muted">Department</span><span className="text-semibold text-strong-2">{newDepartment}</span></div>
-            <div className="between flex"><span className="text-muted">Work Email</span><span className="text-semibold text-strong-2">{trimmedEmail}</span></div>
-            <div className="between flex"><span className="text-muted">Phone</span><span className="text-semibold text-strong-2">{trimmedPhone || 'Default'}</span></div>
-            {newSkills.trim() && (
-              <div className="between flex"><span className="text-muted">Skills</span><span className="text-semibold text-strong-2">{newSkills}</span></div>
-            )}
-          </div>
-        </div>
-      </Modal>
+      <ConfirmMemberModal
+        newRole={newRole}
+        newDepartment={newDepartment}
+        newSkills={newSkills}
+        newName={newName}
+        confirmCreateOpen={confirmCreateOpen}
+        setConfirmCreateOpen={setConfirmCreateOpen}
+        trimmedEmail={trimmedEmail}
+        trimmedPhone={trimmedPhone}
+        handleConfirmedCreate={handleConfirmedCreate}
+      />
 
       {/* Agent Quick-View Panel (Change 22) */}
       <Drawer
@@ -790,9 +777,9 @@ export default function TeamPage() {
                 ) : (
                   <div className="stack-xs">
                     {stats.openTickets.slice(0, 6).map((t) => (
-                      <button
+                      <Button
                         key={t.id}
-                        type="button"
+                        variant="plain"
                         onClick={() => setActiveTicketId(t.id)}
                         className="row rounded-3-border between gap-3 full-width admin-team-active-ticket-id-button"
                       >
@@ -806,7 +793,7 @@ export default function TeamPage() {
                           <PriorityBadge priority={t.priority} />
                           <StatusBadge status={t.status} />
                         </div>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 )}
@@ -817,104 +804,20 @@ export default function TeamPage() {
       </Drawer>
 
       {/* Assigned Tickets Modal (Change 24) */}
-      <Modal
-        open={Boolean(assignedTicketsUser)}
-        onClose={() => setAssignedTicketsUser(null)}
-        title={assignedTicketsUser ? `Open Tickets — ${assignedTicketsUser.name}` : 'Assigned Tickets'}
-        size="lg"
-      >
-        {assignedTicketsUser && (() => {
-          const openList = getWorkloadStats(assignedTicketsUser.id).openTickets
-          if (openList.length === 0) {
-            return <p className="text-body text-muted pt-4 pb-4">No open tickets assigned to {assignedTicketsUser.name}.</p>
-          }
-          return (
-            <div className="stack-xs overflow-y-auto admin-team-stack">
-              {openList.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setAssignedTicketsUser(null)
-                    setActiveTicketId(t.id)
-                  }}
-                  className="row rounded-3-border between gap-3 full-width admin-team-active-ticket-id-button"
-                >
-                  <div className="can-shrink">
-                    <div className="text-small ellipsis text-semibold text-strong-2">
-                      {t.ticketNumber || t.id} · {t.subject}
-                    </div>
-                    <div className="text-11px text-muted">
-                      {t.customerName || 'Customer'} • Updated {formatRelativeTime(t.updatedAt || t.createdAt)}
-                    </div>
-                  </div>
-                  <div className="row gap-1-5 keep-size">
-                    <PriorityBadge priority={t.priority} />
-                    <StatusBadge status={t.status} />
-                  </div>
-                </button>
-              ))}
-            </div>
-          )
-        })()}
-      </Modal>
+      <AssignedTicketsModal
+        assignedTicketsUser={assignedTicketsUser}
+        setAssignedTicketsUser={setAssignedTicketsUser}
+        setActiveTicketId={setActiveTicketId}
+        getWorkloadStats={getWorkloadStats}
+      />
 
       {/* Agent Performance History Modal (Change 28) */}
-      <Modal
-        open={Boolean(perfHistoryUser)}
-        onClose={() => setPerfHistoryUser(null)}
-        title={perfHistoryUser ? `Performance History — ${perfHistoryUser.name}` : 'Performance History'}
-        size="lg"
-      >
-        {perfHistoryUser && (() => {
-          const memberTickets = tickets.filter(
-            (t) => t.companyId === currentUser?.companyId && t.assigneeId === perfHistoryUser.id
-          )
-          const resolved = memberTickets.filter((t) => ['resolved', 'closed'].includes(t.status))
-          const breached = memberTickets.filter((t) => getSlaStatus(t).riskLevel === 'breached').length
-          const compliance = memberTickets.length > 0 ? Math.round(((memberTickets.length - breached) / memberTickets.length) * 100) : 100
-          return (
-            <div className="stack-md">
-              <div className="gap-3 grid-cols-3">
-                <div className="rounded-3-border p-3-bg-surface-muted">
-                  <div className="text-11px text-muted">Total Handled</div>
-                  <div className="bold-tabular-strong text-xl">{memberTickets.length}</div>
-                </div>
-                <div className="rounded-3-border p-3-bg-surface-muted">
-                  <div className="text-11px text-muted">Resolved / Closed</div>
-                  <div className="text-xl text-success-600 bold tabular">{resolved.length}</div>
-                </div>
-                <div className="rounded-3-border p-3-bg-surface-muted">
-                  <div className="text-11px text-muted">SLA Compliance</div>
-                  <div className="text-xl text-bold-primary-dark tabular">{compliance}%</div>
-                </div>
-              </div>
-              <div className="stack-xs overflow-y-auto admin-team-stack-2">
-                {memberTickets.length === 0 ? (
-                  <p className="text-small text-muted">No ticket-handling history recorded yet.</p>
-                ) : (
-                  memberTickets.map((t) => (
-                    <div
-                      key={t.id}
-                      className="row rounded-3-border between gap-3 p-3-bg-surface"
-                    >
-                      <div className="can-shrink">
-                        <div className="text-small ellipsis text-semibold text-strong-2">
-                          {t.ticketNumber || t.id} · {t.subject}
-                        </div>
-                        <div className="text-11px text-muted">
-                          Created {formatDate(t.createdAt)} {t.resolvedAt ? `• Resolved ${formatDate(t.resolvedAt)}` : ''}
-                        </div>
-                      </div>
-                      <StatusBadge status={t.status} />
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )
-        })()}
-      </Modal>
+      <PerformanceHistoryModal
+        currentUser={currentUser}
+        tickets={tickets}
+        perfHistoryUser={perfHistoryUser}
+        setPerfHistoryUser={setPerfHistoryUser}
+      />
 
       <TicketDrawer
         open={Boolean(activeTicketId)}
@@ -923,54 +826,19 @@ export default function TeamPage() {
       />
 
       {/* Edit Modal */}
-      <Modal
-        open={Boolean(editingUser)}
-        onClose={() => setEditingUser(null)}
-        title="Edit Team Member"
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setEditingUser(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="edit-team-form">
-              Save Changes
-            </Button>
-          </>
-        }
-      >
-        <form id="edit-team-form" onSubmit={handleSaveEdit} className="stack-md">
-          <Input
-            label="Full Name"
-            value={editName}
-            onChange={(e) => setEditName(e.target.value)}
-            required
-          />
-          <Input
-            label="Phone Number"
-            value={editPhone}
-            onChange={(e) => setEditPhone(e.target.value)}
-          />
-          {editingUser && isAgentRole(normalizeRole(editingUser.role, editingUser.tier)) && (
-            <>
-              <Select
-                label="Agent Tier"
-                value={editTier}
-                onChange={(e) => setEditTier(e.target.value)}
-                options={[
-                  { value: 'L1', label: 'Agent L1 (High Priority)' },
-                  { value: 'L2', label: 'Agent L2 (Medium / Low Priority)' },
-                ]}
-              />
-              <Input
-                label="Skills (comma-separated)"
-                value={editSkills}
-                onChange={(e) => setEditSkills(e.target.value)}
-              />
-            </>
-          )}
-        </form>
-      </Modal>
+      <EditMemberModal
+        editingUser={editingUser}
+        setEditingUser={setEditingUser}
+        editName={editName}
+        setEditName={setEditName}
+        editPhone={editPhone}
+        setEditPhone={setEditPhone}
+        editTier={editTier}
+        setEditTier={setEditTier}
+        editSkills={editSkills}
+        setEditSkills={setEditSkills}
+        handleSaveEdit={handleSaveEdit}
+      />
 
       {/* Activate / Deactivate Confirm */}
       <ConfirmDialog

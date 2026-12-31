@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
-import { Badge, Toggle } from '@/components/elements'
+import { Badge, Table, Toggle } from '@/components/elements'
 import { COMPANY_TOGGLEABLE_PERMISSIONS } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import { toggleCompanyPermission } from '@/redux/slices/permissionsSlice'
@@ -36,44 +36,43 @@ export default function AccessControlPage() {
 
       <div className="table-card-small">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-white askeva-table-head">
-                <th className="p-4x6 access-control-capability-permission-table-heading">Capability / Permission</th>
-                {companies.map((c) => (
-                  <th key={c.id} className="p-4x6 text-center access-control-name-table-heading">
-                    <div className="text-semibold text-strong-2">{c.name}</div>
-                    <div className="text-tiny-faint mt-0-5 normal">
-                      {c.plan} Plan
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divided-list">
-              {COMPANY_TOGGLEABLE_PERMISSIONS.map((perm) => (
-                <tr key={perm.key} className="smooth access-control-label-table-row">
-                  <td className="p-4x6">
+          <Table
+            columns={[
+              {
+                key: 'permission',
+                label: 'Capability / Permission',
+                headerClassName: 'p-4x6 access-control-capability-permission-table-heading',
+                className: 'p-4x6',
+                render: (perm) => (
+                  <>
                     <div className="text-body medium text-strong-2">{perm.label}</div>
                     <div className="text-small text-faint mt-0-5 code-text">{perm.key}</div>
-                  </td>
-                  {companies.map((comp) => {
-                    const enabled = companyPermissions[comp.id]?.[perm.key] !== false
-                    return (
-                      <td key={comp.id} className="p-4x6 text-center">
-                        <div className="inline-flex justify-center">
-                          <Toggle
-                            checked={enabled}
-                            onChange={() => handleToggle(comp, perm)}
-                          />
-                        </div>
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </>
+                ),
+              },
+              ...companies.map((comp) => ({
+                key: comp.id,
+                label: (
+                  <>
+                    <div className="text-semibold">{comp.name}</div>
+                    <div className="text-11px mt-0-5 normal">{comp.plan} Plan</div>
+                  </>
+                ),
+                headerClassName: 'p-4x6 text-center access-control-name-table-heading',
+                className: 'p-4x6 text-center',
+                render: (perm) => (
+                  <Toggle
+                    aria-label={`${perm.label} for ${comp.name}`}
+                    checked={companyPermissions[comp.id]?.[perm.key] !== false}
+                    onChange={() => handleToggle(comp, perm)}
+                  />
+                ),
+              })),
+            ]}
+            data={COMPANY_TOGGLEABLE_PERMISSIONS}
+            rowKey="key"
+            headerRowClassName="text-small-semibold-white askeva-table-head"
+          />
         </div>
       </div>
     </div>

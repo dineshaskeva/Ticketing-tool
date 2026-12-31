@@ -1,36 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlarmClock, Bell, Bookmark, CalendarClock, CheckCircle2, Clock, Trash2, X } from 'lucide-react'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
-import { Badge, PriorityBadge, StatusBadge } from '@/components/elements'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
+import {
+  Badge,
+  Button,
+  Form,
+  Input,
+  PriorityBadge,
+  Select,
+  StatusBadge,
+} from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addNotification } from '@/redux/slices/notificationsSlice'
 import { addMessage, rescheduleTicket, updateTicket } from '@/redux/slices/ticketsSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { getSlaStatus } from '@/utils/domain/sla'
+import { safeRead, safeWrite, STORAGE_KEYS } from '@/store/storageService'
 import { cn } from '@/utils/helpers/cn'
 import { formatDateTime, formatRelativeTime } from '@/utils/helpers/formatters'
 
-const PRESET_STORAGE_KEY = 'askeva-followup-filter-presets-v1'
-const REMINDER_STORAGE_KEY = 'askeva-followup-reminders-v1'
+const presetsKey = (companyId) => `${STORAGE_KEYS.FOLLOWUP_PRESETS}-${companyId}`
+const remindersKey = (companyId) => `${STORAGE_KEYS.FOLLOWUP_REMINDERS}-${companyId}`
 
-function loadSavedPresets(companyId) {
-  try {
-    const raw = localStorage.getItem(`${PRESET_STORAGE_KEY}-${companyId}`)
-    return raw ? JSON.parse(raw) : []
-  } catch {
-    return []
-  }
-}
+const loadSavedPresets = (companyId) => safeRead(presetsKey(companyId), [])
 
-function loadReminders(companyId) {
-  try {
-    const raw = localStorage.getItem(`${REMINDER_STORAGE_KEY}-${companyId}`)
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
-}
+const loadReminders = (companyId) => safeRead(remindersKey(companyId), {})
 
 export default function CustomerFollowUpsPage() {
   const dispatch = useDispatch()
@@ -102,11 +97,7 @@ export default function CustomerFollowUpsPage() {
       })
       if (changed) {
         setReminders(next)
-        try {
-          localStorage.setItem(`${REMINDER_STORAGE_KEY}-${companyId}`, JSON.stringify(next))
-        } catch {
-          // ignore
-        }
+        safeWrite(remindersKey(companyId), next)
       }
     }
     checkDueReminders()
@@ -174,11 +165,7 @@ export default function CustomerFollowUpsPage() {
 
   const persistPresets = (next) => {
     setSavedPresets(next)
-    try {
-      localStorage.setItem(`${PRESET_STORAGE_KEY}-${companyId}`, JSON.stringify(next))
-    } catch {
-      // ignore
-    }
+    safeWrite(presetsKey(companyId), next)
   }
 
   const handleSavePreset = () => {
@@ -230,11 +217,7 @@ export default function CustomerFollowUpsPage() {
         },
       }
       setReminders(next)
-      try {
-        localStorage.setItem(`${REMINDER_STORAGE_KEY}-${companyId}`, JSON.stringify(next))
-      } catch {
-        // ignore
-      }
+      safeWrite(remindersKey(companyId), next)
       dispatch(addToast({
         title: 'Follow-up reminder scheduled',
         message: `${ticketId} reminder set for ${formatDateTime(reminderAt)}`,
@@ -282,48 +265,51 @@ export default function CustomerFollowUpsPage() {
         </div>
 
         {(selectedDate || agentFilter !== 'all' || priorityFilter !== 'all' || statusFilter !== 'all' || slaFilter !== 'all') && (
-          <button
-            type="button"
+          <Button
+            variant="plain"
             onClick={handleClearFilters}
             className="inline-row text-small gap-1-medium-clickable text-danger-600 customer-follow-ups-clear-filters-button"
           >
             <X className="icon-sm" />
             Reset Filters
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Advanced Follow-up Filters + Saved Presets (Change 37) */}
       <div className="stack-sm toolbar-box">
         <div className="row wrap-gap-2">
-          <select
+          <Select
+            bare
+            size="small"
             aria-label="Filter by assigned agent"
             value={agentFilter}
             onChange={(e) => setAgentFilter(e.target.value)}
-            className="input input-sm"
           >
             <option value="all">All Agents</option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>{a.name}</option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
+            bare
+            size="small"
             aria-label="Filter by priority"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="input input-sm"
           >
             <option value="all">All Priorities</option>
             <option value="critical">Critical</option>
             <option value="high">High</option>
             <option value="medium">Medium</option>
             <option value="low">Low</option>
-          </select>
-          <select
+          </Select>
+          <Select
+            bare
+            size="small"
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="input input-sm"
           >
             <option value="all">All Statuses</option>
             <option value="new">New</option>
@@ -333,43 +319,46 @@ export default function CustomerFollowUpsPage() {
             <option value="on_hold">On Hold</option>
             <option value="resolved">Resolved</option>
             <option value="closed">Closed</option>
-          </select>
-          <select
+          </Select>
+          <Select
+            bare
+            size="small"
             aria-label="Filter by SLA status"
             value={slaFilter}
             onChange={(e) => setSlaFilter(e.target.value)}
-            className="input input-sm"
           >
             <option value="all">All SLA States</option>
             <option value="breached">Breached / Overdue</option>
             <option value="warning">Nearly Breached</option>
             <option value="healthy">On Track</option>
-          </select>
-          <input
+          </Select>
+          <Input
+            bare
+            size="small"
             type="date"
             aria-label="Filter follow-ups by date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="input input-sm"
           />
 
           <div className="row gap-1-5 push-right">
-            <input
-              type="text"
+            <Input
+              bare
+              size="small"
               placeholder="Preset name..."
               value={presetName}
               onChange={(e) => setPresetName(e.target.value)}
-              className="input input-sm customer-follow-ups-preset-name-input"
+              className="customer-follow-ups-preset-name-input"
             />
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={handleSavePreset}
               disabled={!presetName.trim()}
               className="inline-row text-small gap-1-5 text-semibold clickable customer-follow-ups-save-preset-button"
             >
               <Bookmark className="icon-sm" />
               Save Filter
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -381,21 +370,21 @@ export default function CustomerFollowUpsPage() {
                 key={p.name}
                 className="inline-row text-small rounded-full text-body-2 bg-surface-subtle customer-follow-ups-name-box"
               >
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => handleApplyPreset(p)}
                   className="hover-primary-dark medium clickable"
                 >
                   {p.name}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="plain"
                   onClick={() => persistPresets(savedPresets.filter((x) => x.name !== p.name))}
                   aria-label={`Delete preset ${p.name}`}
                   className="delete-button"
                 >
                   <Trash2 className="icon-xs" />
-                </button>
+                </Button>
               </div>
             ))}
           </div>
@@ -498,24 +487,24 @@ export default function CustomerFollowUpsPage() {
                           className="wrap-row-sm"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <button
-                            type="button"
+                          <Button
+                            variant="plain"
                             onClick={(e) => handleSnooze(e, t, 2)}
                             className="inline-row text-11px gap-1-medium-clickable text-body-2 bg-surface-subtle customer-follow-ups-snooze-button"
                           >
                             <AlarmClock className="icon-xs" />
                             Snooze 2h
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="plain"
                             onClick={(e) => handleSnooze(e, t, 24)}
                             className="inline-row text-11px gap-1-medium-clickable text-body-2 bg-surface-subtle customer-follow-ups-snooze-button"
                           >
                             <AlarmClock className="icon-xs" />
                             +1d
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="plain"
                             onClick={(e) => {
                               e.stopPropagation()
                               setRescheduleTarget(t)
@@ -527,7 +516,7 @@ export default function CustomerFollowUpsPage() {
                           >
                             <CalendarClock className="icon-xs" />
                             Reschedule
-                          </button>
+                          </Button>
                         </div>
                       )}
 
@@ -543,14 +532,14 @@ export default function CustomerFollowUpsPage() {
                       )}
 
                       {/* Add Follow-up Note + Scheduled Reminder (Change 39) */}
-                      <form
+                      <Form
                         onSubmit={(e) => handleLogFollowUp(e, t.id)}
                         onClick={(e) => e.stopPropagation()}
                         className="field-stack pad-top can-shrink"
                       >
                         <div className="row gap-1-5 can-shrink">
-                          <input
-                            type="text"
+                          <Input
+                            bare
                             value={noteDrafts[t.id] || ''}
                             onChange={(e) =>
                               setNoteDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))
@@ -558,14 +547,15 @@ export default function CustomerFollowUpsPage() {
                             placeholder="Add follow-up note..."
                             className="text-small rounded-full fill-shrink focus-no-outline focus-shadow-ring customer-follow-ups-add-follow-up-input"
                           />
-                          <button
+                          <Button
+                            variant="plain"
                             type="submit"
                             className="text-small rounded-full text-semibold clickable keep-size customer-follow-ups-log-button"
                           >
                             Log
-                          </button>
+                          </Button>
                         </div>
-                      </form>
+                      </Form>
                     </div>
                   )
                 })}
@@ -581,7 +571,7 @@ export default function CustomerFollowUpsPage() {
           className="row p-4 fixed-z-50 justify-center inset-0px customer-follow-ups-reschedule-target-backdrop"
           onClick={() => setRescheduleTarget(null)}
         >
-          <form
+          <Form
             onSubmit={handleConfirmReschedule}
             onClick={(e) => e.stopPropagation()}
             className="stack-md rounded-4-border full-width p-5-bg-surface max-w-96 customer-follow-ups-reschedule-follow-up-form"
@@ -593,30 +583,25 @@ export default function CustomerFollowUpsPage() {
               <label className="text-small block medium text-secondary mb-1">
                 New Due Date & Time
               </label>
-              <input
+              <Input
+                bare
+                size="small"
                 type="datetime-local"
                 value={rescheduleDateTime}
                 onChange={(e) => setRescheduleDateTime(e.target.value)}
                 required
-                className="input input-sm full-width"
+                className="full-width"
               />
             </div>
             <div className="justify-end flex-gap-2">
-              <button
-                type="button"
-                onClick={() => setRescheduleTarget(null)}
-                className="btn btn-secondary btn-sm"
-              >
+              <Button onClick={() => setRescheduleTarget(null)} variant="secondary" size="sm">
                 Cancel
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-              >
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
                 Save Schedule
-              </button>
+              </Button>
             </div>
-          </form>
+          </Form>
         </div>
       )}
 

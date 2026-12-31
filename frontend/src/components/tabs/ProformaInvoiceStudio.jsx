@@ -5,24 +5,19 @@ import {
   ChevronRight,
   Download,
   FileText,
-  Mail,
-  MessageSquare,
   Plus,
   Printer,
-  RotateCcw,
   Save,
   Send,
-  Share2,
   Trash2,
-  Upload,
   User,
 } from 'lucide-react'
-import { Button, Modal } from '@/components/elements'
+import { Button, Input, Select, Table, Textarea } from '@/components/elements'
 import { useDispatch } from 'react-redux'
 import { addToast } from '@/redux/slices/toastsSlice'
-
-const COMPANY_SETTINGS_KEY = 'askeva-proforma-company-settings'
-const PROFORMAS_KEY = 'askeva-proformas-v1'
+import { safeRead, safeWrite, STORAGE_KEYS } from '@/store/storageService'
+import { SendProformaModal } from '@/components/modals/finance/SendProformaModal'
+import { cn } from '@/utils/helpers/cn'
 
 export const DEFAULT_COMPANY_SETTINGS = {
   companyName: 'Askeva',
@@ -44,40 +39,20 @@ export const DEFAULT_COMPANY_SETTINGS = {
 }
 
 export function loadCompanyProformaSettings() {
-  try {
-    const raw = localStorage.getItem(COMPANY_SETTINGS_KEY)
-    if (!raw) return DEFAULT_COMPANY_SETTINGS
-    return { ...DEFAULT_COMPANY_SETTINGS, ...JSON.parse(raw) }
-  } catch {
-    return DEFAULT_COMPANY_SETTINGS
-  }
+  return { ...DEFAULT_COMPANY_SETTINGS, ...safeRead(STORAGE_KEYS.PROFORMA_SETTINGS, {}) }
 }
 
 export function saveCompanyProformaSettings(cfg) {
-  try {
-    localStorage.setItem(COMPANY_SETTINGS_KEY, JSON.stringify(cfg))
-  } catch {
-    // ignore storage quota errors
-  }
+  safeWrite(STORAGE_KEYS.PROFORMA_SETTINGS, cfg)
 }
 
 export function loadSavedProformas() {
-  try {
-    const raw = localStorage.getItem(PROFORMAS_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
+  const saved = safeRead(STORAGE_KEYS.PROFORMAS, [])
+  return Array.isArray(saved) ? saved : []
 }
 
 export function saveProformasList(list) {
-  try {
-    localStorage.setItem(PROFORMAS_KEY, JSON.stringify(list))
-  } catch {
-    // ignore
-  }
+  safeWrite(STORAGE_KEYS.PROFORMAS, list)
 }
 
 function numberToIndianWords(num) {
@@ -108,7 +83,7 @@ function numberToIndianWords(num) {
   return `Rupees ${parts.join(' ')} Only`
 }
 
-function ProformaPreviewSheet({ doc, company }) {
+export function ProformaPreviewSheet({ doc, company }) {
   const items = Array.isArray(doc.items) ? doc.items : []
   const subtotal = items.reduce((s, it) => s + (Number(it.amount) || 0), 0)
   const discount = Number(doc.discount) || 0
@@ -171,52 +146,56 @@ function ProformaPreviewSheet({ doc, company }) {
           </span>
         </div>
 
-        <table className="text-small full-width proforma-invoice-studio-description-table">
-          <thead>
-            <tr className="fill-primary">
-              <th className="p-2x3-border-gray-300 text-center proforma-invoice-studio-table-heading">S.No</th>
-              <th className="p-2x3-border-gray-300 text-center">Description</th>
-              <th className="p-2x3-border-gray-300 text-center proforma-invoice-studio-amount-table-heading">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((it, idx) => (
-              <tr key={idx}>
-                <td className="p-2x3-border-gray-300 text-center">{idx + 1}.</td>
-                <td className="text-body-2 p-2x3-border-gray-300">
-                  {it.description || 'Item description'}
-                </td>
-                <td className="p-2x3-border-gray-300 text-center">
-                  {(Number(it.amount) || 0).toLocaleString('en-IN')}/-
-                </td>
-              </tr>
-            ))}
-            {discount > 0 && (
-              <tr>
-                <td className="proforma-invoice-studio-table-cell" />
-                <td className="text-right medium proforma-invoice-studio-discount-table-cell">Discount</td>
-                <td className="text-center proforma-invoice-studio-table-cell-2">-{discount.toLocaleString('en-IN')}/-</td>
-              </tr>
-            )}
-            {taxPct > 0 && (
-              <tr>
-                <td className="proforma-invoice-studio-table-cell" />
-                <td className="text-right medium proforma-invoice-studio-discount-table-cell">
-                  {doc.taxName || 'GST'} ({taxPct}%)
-                </td>
-                <td className="text-center proforma-invoice-studio-table-cell-2">{taxAmount.toLocaleString('en-IN')}/-</td>
-              </tr>
-            )}
-            <tr className="bold">
-              <td className="p-2x3-border-gray-300" colSpan={2} align="center">
-                TOTAL
-              </td>
-              <td className="p-2x3-border-gray-300 text-center">
-                {grandTotal.toLocaleString('en-IN')} /-
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <Table
+          columns={[
+            {
+              key: 'no',
+              label: 'S.No',
+              headerClassName: 'p-2x3-border-gray-300 text-center proforma-invoice-studio-table-heading',
+              className: 'p-2x3-border-gray-300 text-center',
+              cellProps: (row) => (row.isTotal ? { colSpan: 2 } : {}),
+              render: (row) => (row.isTotal ? 'TOTAL' : row.no),
+            },
+            {
+              key: 'description',
+              label: 'Description',
+              headerClassName: 'p-2x3-border-gray-300 text-center',
+              className: (row) => cn('p-2x3-border-gray-300', row.isExtra ? 'text-right medium' : 'text-body-2'),
+              cellProps: (row) => (row.isTotal ? { colSpan: 0 } : {}),
+            },
+            {
+              key: 'amount',
+              label: 'Amount',
+              headerClassName: 'p-2x3-border-gray-300 text-center proforma-invoice-studio-amount-table-heading',
+              className: 'p-2x3-border-gray-300 text-center',
+            },
+          ]}
+          data={[
+            ...items.map((it, idx) => ({
+              id: `item-${idx}`,
+              no: `${idx + 1}.`,
+              description: it.description || 'Item description',
+              amount: `${(Number(it.amount) || 0).toLocaleString('en-IN')}/-`,
+            })),
+            ...(discount > 0
+              ? [{ id: 'discount', isExtra: true, description: 'Discount', amount: `-${discount.toLocaleString('en-IN')}/-` }]
+              : []),
+            ...(taxPct > 0
+              ? [
+                  {
+                    id: 'tax',
+                    isExtra: true,
+                    description: `${doc.taxName || 'GST'} (${taxPct}%)`,
+                    amount: `${taxAmount.toLocaleString('en-IN')}/-`,
+                  },
+                ]
+              : []),
+            { id: 'total', isTotal: true, amount: `${grandTotal.toLocaleString('en-IN')} /-` },
+          ]}
+          headerRowClassName="fill-primary"
+          rowClassName={(row) => (row.isTotal ? 'bold' : '')}
+          className="text-small proforma-invoice-studio-description-table"
+        />
 
         <div className="text-11px italic text-body-2">({numberToIndianWords(grandTotal)})</div>
 
@@ -262,234 +241,6 @@ function ProformaPreviewSheet({ doc, company }) {
         </div>
       </div>
     </div>
-  )
-}
-
-export function CompanySettingsModal({ open, onClose, settings, onSave }) {
-  const dispatch = useDispatch()
-  const [draft, setDraft] = useState(settings)
-
-  const handleImageUpload = (field) => (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => setDraft((prev) => ({ ...prev, [field]: reader.result }))
-    reader.readAsDataURL(file)
-  }
-
-  const sampleDoc = {
-    proformaNumber: 'ASK/PI/0000/001',
-    dateDisplay: new Date().toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    }),
-    heading: 'WEBSITE PURCHASE',
-    customerName: 'Sample Customer,',
-    billingAddress: 'No 7, Industrial Estate,\nMain Road,\nCity,\nTamil Nadu 600001.',
-    items: [{ description: 'Website purchase (example.com)', amount: 2500 }],
-    discount: 0,
-    taxName: 'GST',
-    taxPercent: 0,
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Company Settings"
-      size="2xl"
-      footer={
-        <div className="row between wrap-gap-2 full-width">
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<RotateCcw className="icon-sm" />}
-            onClick={() => setDraft(DEFAULT_COMPANY_SETTINGS)}
-          >
-            Reset to defaults
-          </Button>
-          <div className="row gap-2">
-            <Button variant="secondary" size="sm" onClick={onClose}>
-              Close
-            </Button>
-            <Button
-              size="sm"
-              leftIcon={<Save className="icon-sm" />}
-              onClick={() => {
-                onSave(draft)
-                dispatch(addToast({
-                  title: `Saved ${draft.companyName || 'Company'}`,
-                  message: 'Company branding and bank defaults updated.',
-                  type: 'success',
-                }))
-                onClose()
-              }}
-            >
-              Save {draft.companyName || 'Askeva'}
-            </Button>
-          </div>
-        </div>
-      }
-    >
-      <div className="grid-1 gap-5 overflow-hidden proforma-invoice-studio-name-logo-qr-grid">
-        {/* Left Form */}
-        <div className="stack-lg overflow-y-auto proforma-invoice-studio-name-logo-qr-stack">
-          <div className="stack-sm">
-            <h3 className="text-body bold text-strong-2">Name, logo &amp; QR code</h3>
-            <div>
-              <label className="text-11px text-muted block text-semibold caps proforma-invoice-studio-company-name-field-label">
-                Company Name
-              </label>
-              <input
-                type="text"
-                value={draft.companyName}
-                onChange={(e) => setDraft({ ...draft, companyName: e.target.value })}
-                className="input input-sm full-width"
-              />
-            </div>
-            <div className="half-grid">
-              <div className="stack-xs">
-                <div className="text-11px text-muted text-semibold caps">
-                  Logo
-                </div>
-                <div className="row border-border rounded-3 bg-surface-muted justify-center proforma-invoice-studio-panel">
-                  {draft.logoUrl ? (
-                    <img src={draft.logoUrl} alt="Logo" className="fit-contain proforma-invoice-studio-image-3" />
-                  ) : (
-                    <span className="text-small text-faint">None</span>
-                  )}
-                </div>
-                <div className="row gap-1-5">
-                  <label className="inline-row text-small rounded-2-border gap-1-medium-clickable text-body-2 proforma-invoice-studio-upload-field-label">
-                    <Upload className="icon-sm" /> Upload
-                    <input type="file" accept="image/*" className="is-hidden" onChange={handleImageUpload('logoUrl')} />
-                  </label>
-                  {draft.logoUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setDraft({ ...draft, logoUrl: '' })}
-                      className="p-1-5-rounded-2 text-muted hover-danger-600 clickable border"
-                    >
-                      <Trash2 className="icon-sm" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="stack-xs">
-                <div className="text-11px text-muted text-semibold caps">
-                  Payment QR Code
-                </div>
-                <div className="row border-border rounded-3 bg-surface-muted justify-center proforma-invoice-studio-panel">
-                  {draft.qrUrl ? (
-                    <img src={draft.qrUrl} alt="QR" className="fit-contain proforma-invoice-studio-image-3" />
-                  ) : (
-                    <span className="text-small text-faint">None</span>
-                  )}
-                </div>
-                <div className="row gap-1-5">
-                  <label className="inline-row text-small rounded-2-border gap-1-medium-clickable text-body-2 proforma-invoice-studio-upload-field-label">
-                    <Upload className="icon-sm" /> Upload
-                    <input type="file" accept="image/*" className="is-hidden" onChange={handleImageUpload('qrUrl')} />
-                  </label>
-                  {draft.qrUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setDraft({ ...draft, qrUrl: '' })}
-                      className="p-1-5-rounded-2 text-muted hover-danger-600 clickable border"
-                    >
-                      <Trash2 className="icon-sm" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="stack-sm pt-3-border-top-light">
-            <h3 className="text-body bold text-strong-2">Bank details</h3>
-            <div className="half-grid">
-              {[
-                ['accountName', 'Account Name'],
-                ['accountNumber', 'Account Number'],
-                ['bankName', 'Bank'],
-                ['ifscCode', 'IFSC Code'],
-                ['branch', 'Branch'],
-                ['upiId', 'UPI ID'],
-              ].map(([key, label]) => (
-                <div key={key}>
-                  <label className="text-11px text-muted block text-semibold caps proforma-invoice-studio-company-name-field-label">
-                    {label}
-                  </label>
-                  <input
-                    type="text"
-                    value={draft[key] || ''}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                    className="input input-sm full-width"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="stack-sm pt-3-border-top-light">
-            <h3 className="text-body bold text-strong-2">Contact &amp; footer</h3>
-            <div>
-              <label className="text-11px text-muted block text-semibold caps proforma-invoice-studio-company-name-field-label">
-                Address
-              </label>
-              <input
-                type="text"
-                value={draft.address || ''}
-                onChange={(e) => setDraft({ ...draft, address: e.target.value })}
-                className="input input-sm full-width"
-              />
-            </div>
-            <div className="half-grid">
-              {[
-                ['phone', 'Phone'],
-                ['email', 'E-Mail'],
-                ['website', 'Website'],
-                ['gstin', 'GSTIN (Optional)'],
-                ['signOff', 'Sign-Off'],
-              ].map(([key, label]) => (
-                <div key={key}>
-                  <label className="text-11px text-muted block text-semibold caps proforma-invoice-studio-company-name-field-label">
-                    {label}
-                  </label>
-                  <input
-                    type="text"
-                    value={draft[key] || ''}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                    className="input input-sm full-width"
-                  />
-                </div>
-              ))}
-            </div>
-            <div>
-              <label className="text-11px text-muted block text-semibold caps proforma-invoice-studio-company-name-field-label">
-                Footer Note (Optional)
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. This is a proforma invoice, not a tax invoice."
-                value={draft.footerNote || ''}
-                onChange={(e) => setDraft({ ...draft, footerNote: e.target.value })}
-                className="input input-sm full-width"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Right Live Preview */}
-        <div className="rounded-3 bg-surface-subtle can-shrink p-3 proforma-invoice-studio-box">
-          <div className="full-width can-shrink proforma-invoice-studio-block-2">
-            <ProformaPreviewSheet doc={sampleDoc} company={draft} />
-          </div>
-        </div>
-      </div>
-    </Modal>
   )
 }
 
@@ -587,10 +338,20 @@ export function ProformaBuilderPage({
           <Button variant="secondary" size="sm" leftIcon={<Save className="icon-sm" />} onClick={handleSave}>
             Save
           </Button>
-          <Button variant="secondary" size="sm" leftIcon={<Printer className="icon-sm" />} onClick={() => window.print()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<Printer className="icon-sm" />}
+            onClick={() => window.print()}
+          >
             Print
           </Button>
-          <Button variant="secondary" size="sm" leftIcon={<Download className="icon-sm" />} onClick={() => window.print()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<Download className="icon-sm" />}
+            onClick={() => window.print()}
+          >
             Download PDF
           </Button>
           <Button size="sm" leftIcon={<Send className="icon-sm" />} onClick={() => setSendOpen(true)}>
@@ -613,28 +374,31 @@ export function ProformaBuilderPage({
                 <label className="text-11px text-muted block text-semibold mb-1 proforma-invoice-studio-proforma-number-field-label">
                   Proforma Number
                 </label>
-                <input
-                  type="text"
+                <Input
+                  bare
+                  size="small"
                   value={doc.proformaNumber}
                   onChange={(e) => {
                     setSavedFlag(false)
                     setDoc({ ...doc, proformaNumber: e.target.value })
                   }}
-                  className="input input-sm full-width"
+                  className="full-width"
                 />
               </div>
               <div>
                 <label className="text-11px text-muted block text-semibold mb-1 proforma-invoice-studio-proforma-number-field-label">
                   Date
                 </label>
-                <input
+                <Input
+                  bare
+                  size="small"
                   type="date"
                   value={doc.date}
                   onChange={(e) => {
                     setSavedFlag(false)
                     setDoc({ ...doc, date: e.target.value })
                   }}
-                  className="input input-sm full-width"
+                  className="full-width"
                 />
               </div>
             </div>
@@ -642,22 +406,25 @@ export function ProformaBuilderPage({
               <label className="text-11px text-muted block text-semibold mb-1 proforma-invoice-studio-proforma-number-field-label">
                 Heading — Printed after &ldquo;PROFORMA INVOICE –&rdquo;
               </label>
-              <input
-                type="text"
+              <Input
+                bare
+                size="small"
                 placeholder="e.g. ADDITIONAL WORK"
                 value={doc.heading}
                 onChange={(e) => {
                   setSavedFlag(false)
                   setDoc({ ...doc, heading: e.target.value })
                 }}
-                className="input input-sm full-width"
+                className="full-width"
               />
             </div>
             <div>
               <label className="text-11px text-muted block text-semibold mb-1 proforma-invoice-studio-proforma-number-field-label">
                 Business / Project (Optional)
               </label>
-              <select
+              <Select
+                bare
+                size="small"
                 value={doc.projectTenantId}
                 onChange={(e) => {
                   const t = tenants.find((x) => x.id === e.target.value)
@@ -669,7 +436,7 @@ export function ProformaBuilderPage({
                     billingAddress: t ? `${t.ownerName}\n${t.location || ''}` : doc.billingAddress,
                   })
                 }}
-                className="input input-sm full-width"
+                className="full-width"
               >
                 <option value="">Link to a business</option>
                 {tenants.map((t) => (
@@ -677,7 +444,7 @@ export function ProformaBuilderPage({
                     {t.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -691,22 +458,24 @@ export function ProformaBuilderPage({
               <label className="text-11px text-muted block text-semibold mb-1 proforma-invoice-studio-proforma-number-field-label">
                 Customer Name
               </label>
-              <input
-                type="text"
+              <Input
+                bare
+                size="small"
                 placeholder="e.g. Kongunadu Roadlines"
                 value={doc.customerName}
                 onChange={(e) => {
                   setSavedFlag(false)
                   setDoc({ ...doc, customerName: e.target.value })
                 }}
-                className="input input-sm full-width"
+                className="full-width"
               />
             </div>
             <div>
               <label className="text-11px text-muted block text-semibold mb-1 proforma-invoice-studio-proforma-number-field-label">
                 Billing Address — One line per row
               </label>
-              <textarea
+              <Textarea
+                bare
                 rows={3}
                 placeholder="No 7, SIDCO Industrial Estate..."
                 value={doc.billingAddress}
@@ -714,7 +483,7 @@ export function ProformaBuilderPage({
                   setSavedFlag(false)
                   setDoc({ ...doc, billingAddress: e.target.value })
                 }}
-                className="input input-sm input-area full-width"
+                className="full-width"
               />
             </div>
           </div>
@@ -729,8 +498,9 @@ export function ProformaBuilderPage({
             {doc.items.map((it, idx) => (
               <div key={idx} className="gap-2 align-center grid proforma-invoice-studio-grid">
                 <div className="text-small text-semibold text-secondary span-1">{idx + 1}</div>
-                <input
-                  type="text"
+                <Input
+                  bare
+                  size="small"
                   placeholder="What is being billed"
                   value={it.description}
                   onChange={(e) => {
@@ -740,9 +510,11 @@ export function ProformaBuilderPage({
                     setSavedFlag(false)
                     setDoc({ ...doc, items: next })
                   }}
-                  className="input input-sm proforma-invoice-studio-what-being-billed-input"
+                  className="proforma-invoice-studio-what-being-billed-input"
                 />
-                <input
+                <Input
+                  bare
+                  size="small"
                   type="number"
                   value={it.amount}
                   onChange={(e) => {
@@ -752,10 +524,10 @@ export function ProformaBuilderPage({
                     setSavedFlag(false)
                     setDoc({ ...doc, items: next })
                   }}
-                  className="input input-sm proforma-invoice-studio-input"
+                  className="proforma-invoice-studio-input"
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => {
                     if (doc.items.length <= 1) return
                     setDoc({ ...doc, items: doc.items.filter((_, i) => i !== idx) })
@@ -763,16 +535,16 @@ export function ProformaBuilderPage({
                   className="delete-button span-1 p-1-5"
                 >
                   <Trash2 className="icon-sm" />
-                </button>
+                </Button>
               </div>
             ))}
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => setDoc({ ...doc, items: [...doc.items, { description: '', amount: 0 }] })}
               className="inline-row text-small rounded-full border-secondary text-semibold proforma-invoice-studio-doc-button"
             >
               <Plus className="icon-sm" /> Add item
-            </button>
+            </Button>
 
             <div className="text-small-stack-2-5 rounded-3-border p-3-5 proforma-invoice-studio-discount-panel">
               <div className="gap-2 grid-cols-3">
@@ -780,33 +552,38 @@ export function ProformaBuilderPage({
                   <label className="text-10px-muted block text-semibold mb-1 uppercase">
                     Discount (₹)
                   </label>
-                  <input
+                  <Input
+                    bare
+                    size="small"
                     type="number"
                     value={doc.discount}
                     onChange={(e) => setDoc({ ...doc, discount: e.target.value })}
-                    className="input input-sm full-width"
+                    className="full-width"
                   />
                 </div>
                 <div>
                   <label className="text-10px-muted block text-semibold mb-1 uppercase">
                     Tax Name
                   </label>
-                  <input
-                    type="text"
+                  <Input
+                    bare
+                    size="small"
                     value={doc.taxName}
                     onChange={(e) => setDoc({ ...doc, taxName: e.target.value })}
-                    className="input input-sm full-width"
+                    className="full-width"
                   />
                 </div>
                 <div>
                   <label className="text-10px-muted block text-semibold mb-1 uppercase">
                     Tax %
                   </label>
-                  <input
+                  <Input
+                    bare
+                    size="small"
                     type="number"
                     value={doc.taxPercent}
                     onChange={(e) => setDoc({ ...doc, taxPercent: e.target.value })}
-                    className="input input-sm full-width"
+                    className="full-width"
                   />
                 </div>
               </div>
@@ -824,12 +601,13 @@ export function ProformaBuilderPage({
               <label className="text-11px text-muted block text-semibold mb-1 proforma-invoice-studio-proforma-number-field-label">
                 Note on the document (Optional)
               </label>
-              <input
-                type="text"
+              <Input
+                bare
+                size="small"
                 placeholder="e.g. 50% advance before work starts."
                 value={doc.note}
                 onChange={(e) => setDoc({ ...doc, note: e.target.value })}
-                className="input input-sm full-width"
+                className="full-width"
               />
             </div>
           </div>
@@ -844,19 +622,21 @@ export function ProformaBuilderPage({
               const isOpen = openAcc === key
               return (
                 <div key={key}>
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => setOpenAcc(isOpen ? '' : key)}
                     className="row text-small gap-2-bold-strong full-width clickable proforma-invoice-studio-open-acc-button"
                   >
                     {isOpen ? <ChevronDown className="icon-sm" /> : <ChevronRight className="icon-sm" />}
                     {title}
-                  </button>
+                  </Button>
                   {isOpen && (
                     <div className="stack-xs text-small text-secondary pb-4 proforma-invoice-studio-stack">
                       {key === 'bank' && (
                         <div className="half-grid-tight">
-                          <input
+                          <Input
+                            bare
+                            size="small"
                             placeholder="Bank Name"
                             value={effectiveCompany.bankName || ''}
                             onChange={(e) =>
@@ -865,9 +645,10 @@ export function ProformaBuilderPage({
                                 companyOverride: { ...effectiveCompany, bankName: e.target.value },
                               })
                             }
-                            className="input input-sm"
                           />
-                          <input
+                          <Input
+                            bare
+                            size="small"
                             placeholder="UPI ID"
                             value={effectiveCompany.upiId || ''}
                             onChange={(e) =>
@@ -876,13 +657,14 @@ export function ProformaBuilderPage({
                                 companyOverride: { ...effectiveCompany, upiId: e.target.value },
                               })
                             }
-                            className="input input-sm"
                           />
                         </div>
                       )}
                       {key === 'logo' && <div>Uses company logo &amp; QR from Company Settings.</div>}
                       {key === 'contact' && (
-                        <input
+                        <Input
+                          bare
+                          size="small"
                           placeholder="Sign-off"
                           value={effectiveCompany.signOff || ''}
                           onChange={(e) =>
@@ -891,7 +673,7 @@ export function ProformaBuilderPage({
                               companyOverride: { ...effectiveCompany, signOff: e.target.value },
                             })
                           }
-                          className="input input-sm full-width"
+                          className="full-width"
                         />
                       )}
                     </div>
@@ -909,147 +691,28 @@ export function ProformaBuilderPage({
       </div>
 
       {/* Send Proforma Modal (Image 6) */}
-      <Modal
-        open={sendOpen}
-        onClose={() => setSendOpen(false)}
-        title={`Send proforma ${doc.proformaNumber}`}
-        size="md"
-        footer={
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" onClick={() => setSendOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              leftIcon={<Send className="icon-sm" />}
-              onClick={() => {
-                setSendOpen(false)
-                onSendProforma?.({
-                  ...doc,
-                  subtotal,
-                  taxable,
-                  total,
-                  sendToEmail,
-                })
-                dispatch(addToast({
-                  title: `Proforma ${doc.proformaNumber} sent`,
-                  message: sendEmailOn
-                    ? `Dispatched to ${sendToEmail}`
-                    : `Dispatched via WhatsApp (${sendWaPhone})`,
-                  type: 'success',
-                }))
-              }}
-            >
-              Send proforma
-            </Button>
-          </div>
-        }
-      >
-        <div className="stack-md text-small">
-          <div className="row rounded-3-border between bg-surface-muted-70 p-3">
-            <div className="row gap-3">
-              <div className="row size-9-justify-center bg-danger-50 text-danger-600 rounded-2 proforma-invoice-studio-icon-box">
-                <FileText className="icon-md" />
-              </div>
-              <div>
-                <div className="text-semibold text-strong-2">
-                  Proforma {doc.proformaNumber.replace(/\//g, '-')}.pdf
-                </div>
-                <div className="text-11px text-muted">PDF · 1 page</div>
-              </div>
-            </div>
-            <div className="row gap-1-5">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="rounded-full clickable border p-2 proforma-invoice-studio-button-2"
-              >
-                <Download className="icon-sm text-secondary" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  dispatch(addToast({ title: 'Share link copied', message: doc.proformaNumber, type: 'info' }))
-                }
-                className="rounded-full clickable border p-2 proforma-invoice-studio-button-2"
-              >
-                <Share2 className="icon-sm text-secondary" />
-              </button>
-            </div>
-          </div>
-
-          {/* Email */}
-          <div className="stack-sm-tight rounded-3 p-3-5 border-success-200 proforma-invoice-studio-mail-panel">
-            <label className="row gap-2-bold-strong clickable">
-              <input
-                type="checkbox"
-                checked={sendEmailOn}
-                onChange={(e) => setSendEmailOn(e.target.checked)}
-                className="text-primary rounded-1"
-              />
-              <Mail className="icon-md text-body-2" />
-              E-mail
-            </label>
-            {sendEmailOn && (
-              <div className="divided-list rounded-3-border bg-surface">
-                <div className="row gap-3 p-2x3">
-                  <span className="text-muted proforma-invoice-studio-label">From</span>
-                  <span className="medium text-body-2">Admin</span>
-                </div>
-                <div className="row gap-3 p-2x3">
-                  <span className="text-muted proforma-invoice-studio-label">To</span>
-                  <input
-                    type="email"
-                    value={sendToEmail}
-                    onChange={(e) => setSendToEmail(e.target.value)}
-                    className="fill-space text-strong-2 focus-no-outline"
-                  />
-                </div>
-                <div className="row gap-3 p-2x3">
-                  <span className="text-muted proforma-invoice-studio-label">CC</span>
-                  <input
-                    type="text"
-                    placeholder="Add CC — type an e-mail"
-                    value={sendCc}
-                    onChange={(e) => setSendCc(e.target.value)}
-                    className="fill-space text-body-2 focus-no-outline"
-                  />
-                </div>
-                <div className="row gap-3 p-2x3">
-                  <span className="text-muted proforma-invoice-studio-label">Subject</span>
-                  <input
-                    type="text"
-                    value={sendSubject}
-                    onChange={(e) => setSendSubject(e.target.value)}
-                    className="fill-space text-strong-2 focus-no-outline"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* WhatsApp */}
-          <div className="stack-xs rounded-3-border p-3-5">
-            <label className="row gap-2-bold-strong clickable">
-              <input
-                type="checkbox"
-                checked={sendWaOn}
-                onChange={(e) => setSendWaOn(e.target.checked)}
-                className="text-primary rounded-1"
-              />
-              <MessageSquare className="icon-md text-body-2" />
-              WhatsApp
-            </label>
-            {sendWaOn && (
-              <input
-                type="text"
-                value={sendWaPhone}
-                onChange={(e) => setSendWaPhone(e.target.value)}
-                className="input input-sm full-width"
-              />
-            )}
-          </div>
-        </div>
-      </Modal>
+      <SendProformaModal
+        onSendProforma={onSendProforma}
+        dispatch={dispatch}
+        doc={doc}
+        sendOpen={sendOpen}
+        setSendOpen={setSendOpen}
+        sendEmailOn={sendEmailOn}
+        setSendEmailOn={setSendEmailOn}
+        sendToEmail={sendToEmail}
+        setSendToEmail={setSendToEmail}
+        sendCc={sendCc}
+        setSendCc={setSendCc}
+        sendSubject={sendSubject}
+        setSendSubject={setSendSubject}
+        sendWaOn={sendWaOn}
+        setSendWaOn={setSendWaOn}
+        sendWaPhone={sendWaPhone}
+        setSendWaPhone={setSendWaPhone}
+        subtotal={subtotal}
+        taxable={taxable}
+        total={total}
+      />
     </div>
   )
 }

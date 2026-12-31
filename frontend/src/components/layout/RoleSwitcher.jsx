@@ -4,6 +4,7 @@ import { DEMO_PERSONAS, normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import { switchRole } from '@/redux/slices/authSlice'
 import { cn } from '@/utils/helpers/cn'
+import { Select } from '@/components/elements'
 
 export function RoleSwitcher({ compact = false, theme = 'light', className = '' }) {
   const dispatch = useDispatch()
@@ -28,7 +29,9 @@ export function RoleSwitcher({ compact = false, theme = 'light', className = '' 
           <span>Demo Role Switch</span>
         </div>
       )}
-      <select
+      <Select
+        bare
+        variant="borderless"
         aria-label="Switch demo role"
         value={canonicalRole}
         onChange={(e) => {
@@ -48,7 +51,7 @@ export function RoleSwitcher({ compact = false, theme = 'light', className = '' 
             {persona.label}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   )
 }

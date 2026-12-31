@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CreateTicketModal } from '@/components/modals/CreateTicketModal'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
+import { CreateTicketModal } from '@/components/modals/ticketmanagement/CreateTicketModal'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
 import { TicketKanbanBoard } from '@/components/elements/TicketKanbanBoard'
 import { Skeleton } from '@/components/elements'
 

@@ -1,23 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Copy, Edit2, MessageSquareText, MoreVertical, Plus } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  Dropdown,
-  EmptyState,
-  Input,
-  Modal,
-  SearchInput,
-  Select,
-  Skeleton,
-  Textarea,
-} from '@/components/elements'
+import { Badge, Button, Dropdown, EmptyState, SearchInput, Skeleton } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addCannedReply, updateCannedReply } from '@/redux/slices/ticketsSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
-import { getCannedReplyCategories } from '@/utils/entities/ticketUtils'
-
-const CATEGORY_OPTIONS = getCannedReplyCategories()
+import { CannedReplyModal } from '@/components/modals/ticketmanagement/CannedReplyModal'
 
 export default function CannedRepliesPage() {
   const dispatch = useDispatch()
@@ -161,14 +148,14 @@ export default function CannedRepliesPage() {
                 <Dropdown
                   align="right"
                   trigger={
-                    <button
-                      type="button"
+                    <Button
+                      variant="plain"
                       aria-label={`Actions for ${item.title}`}
                       title="Template actions"
                       className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle smooth icon-button-smooth"
                     >
                       <MoreVertical className="icon-md" />
-                    </button>
+                    </Button>
                   }
                   items={[
                     {
@@ -191,48 +178,18 @@ export default function CannedRepliesPage() {
         </div>
       )}
 
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editingItem ? 'Edit Canned Reply' : 'Create Canned Reply'}
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="canned-reply-form">
-              Save Template
-            </Button>
-          </>
-        }
-      >
-        <form id="canned-reply-form" onSubmit={handleSave} className="stack-md">
-          <div className="grid-1 gap-4 form-grid-wide">
-            <Input
-              label="Template Title"
-              placeholder="e.g., Requesting HAR Logs"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-            <Select
-              label="Category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              options={CATEGORY_OPTIONS}
-            />
-          </div>
-          <Textarea
-            label="Message Body"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={5}
-            hint="Use {{customerName}} and {{ticketId}} placeholders"
-            required
-          />
-        </form>
-      </Modal>
+      <CannedReplyModal
+        modalOpen={modalOpen}
+        setModalOpen={setModalOpen}
+        editingItem={editingItem}
+        title={title}
+        setTitle={setTitle}
+        category={category}
+        setCategory={setCategory}
+        body={body}
+        setBody={setBody}
+        handleSave={handleSave}
+      />
     </div>
   )
 }

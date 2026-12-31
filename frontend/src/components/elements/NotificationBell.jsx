@@ -6,6 +6,7 @@ import { normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { markAllRead, markAsRead, selectNotificationsForUser } from '@/redux/slices/notificationsSlice'
 import { formatRelativeTime } from '@/utils/helpers/formatters'
+import { Button } from '@/components/elements/Button'
 
 export function NotificationBell({ onOpenTicket }) {
   const dispatch = useDispatch()
@@ -61,8 +62,8 @@ export function NotificationBell({ onOpenTicket }) {
 
   return (
     <div ref={ref} className="anchor">
-      <button
-        type="button"
+      <Button
+        variant="plain"
         onClick={() => setOpen((o) => !o)}
         aria-label={`Notifications (${unreadCount} unread)`}
         className="text-muted hover-bg-surface-subtle smooth rounded-2 hover-strong notification-bell-open-button"
@@ -73,7 +74,7 @@ export function NotificationBell({ onOpenTicket }) {
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
-      </button>
+      </Button>
 
       <AnimatePresence>
         {open && (
@@ -94,14 +95,14 @@ export function NotificationBell({ onOpenTicket }) {
                 )}
               </div>
               {unreadCount > 0 && (
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => dispatch(markAllRead(currentUser))}
                   className="inline-row text-small text-primary hover-primary-dark medium notification-bell-mark-read-button"
                 >
                   <CheckCheck className="icon-sm" />
                   Mark all read
-                </button>
+                </Button>
               )}
             </div>
 
@@ -112,9 +113,9 @@ export function NotificationBell({ onOpenTicket }) {
                 </div>
               ) : (
                 userNotifs.slice(0, 12).map((n) => (
-                  <button
+                  <Button
                     key={n.id}
-                    type="button"
+                    variant="plain"
                     onClick={() => handleClickNotif(n)}
                     className={`notification-bell-click-notif-button ${
                       !n.read ? 'notification-bell-click-notif-button-not-read' : ''
@@ -141,14 +142,14 @@ export function NotificationBell({ onOpenTicket }) {
                         </span>
                       )}
                     </div>
-                  </button>
+                  </Button>
                 ))
               )}
             </div>
 
             <div className="p-2-5x4 text-center border-top-light notification-bell-view-notifications-text">
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={() => {
                   setOpen(false)
                   if (!currentUser) return
@@ -180,7 +181,7 @@ export function NotificationBell({ onOpenTicket }) {
                 className="text-small text-primary hover-primary-dark text-semibold clickable"
               >
                 View all notifications
-              </button>
+              </Button>
             </div>
           </motion.div>
         )}

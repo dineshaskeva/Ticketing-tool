@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, Plus, RotateCcw } from 'lucide-react'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
-import { Badge, Button, EmptyState, Modal, Select, Textarea } from '@/components/elements'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
+import { Badge, Button, EmptyState } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { requestEscalation } from '@/redux/slices/ticketsSlice'
 import { formatRelativeTime } from '@/utils/helpers/formatters'
+import { RequestEscalationModal } from '@/components/modals/ticketmanagement/RequestEscalationModal'
 
 export default function EscalationsPage() {
   const dispatch = useDispatch()
@@ -98,13 +99,13 @@ export default function EscalationsPage() {
               <div key={req.id} className="text-small-stack-2-5 p-5-bg-surface-shadow rounded-3-border">
                 <div className="row between wrap-gap-2">
                   <div className="row gap-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="plain"
                       onClick={() => setDrawerTicketId(req.ticketId)}
                       className="text-body text-bold-primary-dark hover-underline clickable"
                     >
                       {req.ticketId}
-                    </button>
+                    </Button>
                     <span className="card-title-soft">{tk?.title || ''}</span>
                   </div>
                   <Badge tone={req.status === 'approved' ? 'emerald' : req.status === 'rejected' ? 'rose' : 'amber'}>
@@ -131,44 +132,20 @@ export default function EscalationsPage() {
         </div>
       )}
 
-      <Modal
+      <RequestEscalationModal
+        isL1={isL1}
+        myEligibleTickets={myEligibleTickets}
         open={open}
-        onClose={() => setOpen(false)}
-        title={isL1 ? 'Request L2 Escalation' : 'Request L1 Handoff'}
-        description="Requests go to your Manager for approval. Direct reassignment is disabled."
-      >
-        <form onSubmit={handleSubmit} className="stack-md">
-          {error && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{error}</div>}
-          <Select
-            label="Select Assigned Ticket"
-            value={ticketId}
-            onChange={(e) => setTicketId(e.target.value)}
-            options={myEligibleTickets.map((t) => ({
-              value: t.id,
-              label: `${t.id} — ${t.title}`,
-            }))}
-          />
-          <Textarea
-            label="Mandatory Reason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Explain why this ticket needs Manager-approved escalation/handoff..."
-            rows={3}
-            required
-          />
-          <Textarea
-            label="Diagnostics / Notes (Optional)"
-            value={diagnostics}
-            onChange={(e) => setDiagnostics(e.target.value)}
-            placeholder="Steps tried, logs, or reproduction context..."
-            rows={2}
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">Submit to Manager</Button>
-          </div>
-        </form>
-      </Modal>
+        setOpen={setOpen}
+        ticketId={ticketId}
+        setTicketId={setTicketId}
+        reason={reason}
+        setReason={setReason}
+        diagnostics={diagnostics}
+        setDiagnostics={setDiagnostics}
+        error={error}
+        handleSubmit={handleSubmit}
+      />
 
       <TicketDrawer ticketId={drawerTicketId} open={Boolean(drawerTicketId)} onClose={() => setDrawerTicketId(null)} />
     </div>

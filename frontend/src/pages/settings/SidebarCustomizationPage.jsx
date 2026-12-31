@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { Slider } from 'antd'
 import { LayoutList, RotateCcw, Save } from 'lucide-react'
-import { Button, Select, Toggle } from '@/components/elements'
+import { Button, Form, Select, Toggle } from '@/components/elements'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import {
   resetTenantSettingsGroup,
@@ -46,7 +47,7 @@ export default function SidebarCustomizationPage({ embedded = false }) {
   const activeStyleMeta = SIDEBAR_STYLES.find((s) => s.id === form.style) || SIDEBAR_STYLES[0]
 
   return (
-    <form onSubmit={handleSave} noValidate className="stack-xl">
+    <Form onSubmit={handleSave} noValidate className="stack-xl">
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
@@ -63,7 +64,12 @@ export default function SidebarCustomizationPage({ embedded = false }) {
           </div>
 
           <div className="row gap-2-5">
-            <Button type="button" variant="secondary" leftIcon={<RotateCcw className="icon-md" />} onClick={handleReset}>
+            <Button
+              type="button"
+              variant="secondary"
+              leftIcon={<RotateCcw className="icon-md" />}
+              onClick={handleReset}
+            >
               Reset
             </Button>
             <Button type="button" leftIcon={<Save className="icon-md" />} onClick={handleSave}>
@@ -81,9 +87,9 @@ export default function SidebarCustomizationPage({ embedded = false }) {
             </h2>
             <div className="grid-1 gap-3 form-grid">
               {SIDEBAR_STYLES.map((st) => (
-                <button
+                <Button
                   key={st.id}
-                  type="button"
+                  variant="plain"
                   onClick={() =>
                     setForm({
                       ...form,
@@ -100,7 +106,7 @@ export default function SidebarCustomizationPage({ embedded = false }) {
                 >
                   <div className="text-small bold text-strong-2">{st.name}</div>
                   <div className="text-11px text-muted mt-0-5">{st.desc}</div>
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -112,14 +118,12 @@ export default function SidebarCustomizationPage({ embedded = false }) {
                 <label className="text-small block text-semibold text-body-2 mb-1">
                   Sidebar Width ({form.width}px)
                 </label>
-                <input
-                  type="range"
+                <Slider
                   min={220}
                   max={300}
                   step={4}
                   value={form.width}
-                  onChange={(e) => setForm({ ...form, width: Number(e.target.value) })}
-                  className="full-width accent-color-var-primary"
+                  onChange={(width) => setForm({ ...form, width })}
                 />
               </div>
               <Select
@@ -217,6 +221,6 @@ export default function SidebarCustomizationPage({ embedded = false }) {
           </div>
         </div>
       </div>
-    </form>
+    </Form>
   )
 }

@@ -1,3 +1,4 @@
+import { Avatar as AntAvatar, Badge as AntBadge } from 'antd'
 import { cn } from '@/utils/helpers/cn'
 
 const PALETTE = [
@@ -24,58 +25,35 @@ function getToneIndex(name = '') {
   return Math.abs(hash) % PALETTE.length
 }
 
-const SIZE_MAP = {
-  xs: 'avatar-size-xs',
-  sm: 'avatar-size-sm',
-  md: 'avatar-size-md',
-  lg: 'avatar-size-lg',
-}
+const SIZES = { xs: 24, sm: 32, md: 36, lg: 44 }
+const FONT_SIZES = { xs: 10, sm: 12, md: 12, lg: 14 }
 
 export function Avatar({ name = '', size = 'md', online = false, className = '' }) {
-  const tone = PALETTE[getToneIndex(name)]
-  return (
-    <div
-      className={cn(
-        'avatar-row',
-        tone,
-        SIZE_MAP[size] || SIZE_MAP.md,
-        className
-      )}
+  const avatar = (
+    <AntAvatar
+      size={SIZES[size] || SIZES.md}
+      className={cn('keep-size text-semibold', PALETTE[getToneIndex(name)], className)}
+      style={{ fontSize: FONT_SIZES[size] || FONT_SIZES.md }}
       title={name}
       aria-label={name}
     >
       {getInitials(name)}
-      {online && (
-        <span className="rounded-full size-2-5 absolute avatar-label" />
-      )}
-    </div>
+    </AntAvatar>
+  )
+  if (!online) return avatar
+  return (
+    <AntBadge dot status="success" offset={[-4, 28]}>
+      {avatar}
+    </AntBadge>
   )
 }
 
 export function AvatarGroup({ users = [], max = 4, size = 'sm', className = '' }) {
-  const visible = users.slice(0, max)
-  const overflow = users.length - visible.length
-
   return (
-    <div className={cn('avatar-row-2', className)}>
-      {visible.map((u, idx) => (
-        <Avatar
-          key={u.id || u.name || idx}
-          name={u.name}
-          size={size}
-          className="avatar"
-        />
+    <AntAvatar.Group size={SIZES[size] || SIZES.sm} max={{ count: max }} className={className}>
+      {users.map((u, idx) => (
+        <Avatar key={u.id || u.name || idx} name={u.name} size={size} />
       ))}
-      {overflow > 0 && (
-        <span
-          className={cn(
-            'avatar-overflow-label',
-            SIZE_MAP[size] || SIZE_MAP.sm
-          )}
-        >
-          +{overflow}
-        </span>
-      )}
-    </div>
+    </AntAvatar.Group>
   )
 }

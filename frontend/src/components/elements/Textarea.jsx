@@ -1,35 +1,31 @@
 import { forwardRef, useId } from 'react'
-import { cn } from '@/utils/helpers/cn'
+import { Input as AntInput } from 'antd'
+import { Field } from '@/components/elements/Field'
 
+/** `bare` leaves out the label / error wrapper, for use inside a custom layout. */
 export const Textarea = forwardRef(function Textarea(
-  { label, error, hint, className = '', rows = 4, id, ...props },
+  { label, error, hint, bare = false, className = '', rows = 4, id, ...props },
   ref
 ) {
   const autoId = useId()
   const inputId = id || autoId
 
+  const control = (
+    <AntInput.TextArea
+      ref={ref}
+      id={inputId}
+      rows={rows}
+      status={error ? 'error' : undefined}
+      aria-invalid={error ? 'true' : undefined}
+      className={className}
+      {...props}
+    />
+  )
+
+  if (bare) return control
   return (
-    <div className="field-stack-full">
-      {label && (
-        <label htmlFor={inputId} className="text-body block medium text-body-2">
-          {label}
-          {props.required && <span className="required-mark required-mark-spaced">*</span>}
-        </label>
-      )}
-      <textarea
-        ref={ref}
-        id={inputId}
-        rows={rows}
-        className={cn(
-          'input input-area textarea',
-          error ? 'field-invalid' : 'edge-hover',
-          className
-        )}
-        aria-invalid={error ? 'true' : undefined}
-        {...props}
-      />
-      {error && <p className="text-small text-danger-600">{error}</p>}
-      {!error && hint && <p className="text-small text-muted">{hint}</p>}
-    </div>
+    <Field id={inputId} label={label} required={props.required} error={error} hint={hint}>
+      {control}
+    </Field>
   )
 })

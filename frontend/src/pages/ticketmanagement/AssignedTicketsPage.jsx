@@ -13,8 +13,8 @@ import {
   Search,
   UserCheck,
 } from 'lucide-react'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
-import { Badge, PriorityBadge, StatusBadge } from '@/components/elements'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
+import { Badge, Button, Input, PriorityBadge, Select, StatusBadge } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { assignTicket } from '@/redux/slices/ticketsSlice'
 import { cn } from '@/utils/helpers/cn'
@@ -198,9 +198,9 @@ export default function AssignedTicketsPage() {
           { key: 'my', label: `My Tickets (${myTickets.length})` },
           { key: 'pending', label: `Pending Available (${availablePending.length})` },
         ].map((tab) => (
-          <button
+          <Button
             key={tab.key}
-            type="button"
+            variant="plain"
             onClick={() => setScopeTab(tab.key)}
             className={cn(
               'text-body text-semibold clickable smooth tab-button',
@@ -210,7 +210,7 @@ export default function AssignedTicketsPage() {
             )}
           >
             {tab.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -225,9 +225,9 @@ export default function AssignedTicketsPage() {
             const Icon = m.icon
             const active = viewMode === m.key
             return (
-              <button
+              <Button
                 key={m.key}
-                type="button"
+                variant="plain"
                 onClick={() => setViewMode(m.key)}
                 className={cn(
                   'inline-row text-small rounded-full gap-1-5 text-semibold agent-tickets-view-mode-button',
@@ -238,16 +238,17 @@ export default function AssignedTicketsPage() {
               >
                 <Icon className="icon-sm" />
                 <span>{m.label}</span>
-              </button>
+              </Button>
             )
           })}
         </div>
 
-        <select
+        <Select
+          bare
+          size="small"
           aria-label="Filter by department"
           value={departmentFilter}
           onChange={(e) => setDepartmentFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="">All departments</option>
           {departments.map((d) => (
@@ -255,17 +256,18 @@ export default function AssignedTicketsPage() {
               {d}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {/* Filter Bar (Image 4 style) */}
       <div className="toolbar-box stack-sm-tight">
         <div className="row wrap-gap-2-5">
-          <select
+          <Select
+            bare
+            size="small"
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="input input-sm"
           >
             <option value="">Filter by status</option>
             <option value="new">New</option>
@@ -274,46 +276,49 @@ export default function AssignedTicketsPage() {
             <option value="on_hold">On Hold</option>
             <option value="resolved">Review</option>
             <option value="closed">Complete</option>
-          </select>
+          </Select>
 
-          <select
+          <Select
+            bare
+            size="small"
             aria-label="Filter by priority"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="input input-sm"
           >
             <option value="">Priority</option>
             <option value="high">High</option>
             <option value="medium">Medium</option>
             <option value="low">Low</option>
-          </select>
+          </Select>
 
-          <input
+          <Input
+            bare
+            size="small"
             type="date"
             aria-label="Filter by due date"
             value={dueDateFilter}
             onChange={(e) => setDueDateFilter(e.target.value)}
-            className="input input-sm"
           />
 
           <div className="relative-full-width search-box-narrow">
             <Search className="icon-sm text-faint pointer-events-none absolute-left-3 top-2-5" />
-            <input
-              type="text"
+            <Input
+              bare
+              size="small"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search tickets..."
-              className="input input-sm full-width-pl-8"
+              className="full-width-pl-8"
             />
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant="plain"
             onClick={resetFilters}
             className="text-small option-idle text-semibold clickable agent-tickets-reset-filters-button"
           >
             Reset filters
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -365,8 +370,8 @@ export default function AssignedTicketsPage() {
                         <span>{formatRelativeTime(t.updatedAt || t.createdAt)}</span>
                       </div>
                       {scopeTab === 'pending' && currentUser && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="plain"
                           onClick={(e) => {
                             e.stopPropagation()
                             dispatch(assignTicket(t.id, currentUser.id, currentUser))
@@ -375,7 +380,7 @@ export default function AssignedTicketsPage() {
                           className="text-small text-semibold full-width clickable smooth agent-tickets-carry-ticket-button"
                         >
                           Carry Ticket
-                        </button>
+                        </Button>
                       )}
                     </div>
                   ))}
@@ -410,17 +415,17 @@ export default function AssignedTicketsPage() {
                     <span>{getCustomerName(t.customerId)}</span>
                     <Badge tone="slate">{formatDate(t.slaDeadline)}</Badge>
                     {scopeTab === 'pending' && currentUser && (
-                      <button
-                        type="button"
+                      <Button
                         onClick={(e) => {
                           e.stopPropagation()
                           dispatch(assignTicket(t.id, currentUser.id, currentUser))
                           setScopeTab('my')
                         }}
-                        className="btn btn-primary btn-sm"
+                        variant="primary"
+                        size="sm"
                       >
                         Carry Ticket
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -487,47 +492,49 @@ export default function AssignedTicketsPage() {
                   Tickets Calendar
                 </h3>
                 <div className="row wrap-gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => shiftMonth(-1)}
                     aria-label="Previous month"
                     className="row rounded-full size-8 text-body-2 hover-bg-surface-muted agent-tickets-previous-month-button"
                   >
                     <ChevronLeft className="icon-md" />
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="plain"
                     onClick={() => shiftMonth(1)}
                     aria-label="Next month"
                     className="row rounded-full size-8 text-body-2 hover-bg-surface-muted agent-tickets-previous-month-button"
                   >
                     <ChevronRight className="icon-md" />
-                  </button>
-                  <select
+                  </Button>
+                  <Select
+                    bare
+                    size="small"
                     value={calendarYear}
                     onChange={(e) => setCalendarYear(Number(e.target.value))}
-                    className="input input-sm"
                   >
                     {yearOptions.map((yr) => (
                       <option key={yr} value={yr}>
                         {yr}
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </Select>
+                  <Select
+                    bare
+                    size="small"
                     value={calendarMonth}
                     onChange={(e) => setCalendarMonth(Number(e.target.value))}
-                    className="input input-sm"
                   >
                     {MONTH_NAMES.map((m, idx) => (
                       <option key={m} value={idx}>
                         {m}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <div className="inline-row rounded-full bg-surface-muted border p-0-5">
-                    <button
-                      type="button"
+                    <Button
+                      variant="plain"
                       onClick={() => setCalendarMode('month')}
                       className={cn(
                         'text-small rounded-full text-semibold smooth p-1x3',
@@ -537,9 +544,9 @@ export default function AssignedTicketsPage() {
                       )}
                     >
                       Month
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="plain"
                       onClick={() => setCalendarMode('year')}
                       className={cn(
                         'text-small rounded-full text-semibold smooth p-1x3',
@@ -549,7 +556,7 @@ export default function AssignedTicketsPage() {
                       )}
                     >
                       Year
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -572,9 +579,9 @@ export default function AssignedTicketsPage() {
                       const isSelected = key === selectedDateStr
                       const isToday = key === toDateKey(today)
                       return (
-                        <button
+                        <Button
                           key={key}
-                          type="button"
+                          variant="plain"
                           onClick={() => {
                             setSelectedDateStr(key)
                             if (!inCurrentMonth) {
@@ -607,7 +614,7 @@ export default function AssignedTicketsPage() {
                               </span>
                             </div>
                           )}
-                        </button>
+                        </Button>
                       )
                     })}
                   </div>
@@ -621,9 +628,9 @@ export default function AssignedTicketsPage() {
                     ).length
                     const isCurrent = mIdx === calendarMonth
                     return (
-                      <button
+                      <Button
                         key={mName}
-                        type="button"
+                        variant="plain"
                         onClick={() => {
                           setCalendarMonth(mIdx)
                           setCalendarMode('month')
@@ -639,7 +646,7 @@ export default function AssignedTicketsPage() {
                         <p className="text-11px text-muted mt-1">
                           {count} {count === 1 ? 'ticket' : 'tickets'}
                         </p>
-                      </button>
+                      </Button>
                     )
                   })}
                 </div>

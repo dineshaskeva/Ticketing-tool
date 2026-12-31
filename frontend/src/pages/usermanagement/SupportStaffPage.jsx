@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Edit3, Eye, EyeOff, MoreVertical, Plus, Power, Search } from 'lucide-react'
+import { Edit3, Eye, MoreVertical, Plus, Power, Search } from 'lucide-react'
 import {
   Avatar,
   Badge,
@@ -8,8 +8,8 @@ import {
   Drawer,
   Dropdown,
   Input,
-  Modal,
   Select,
+  Table,
 } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import {
@@ -17,6 +17,8 @@ import {
   toggleSupportEmployeeStatus,
   updateSupportEmployee,
 } from '@/redux/slices/platformSlice'
+import { AddSupportEmployeeModal } from '@/components/modals/usermanagement/AddSupportEmployeeModal'
+import { EditSupportEmployeeModal } from '@/components/modals/usermanagement/EditSupportEmployeeModal'
 
 const PAGE_SIZE = 6
 
@@ -142,110 +144,129 @@ export default function SupportStaffPage() {
       <div className="row toolbar-box gap-3 wrap">
         <div className="fill-space anchor search-box">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search employee name, email, or title..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="all">All Employees</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
-        </select>
+        </Select>
       </div>
 
       {/* Table */}
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">Employee</th>
-                <th className="data-cell">Role Title</th>
-                <th className="data-cell">Phone</th>
-                <th className="data-cell">Assigned Workload</th>
-                <th className="data-cell">Status</th>
-                <th className="text-right data-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center-muted pt-10-pb-10">
-                    No internal support employees found.
-                  </td>
-                </tr>
-              ) : (
-                paged.map(({ emp, assigned, openCount }) => (
-                  <tr key={emp.id} className="hover-bg-surface-muted-70 smooth">
-                    <td className="data-cell">
-                      <div className="row gap-2-5">
-                        <Avatar name={emp.name} size="sm" />
-                        <div>
-                          <div className="card-title-soft">{emp.name}</div>
-                          <div className="text-muted">{emp.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="medium data-cell text-title">{emp.roleTitle}</td>
-                    <td className="data-cell-secondary">{emp.phone || '—'}</td>
-                    <td className="nowrap data-cell">
-                      <strong>{openCount}</strong> open · {assigned.length} total assigned
-                    </td>
-                    <td className="nowrap data-cell">
-                      <Badge tone={emp.status === 'active' ? 'emerald' : 'slate'}>
-                        {emp.status === 'active' ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </td>
-                    <td className="text-right nowrap data-cell">
-                      <Dropdown
-                        trigger={
-                          <button
-                            type="button"
-                            className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
-                          >
-                            <MoreVertical className="icon-md" />
-                          </button>
-                        }
-                        items={[
-                          {
-                            label: 'View Assigned Tickets & Workload',
-                            icon: <Eye className="icon-md" />,
-                            onClick: () => setViewTarget({ emp, assigned }),
-                          },
-                          {
-                            label: 'Edit Employee',
-                            icon: <Edit3 className="icon-md" />,
-                            onClick: () => setEditTarget({ ...emp }),
-                          },
-                          { divider: true },
-                          {
-                            label: emp.status === 'active' ? 'Deactivate' : 'Activate',
-                            icon: <Power className="icon-md" />,
-                            danger: emp.status === 'active',
-                            onClick: () => setToggleTarget(emp),
-                          },
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              {
+                key: 'employee',
+                label: 'Employee',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: ({ emp }) => (
+                  <div className="row gap-2-5">
+                    <Avatar name={emp.name} size="sm" />
+                    <div>
+                      <div className="card-title-soft">{emp.name}</div>
+                      <div className="text-muted">{emp.email}</div>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'role_title',
+                label: 'Role Title',
+                headerClassName: 'data-cell',
+                className: 'medium data-cell text-title',
+                render: ({ emp }) => emp.roleTitle,
+              },
+              {
+                key: 'phone',
+                label: 'Phone',
+                headerClassName: 'data-cell',
+                className: 'data-cell-secondary',
+                render: ({ emp }) => emp.phone || '—',
+              },
+              {
+                key: 'assigned_workload',
+                label: 'Assigned Workload',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: ({ assigned, openCount }) => <><strong>{openCount}</strong> open · {assigned.length} total assigned</>,
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: ({ emp }) => (
+                  <Badge tone={emp.status === 'active' ? 'emerald' : 'slate'}>
+                    {emp.status === 'active' ? 'Active' : 'Inactive'}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right nowrap data-cell',
+                render: ({ emp, assigned }) => (
+                  <Dropdown
+                    trigger={
+                      <Button
+                        variant="plain"
+                        className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
+                      >
+                        <MoreVertical className="icon-md" />
+                      </Button>
+                    }
+                    items={[
+                      {
+                        label: 'View Assigned Tickets & Workload',
+                        icon: <Eye className="icon-md" />,
+                        onClick: () => setViewTarget({ emp, assigned }),
+                      },
+                      {
+                        label: 'Edit Employee',
+                        icon: <Edit3 className="icon-md" />,
+                        onClick: () => setEditTarget({ ...emp }),
+                      },
+                      { divider: true },
+                      {
+                        label: emp.status === 'active' ? 'Deactivate' : 'Activate',
+                        icon: <Power className="icon-md" />,
+                        danger: emp.status === 'active',
+                        onClick: () => setToggleTarget(emp),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+            data={paged}
+            rowKey={({ emp }) => emp.id}
+            emptyText="No internal support employees found."
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
 
         <div className="row text-small text-muted between p-3x5 table-footer">
@@ -255,7 +276,12 @@ export default function SupportStaffPage() {
               Previous
             </Button>
             <span className="medium text-body-2">Page {safePage} of {totalPages}</span>
-            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
               Next
             </Button>
           </div>
@@ -263,110 +289,23 @@ export default function SupportStaffPage() {
       </div>
 
       {/* Add Employee Modal */}
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add ASKEVA Support Employee">
-        <form onSubmit={handleAdd} className="stack-md">
-          {addError && (
-            <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{addError}</div>
-          )}
-          <Input
-            label="Full Name"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            required
-          />
-          <Input
-            label="Work Email"
-            type="email"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-            required
-          />
-          <div className="grid-1 gap-3 form-grid">
-            <Input
-              label="Phone"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            />
-            <Select
-              label="Status"
-              value={form.status}
-              onChange={(e) => setForm({ ...form, status: e.target.value })}
-              options={[
-                { value: 'active', label: 'Active' },
-                { value: 'inactive', label: 'Inactive' },
-              ]}
-            />
-          </div>
-          <div className="grid-1 gap-3 form-grid">
-            <div className="anchor">
-              <Input
-                label="Login Password"
-                type={showPass ? 'text' : 'password'}
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="Min 6 characters"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass((s) => !s)}
-                aria-label="Toggle password visibility"
-                className="hover-body text-faint clickable absolute internal-support-team-toggle-password-visibility-button"
-              >
-                {showPass ? <EyeOff className="icon-md" /> : <Eye className="icon-md" />}
-              </button>
-            </div>
-            <Input
-              label="Confirm Password"
-              type={showPass ? 'text' : 'password'}
-              value={form.confirmPassword}
-              onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-              placeholder="Re-enter password"
-              required
-            />
-          </div>
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit">
-              Add Employee
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <AddSupportEmployeeModal
+        addOpen={addOpen}
+        setAddOpen={setAddOpen}
+        addError={addError}
+        showPass={showPass}
+        setShowPass={setShowPass}
+        form={form}
+        setForm={setForm}
+        handleAdd={handleAdd}
+      />
 
       {/* Edit Employee Modal */}
-      <Modal open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title="Edit Support Employee">
-        {editTarget && (
-          <form onSubmit={handleEditSave} className="stack-md">
-            <Input
-              label="Full Name"
-              value={editTarget.name}
-              onChange={(e) => setEditTarget({ ...editTarget, name: e.target.value })}
-              required
-            />
-            <Input
-              label="Phone"
-              value={editTarget.phone || ''}
-              onChange={(e) => setEditTarget({ ...editTarget, phone: e.target.value })}
-            />
-            <Input
-              label="Role Title"
-              value={editTarget.roleTitle || ''}
-              onChange={(e) => setEditTarget({ ...editTarget, roleTitle: e.target.value })}
-            />
-            <div className="justify-end flex-gap-2">
-              <Button variant="secondary" type="button" onClick={() => setEditTarget(null)}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit">
-                Save Changes
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <EditSupportEmployeeModal
+        editTarget={editTarget}
+        setEditTarget={setEditTarget}
+        handleEditSave={handleEditSave}
+      />
 
       {/* Assigned Tickets Drawer */}
       <Drawer

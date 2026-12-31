@@ -12,7 +12,7 @@ import {
 } from '@/utils/entities/internalSupportUtils'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { createUser, toggleStatus, updateUser } from '@/redux/slices/usersSlice'
-import { nextUid, STORAGE_KEYS } from '@/utils/storage/storageService'
+import { nextUid, STORAGE_KEYS } from '@/store/storageService'
 
 const INTERNAL_STATUSES = getInternalStatuses()
 const SEED_INTERNAL_AUDIT = getSeedInternalAudit()

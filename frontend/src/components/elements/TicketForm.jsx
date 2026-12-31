@@ -1,12 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, BookOpen, Search } from 'lucide-react'
-import { Badge, Button, CreatableSelect, FileDropzone, Input, Modal, Select, Textarea } from '@/components/elements'
+import {
+  Badge,
+  Button,
+  CreatableSelect,
+  FileDropzone,
+  Input,
+  Select,
+  Textarea,
+} from '@/components/elements'
 import { CATEGORIES, SOURCES, SOURCE_LABELS } from '@/services/ticketService'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { addCategory, addDepartment, selectTicketSettings } from '@/redux/slices/financeSlice'
 import { createTicket } from '@/redux/slices/ticketsSlice'
-import { addToast } from '@/redux/slices/toastsSlice'
 import { getClassificationOptions, getPriorityDropdownOptions } from '@/utils/entities/ticketUtils'
+import { ArticlePreviewModal } from '@/components/modals/ticketmanagement/ArticlePreviewModal'
+import { Form } from '@/components/elements/Form'
 
 const PRIORITY_DROPDOWN_OPTIONS = getPriorityDropdownOptions()
 
@@ -168,7 +177,7 @@ export function TicketForm({ mode = 'customer', onSuccess, onCancel }) {
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="stack-xl">
+      <Form onSubmit={handleSubmit} className="stack-xl">
         {mode === 'staff' && (
           <div className="stack-md rounded-3-border p-5-bg-surface">
             <h2 className="text-body bold text-strong-2">Customer Lookup</h2>
@@ -179,12 +188,13 @@ export function TicketForm({ mode = 'customer', onSuccess, onCancel }) {
                 </label>
                 <div className="anchor">
                   <Search className="icon-sm text-faint pointer-events-none absolute-left-3 ticket-form-search-icon" />
-                  <input
-                    type="text"
+                  <Input
+                    bare
+                    size="small"
                     value={customerSearch}
                     onChange={(e) => setCustomerSearch(e.target.value)}
                     placeholder="Filter customer by name or org..."
-                    className="input input-sm full-width-pl-8"
+                    className="full-width-pl-8"
                   />
                 </div>
                 <Select
@@ -255,15 +265,15 @@ export function TicketForm({ mode = 'customer', onSuccess, onCancel }) {
               </div>
               <div className="field-stack">
                 {suggestedArticles.map((art) => (
-                  <button
+                  <Button
                     key={art.id}
-                    type="button"
+                    variant="plain"
                     onClick={() => setPreviewArticle(art)}
                     className="row text-small between p-2-5 full-width ticket-form-preview-article-button"
                   >
                     <span className="medium text-ink">{art.title}</span>
                     <Badge tone="indigo">{art.category}</Badge>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -325,11 +335,12 @@ export function TicketForm({ mode = 'customer', onSuccess, onCancel }) {
               <label className="text-body block medium mb-1-5-body">
                 Due Date
               </label>
-              <input
+              <Input
+                bare
                 type="datetime-local"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="input full-width"
+                className="full-width"
               />
             </div>
 
@@ -391,39 +402,14 @@ export function TicketForm({ mode = 'customer', onSuccess, onCancel }) {
             Create Ticket
           </Button>
         </div>
-      </form>
+      </Form>
 
-      <Modal
-        open={Boolean(previewArticle)}
-        onClose={() => setPreviewArticle(null)}
-        title={previewArticle?.title || 'Knowledge Base'}
-        description={previewArticle ? `${previewArticle.category} • ${previewArticle.readTime}` : ''}
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setPreviewArticle(null)}>
-              Still need a ticket
-            </Button>
-            <Button
-              onClick={() => {
-                setPreviewArticle(null)
-                dispatch(addToast({
-                  title: 'Glad that helped!',
-                  message: 'Ticket deflected via Knowledge Base.',
-                  type: 'success',
-                }))
-                onCancel?.()
-              }}
-            >
-              This solved my issue
-            </Button>
-          </>
-        }
-      >
-        <p className="leading-1-625 text-body-2 pre-line text-body-3">
-          {previewArticle?.body}
-        </p>
-      </Modal>
+      <ArticlePreviewModal
+        onCancel={onCancel}
+        dispatch={dispatch}
+        previewArticle={previewArticle}
+        setPreviewArticle={setPreviewArticle}
+      />
     </>
   )
 }

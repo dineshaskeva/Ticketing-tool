@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, Clock, Ticket } from 'lucide-react'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
 import { Badge, Button, PriorityBadge, SLARing, StatusBadge } from '@/components/elements'
 import { useSelector } from 'react-redux'
 import { formatRelativeTime } from '@/utils/helpers/formatters'
@@ -92,7 +92,11 @@ export default function MyWorkDashboardPage() {
           <Button variant="secondary" size="sm" onClick={() => navigate(isL1 ? '/l1/escalations' : '/l2/handoff')}>
             {isL1 ? 'Escalation / Handoff' : 'L2-to-L1 Handoff'}
           </Button>
-          <Button size="sm" rightIcon={<ArrowRight className="icon-sm" />} onClick={() => navigate(`${basePath}/tickets`)}>
+          <Button
+            size="sm"
+            rightIcon={<ArrowRight className="icon-sm" />}
+            onClick={() => navigate(`${basePath}/tickets`)}
+          >
             My Tickets
           </Button>
         </div>

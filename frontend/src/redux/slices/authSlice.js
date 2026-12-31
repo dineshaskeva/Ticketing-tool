@@ -1,7 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit'
 import { verifyPassword } from '@/services/authService'
 import { getRoleLabel, normalizeRole, ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
-import { STORAGE_KEYS } from '@/utils/storage/storageService'
+import { STORAGE_KEYS } from '@/store/storageService'
 import { addToast } from '@/redux/slices/toastsSlice'
 
 const authSlice = createSlice({

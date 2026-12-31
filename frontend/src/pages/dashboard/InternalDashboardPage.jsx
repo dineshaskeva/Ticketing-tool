@@ -148,13 +148,13 @@ export default function InternalDashboardPage({ mode = 'overview' }) {
               <Users className="icon-md text-primary" /> L1 &amp; L2 Team Workload
             </h2>
             {isManager && (
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={() => navigate('/internal/manager/team/workload')}
                 className="text-small text-semibold clickable text-primary-dark"
               >
                 Manage Team
-              </button>
+              </Button>
             )}
           </div>
           <div className="divided-list">

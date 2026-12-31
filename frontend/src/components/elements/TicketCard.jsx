@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Globe, Eye, Flame, Mail, MessageCircle, Phone, RotateCcw, Terminal } from 'lucide-react'
 import { Avatar, Badge, PriorityBadge, SLARing, StatusBadge } from '@/components/elements'
 import { cn } from '@/utils/helpers/cn'
+import { Button } from '@/components/elements/Button'
 
 const SOURCE_ICON = {
   web: Globe,
@@ -72,8 +73,8 @@ export const TicketCard = memo(function TicketCard({
         </div>
         <div className="row keep-size gap-1">
           {!isOverlay && onPeek && (
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={(e) => {
                 e.stopPropagation()
                 onPeek(ticket)
@@ -83,7 +84,7 @@ export const TicketCard = memo(function TicketCard({
               className="ticket-card-button"
             >
               <Eye className="icon-sm" />
-            </button>
+            </Button>
           )}
           <SourceIcon className="icon-sm-faint" title={ticket.source} />
           <SLARing ticket={ticket} size="sm" />

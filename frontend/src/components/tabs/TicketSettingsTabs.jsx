@@ -14,15 +14,17 @@ import {
   Save,
   Send,
   Trash2,
-  Upload,
   Zap,
 } from 'lucide-react'
-import { Badge, Button, Input, Modal, Select, Textarea, Toggle } from '@/components/elements'
+import { Badge, Button, Form, Input, Select, Table, Textarea, Toggle } from '@/components/elements'
 import {
   getDefaultFormFields,
   getFormFieldCategories,
   getSampleWebhookPayload,
 } from '@/utils/entities/settingsUtils'
+import { FormFieldModal } from '@/components/modals/settings/FormFieldModal'
+import { QuickReplyModal } from '@/components/modals/settings/QuickReplyModal'
+import { VideoNoteModal } from '@/components/modals/settings/VideoNoteModal'
 
 const FIELD_CATEGORIES = getFormFieldCategories()
 
@@ -235,23 +237,23 @@ export function TicketingFormConfigPage({
               </div>
 
               <div className="row gap-1-5 keep-size">
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => openEditField(fld)}
                   aria-label={`Edit ${fld.label}`}
                   className="p-1-5-rounded-2 clickable text-sky-600 ticket-settings-subpages-open-edit-field-button"
                 >
                   <Edit3 className="icon-md" />
-                </button>
+                </Button>
                 {!fld.isStatic && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => handleDeleteField(fld.id)}
                     aria-label={`Delete ${fld.label}`}
                     className="p-1-5-rounded-2 hover-bg-danger-50 required-mark clickable"
                   >
                     <Trash2 className="icon-md" />
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -268,193 +270,30 @@ export function TicketingFormConfigPage({
       </div>
 
       {/* 2-Step Add / Edit Field Modal */}
-      <Modal
-        open={fieldModalOpen}
-        onClose={() => setFieldModalOpen(false)}
-        title={editingFieldId ? 'Edit Form Field' : 'Add Form Field'}
-        size="md"
-      >
-        {/* Stepper */}
-        <div className="row gap-3 border-bottom-light pb-4 mb-4">
-          <div className="row gap-2">
-            <span
-              className={`ticket-settings-subpages-label-2 ${
-                step === 1
-                  ? 'fill-primary'
-                  : 'tone-primary'
-              }`}
-            >
-              {step > 1 ? <Check className="icon-sm" /> : '1'}
-            </span>
-            <span className={`text-small-semibold ${step === 1 ? 'text-strong' : 'text-muted'}`}>
-              Select Type
-            </span>
-          </div>
-          <div className="fill-space ticket-settings-subpages-block" />
-          <div className="row gap-2">
-            <span
-              className={`ticket-settings-subpages-label-2 ${
-                step === 2
-                  ? 'fill-primary'
-                  : 'ticket-settings-subpages-label-not-step'
-              }`}
-            >
-              2
-            </span>
-            <span className={`text-small-semibold ${step === 2 ? 'text-strong' : 'text-muted'}`}>
-              Configure
-            </span>
-          </div>
-        </div>
-
-        {step === 1 ? (
-          <div className="stack-md">
-            <p className="text-small text-muted">
-              Select a field category and type to add to your ticket form
-            </p>
-            <div>
-              <label className="text-small block text-semibold mb-1-5-body">Category</label>
-              <select
-                value={fCategory}
-                onChange={(e) => handleCategoryChange(e.target.value)}
-                className="input full-width"
-              >
-                {Object.entries(FIELD_CATEGORIES).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="text-small block text-semibold mb-1-5-body">Field Type</label>
-              <select
-                value={fType}
-                onChange={(e) => setFType(e.target.value)}
-                className="input full-width"
-              >
-                {(FIELD_CATEGORIES[fCategory]?.types || []).map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="text-small rounded-3-border p-3-5 bg-surface-muted">
-              <div className="text-semibold-title ticket-settings-subpages-field-description-text">Field Description:</div>
-              <div className="text-secondary">{selectedTypeObj?.desc}</div>
-            </div>
-
-            <div className="row justify-end pt-2-border-top-light gap-2">
-              <Button variant="secondary" onClick={() => setFieldModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={() => setStep(2)}>Next: Configure Field</Button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSaveField} className="stack-md">
-            <Input
-              label="Field Label *"
-              placeholder="Enter field label"
-              value={fLabel}
-              onChange={(e) => setFLabel(e.target.value)}
-              required
-            />
-            <Input
-              label="Placeholder Text"
-              placeholder="Enter placeholder text"
-              value={fPlaceholder}
-              onChange={(e) => setFPlaceholder(e.target.value)}
-            />
-
-            {CHOICE_TYPES.has(fType) && (
-              <div className="stack-sm-tight">
-                <div className="row between">
-                  <label className="text-small text-semibold text-body-2">Options</label>
-                  <button
-                    type="button"
-                    onClick={() => setFOptions([...fOptions, `Option ${fOptions.length + 1}`])}
-                    className="inline-row text-small text-semibold clickable text-body-2 ticket-settings-subpages-foptions-button"
-                  >
-                    <Plus className="icon-sm" /> Add Option
-                  </button>
-                </div>
-                <div className="stack-xs">
-                  {fOptions.map((opt, idx) => (
-                    <div key={idx} className="row gap-2">
-                      <input
-                        type="text"
-                        value={opt}
-                        onChange={(e) => {
-                          const next = [...fOptions]
-                          next[idx] = e.target.value
-                          setFOptions(next)
-                        }}
-                        placeholder={`Option ${idx + 1}`}
-                        className="input input-sm fill-space"
-                      />
-                      {fOptions.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => setFOptions(fOptions.filter((_, i) => i !== idx))}
-                          aria-label="Remove option"
-                          className="p-1-5-rounded-2 hover-bg-danger-50 required-mark clickable"
-                        >
-                          <Trash2 className="icon-md" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <label className="row text-small medium clickable text-body-2 ticket-settings-subpages-mandatory-field-label">
-              <input
-                type="checkbox"
-                checked={fRequired}
-                onChange={(e) => setFRequired(e.target.checked)}
-                className="text-primary border-gray-300 rounded-1"
-              />
-              Mandatory Field
-            </label>
-
-            <div>
-              <label className="row text-small medium clickable text-body-2 ticket-settings-subpages-mandatory-field-label">
-                <input
-                  type="checkbox"
-                  checked={fShowInForm}
-                  onChange={(e) => setFShowInForm(e.target.checked)}
-                  className="text-primary border-gray-300 rounded-1"
-                />
-                Show in Ticket Form
-              </label>
-              <p className="text-11px text-muted mt-1 ticket-settings-subpages-when-unchecked-field-text">
-                When unchecked, this field will be hidden from the ticket form but still available in the database.
-              </p>
-            </div>
-
-            <div className="row between pt-3-border-top-light">
-              {!editingFieldId ? (
-                <Button type="button" variant="secondary" onClick={() => setStep(1)}>
-                  Back
-                </Button>
-              ) : (
-                <span />
-              )}
-              <div className="row gap-2">
-                <Button type="button" variant="secondary" onClick={() => setFieldModalOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit">{editingFieldId ? 'Save Field' : 'Add Field'}</Button>
-              </div>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <FormFieldModal
+        fieldModalOpen={fieldModalOpen}
+        setFieldModalOpen={setFieldModalOpen}
+        editingFieldId={editingFieldId}
+        step={step}
+        setStep={setStep}
+        fCategory={fCategory}
+        fType={fType}
+        setFType={setFType}
+        fLabel={fLabel}
+        setFLabel={setFLabel}
+        fPlaceholder={fPlaceholder}
+        setFPlaceholder={setFPlaceholder}
+        fOptions={fOptions}
+        setFOptions={setFOptions}
+        fRequired={fRequired}
+        setFRequired={setFRequired}
+        fShowInForm={fShowInForm}
+        setFShowInForm={setFShowInForm}
+        handleCategoryChange={handleCategoryChange}
+        handleSaveField={handleSaveField}
+        selectedTypeObj={selectedTypeObj}
+        CHOICE_TYPES={CHOICE_TYPES}
+      />
     </div>
   )
 }
@@ -524,8 +363,8 @@ export function WebhookConfigPage({
         <div className="row between">
           <span className="text-small text-semibold text-body-2">Header Parameters (Optional)</span>
           {editing && (
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() =>
                 setWebhookDraft({
                   ...webhookDraft,
@@ -535,31 +374,33 @@ export function WebhookConfigPage({
               className="text-small text-primary hover-primary-dark text-semibold clickable"
             >
               + Add Header
-            </button>
+            </Button>
           )}
         </div>
         <div className="stack-xs">
           {headers.map((h, idx) => (
             <div key={idx} className="grid-1 gap-2 align-center ticket-settings-subpages-grid">
-              <input
-                type="text"
+              <Input
+                bare
+                size="small"
                 disabled={!editing}
                 value={h.key}
                 onChange={(e) => updateHeader(idx, 'key', e.target.value)}
                 placeholder="Header Key"
-                className="input input-sm ticket-settings-subpages-header-key-input"
+                className="ticket-settings-subpages-header-key-input"
               />
-              <input
-                type="text"
+              <Input
+                bare
+                size="small"
                 disabled={!editing}
                 value={h.value}
                 onChange={(e) => updateHeader(idx, 'value', e.target.value)}
                 placeholder="Header Value"
-                className="input input-sm ticket-settings-subpages-header-value-input"
+                className="ticket-settings-subpages-header-value-input"
               />
               {editing && headers.length > 1 && (
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() =>
                     setWebhookDraft({
                       ...webhookDraft,
@@ -569,7 +410,7 @@ export function WebhookConfigPage({
                   className="p-1-5-rounded-2 hover-bg-danger-50 required-mark clickable ticket-settings-subpages-webhook-draft-button-2"
                 >
                   <Trash2 className="icon-md" />
-                </button>
+                </Button>
               )}
             </div>
           ))}
@@ -615,13 +456,14 @@ export function WebhookConfigPage({
         >
           Test Webhook
         </Button>
-        <button
-          type="button"
+        <Button
           onClick={onReset}
-          className="btn btn-danger-outline btn-sm"
+          variant="danger-outline"
+          size="sm"
+          leftIcon={<RotateCcw className="icon-sm" />}
         >
-          <RotateCcw className="icon-sm" /> Reset
-        </button>
+          Reset
+        </Button>
       </div>
     </div>
   )
@@ -666,9 +508,9 @@ export function NotificationConfigPage({ tplDraft, setTplDraft, onSave }) {
           const Icon = ev.icon
           const active = selectedEvent === ev.key
           return (
-            <button
+            <Button
               key={ev.key}
-              type="button"
+              variant="plain"
               onClick={() => setSelectedEvent(ev.key)}
               className={`ticket-settings-subpages-selected-event-button ${
                 active
@@ -678,7 +520,7 @@ export function NotificationConfigPage({ tplDraft, setTplDraft, onSave }) {
             >
               <Icon className="icon-sm" />
               {ev.label}
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -751,8 +593,7 @@ export function NotificationConfigPage({ tplDraft, setTplDraft, onSave }) {
               <Button size="sm" leftIcon={<Save className="icon-sm" />} onClick={onSave}>
                 Save Configuration
               </Button>
-              <button
-                type="button"
+              <Button
                 onClick={() =>
                   patchCurrent({
                     [card.enabledKey]: true,
@@ -760,10 +601,11 @@ export function NotificationConfigPage({ tplDraft, setTplDraft, onSave }) {
                     body: evObj.body,
                   })
                 }
-                className="btn btn-danger btn-sm"
+                variant="danger"
+                size="sm"
               >
                 Reset
-              </button>
+              </Button>
             </div>
           </div>
         ))}
@@ -810,34 +652,36 @@ export function QuickReplyConfigPage({
         </div>
 
         <div className="rounded-3-border table-scroll">
-          <table className="text-small data-table">
-            <thead>
-              <tr className="ticket-settings-subpages-title-table-row askeva-table-head">
-                <th className="data-cell-compact">Title</th>
-                <th className="data-cell-compact">Message</th>
-                <th className="text-right data-cell-compact">Category</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list">
-              {companyQuickReplies.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="text-faint pt-8-pb-8 text-center">
-                    No quick replies configured yet.
-                  </td>
-                </tr>
-              ) : (
-                companyQuickReplies.map((c) => (
-                  <tr key={c.id} className="hover-bg-surface-muted-70">
-                    <td className="text-semibold text-strong-2 data-cell-compact">{c.title}</td>
-                    <td className="text-secondary data-cell-compact">{c.body}</td>
-                    <td className="text-right data-cell-compact">
-                      <Badge tone="indigo">{c.category}</Badge>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              {
+                key: 'title',
+                label: 'Title',
+                headerClassName: 'data-cell-compact',
+                className: 'text-semibold text-strong-2 data-cell-compact',
+                render: (c) => c.title,
+              },
+              {
+                key: 'message',
+                label: 'Message',
+                headerClassName: 'data-cell-compact',
+                className: 'text-secondary data-cell-compact',
+                render: (c) => c.body,
+              },
+              {
+                key: 'category',
+                label: 'Category',
+                headerClassName: 'text-right data-cell-compact',
+                className: 'text-right data-cell-compact',
+                render: (c) => <Badge tone="indigo">{c.category}</Badge>,
+              },
+            ]}
+            data={companyQuickReplies}
+            rowKey="id"
+            emptyText="No quick replies configured yet."
+            headerRowClassName="ticket-settings-subpages-title-table-row askeva-table-head"
+            className="text-small"
+          />
         </div>
       </div>
 
@@ -847,7 +691,7 @@ export function QuickReplyConfigPage({
           <Zap className="icon-md text-warning" />
           One-Click Macros
         </h3>
-        <form
+        <Form
           onSubmit={(e) => {
             e.preventDefault()
             if (!macroTitle.trim()) return
@@ -900,7 +744,7 @@ export function QuickReplyConfigPage({
           <Button type="submit" size="sm" leftIcon={<Plus className="icon-sm" />}>
             Create Macro
           </Button>
-        </form>
+        </Form>
 
         <div className="grid-1 gap-3 card-grid-tight">
           {(settings.macros || []).map((mac) => (
@@ -915,31 +759,15 @@ export function QuickReplyConfigPage({
         </div>
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Add Quick Reply" size="md">
-        <form onSubmit={handleAddQuickReply} className="stack-md">
-          <Input
-            label="Title *"
-            placeholder="e.g., Requesting Order ID"
-            value={qrTitle}
-            onChange={(e) => setQrTitle(e.target.value)}
-            required
-          />
-          <Textarea
-            label="Message *"
-            placeholder="Hi {{customerName}}, could you share your order ID?"
-            value={qrBody}
-            onChange={(e) => setQrBody(e.target.value)}
-            rows={3}
-            required
-          />
-          <div className="justify-end flex-gap-2 pt-2-border-top-light">
-            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">Save Quick Reply</Button>
-          </div>
-        </form>
-      </Modal>
+      <QuickReplyModal
+        modalOpen={modalOpen}
+        setModalOpen={setModalOpen}
+        qrTitle={qrTitle}
+        setQrTitle={setQrTitle}
+        qrBody={qrBody}
+        setQrBody={setQrBody}
+        handleAddQuickReply={handleAddQuickReply}
+      />
     </div>
   )
 }
@@ -1024,65 +852,74 @@ export function VideoNoteConfigPage({
         </div>
 
         <div className="rounded-3-border table-scroll">
-          <table className="text-small data-table">
-            <thead>
-              <tr className="ticket-settings-subpages-title-table-row askeva-table-head">
-                <th className="data-cell-compact">Title</th>
-                <th className="data-cell-compact">Description</th>
-                <th className="data-cell-compact">Created</th>
-                <th className="text-right data-cell-compact">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list">
-              {notes.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="text-faint pt-8-pb-8 text-center">
-                    No video notes uploaded yet.
-                  </td>
-                </tr>
-              ) : (
-                notes.map((n) => (
-                  <tr key={n.id} className="hover-bg-surface-muted-70">
-                    <td className="text-semibold text-strong-2 data-cell-compact">{n.title}</td>
-                    <td className="text-secondary data-cell-compact">{n.description || '—'}</td>
-                    <td className="text-muted data-cell-compact">{n.createdAt}</td>
-                    <td className="text-right data-cell-compact">
-                      <div className="inline-row gap-1-5">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(n)}
-                          aria-label={`Preview ${n.title}`}
-                          className="p-1-5-rounded-2 text-secondary clickable hover-bg-surface-muted border"
-                        >
-                          <Play className="icon-sm" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEdit(n)}
-                          aria-label={`Edit ${n.title}`}
-                          className="p-1-5-rounded-2 text-secondary clickable hover-bg-surface-muted border"
-                        >
-                          <Edit3 className="icon-sm" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = notes.filter((x) => x.id !== n.id)
-                            setNotes(next)
-                            onSaveNotes(next)
-                          }}
-                          aria-label={`Delete ${n.title}`}
-                          className="p-1-5-rounded-2 hover-bg-danger-50 required-mark clickable ticket-settings-subpages-button"
-                        >
-                          <Trash2 className="icon-sm" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              {
+                key: 'title',
+                label: 'Title',
+                headerClassName: 'data-cell-compact',
+                className: 'text-semibold text-strong-2 data-cell-compact',
+                render: (n) => n.title,
+              },
+              {
+                key: 'description',
+                label: 'Description',
+                headerClassName: 'data-cell-compact',
+                className: 'text-secondary data-cell-compact',
+                render: (n) => n.description || '—',
+              },
+              {
+                key: 'created',
+                label: 'Created',
+                headerClassName: 'data-cell-compact',
+                className: 'text-muted data-cell-compact',
+                render: (n) => n.createdAt,
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                headerClassName: 'text-right data-cell-compact',
+                className: 'text-right data-cell-compact',
+                render: (n) => (
+                  <div className="inline-row gap-1-5">
+                    <Button
+                      variant="plain"
+                      onClick={() => openEdit(n)}
+                      aria-label={`Preview ${n.title}`}
+                      className="p-1-5-rounded-2 text-secondary clickable hover-bg-surface-muted border"
+                    >
+                      <Play className="icon-sm" />
+                    </Button>
+                    <Button
+                      variant="plain"
+                      onClick={() => openEdit(n)}
+                      aria-label={`Edit ${n.title}`}
+                      className="p-1-5-rounded-2 text-secondary clickable hover-bg-surface-muted border"
+                    >
+                      <Edit3 className="icon-sm" />
+                    </Button>
+                    <Button
+                      variant="plain"
+                      onClick={() => {
+                        const next = notes.filter((x) => x.id !== n.id)
+                        setNotes(next)
+                        onSaveNotes(next)
+                      }}
+                      aria-label={`Delete ${n.title}`}
+                      className="p-1-5-rounded-2 hover-bg-danger-50 required-mark clickable ticket-settings-subpages-button"
+                    >
+                      <Trash2 className="icon-sm" />
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+            data={notes}
+            rowKey="id"
+            emptyText="No video notes uploaded yet."
+            headerRowClassName="ticket-settings-subpages-title-table-row askeva-table-head"
+            className="text-small"
+          />
         </div>
       </div>
 
@@ -1120,56 +957,18 @@ export function VideoNoteConfigPage({
         </div>
       </div>
 
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editingId ? 'Edit Video Note' : 'Add Video Note'}
-        size="md"
-      >
-        <form onSubmit={handleSaveNote} className="stack-md">
-          <Input
-            label="Title *"
-            placeholder="Enter video note title"
-            value={vTitle}
-            onChange={(e) => setVTitle(e.target.value)}
-            required
-          />
-          <Textarea
-            label="Description"
-            placeholder="Enter description"
-            value={vDesc}
-            onChange={(e) => setVDesc(e.target.value)}
-            rows={3}
-          />
-          <div>
-            <label className="text-small block text-semibold mb-1-5-body">
-              Upload Video
-            </label>
-            <label className="row text-small text-semibold hover-bg-primary-50-40 clickable ticket-settings-subpages-field-label">
-              <Upload className="icon-md" />
-              {vFileName ? `Selected: ${vFileName}` : 'Click to Upload Video'}
-              <input
-                type="file"
-                accept="video/*"
-                className="is-hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) setVFileName(file.name)
-                }}
-              />
-            </label>
-            <p className="text-tiny-faint mt-1">
-              Supported formats: MP4, MOV, AVI, WMV, FLV, WebM, MKV (Max: 100MB)
-            </p>
-          </div>
-          <div className="justify-end flex-gap-2 pt-2-border-top-light">
-            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">OK</Button>
-          </div>
-        </form>
-      </Modal>
+      <VideoNoteModal
+        modalOpen={modalOpen}
+        setModalOpen={setModalOpen}
+        editingId={editingId}
+        vTitle={vTitle}
+        setVTitle={setVTitle}
+        vDesc={vDesc}
+        setVDesc={setVDesc}
+        vFileName={vFileName}
+        setVFileName={setVFileName}
+        handleSaveNote={handleSaveNote}
+      />
     </div>
   )
 }

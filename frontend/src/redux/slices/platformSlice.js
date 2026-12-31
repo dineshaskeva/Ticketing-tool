@@ -21,7 +21,7 @@ import { createUser, patchUsers, updateUser } from '@/redux/slices/usersSlice'
 import { initCompanyPermissions } from '@/redux/slices/permissionsSlice'
 import { addNotification } from '@/redux/slices/notificationsSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
-import { nextUid, STORAGE_KEYS } from '@/utils/storage/storageService'
+import { nextUid, STORAGE_KEYS } from '@/store/storageService'
 
 const DEFAULT_INTEGRATIONS = getDefaultIntegrations()
 const DEFAULT_PLATFORM_SETTINGS = getDefaultPlatformSettings()

@@ -1,3 +1,4 @@
+import { Tag } from 'antd'
 import { cn } from '@/utils/helpers/cn'
 import { PRIORITY_LABELS, STATUS_LABELS } from '@/services/ticketService'
 
@@ -25,18 +26,10 @@ const DOT_CLASSES = {
 
 export function Badge({ children, tone = 'slate', dot = false, className = '' }) {
   return (
-    <span
-      className={cn(
-        'badge-label',
-        TONE_CLASSES[tone] || TONE_CLASSES.slate,
-        className
-      )}
-    >
-      {dot && (
-        <span className={cn('badge-label-2', DOT_CLASSES[tone] || DOT_CLASSES.slate)} />
-      )}
+    <Tag className={cn('badge-label', TONE_CLASSES[tone] || TONE_CLASSES.slate, className)}>
+      {dot && <span className={cn('badge-label-2', DOT_CLASSES[tone] || DOT_CLASSES.slate)} />}
       {children}
-    </span>
+    </Tag>
   )
 }
 

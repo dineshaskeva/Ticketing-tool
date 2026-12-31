@@ -10,11 +10,11 @@ const SIZE_CONFIG = {
 }
 
 const RISK_STYLES = {
-  met: { stroke: '#10B981', text: 'text-success-dark', pulse: false },
-  healthy: { stroke: '#10B981', text: 'text-success-dark', pulse: false },
-  warning: { stroke: '#F59E0B', text: 'text-warning-dark', pulse: false },
-  critical: { stroke: '#EF4444', text: 'text-danger-dark', pulse: true },
-  breached: { stroke: '#EF4444', text: 'text-danger-dark', pulse: true },
+  met: { stroke: 'var(--success)', text: 'text-success-dark', pulse: false },
+  healthy: { stroke: 'var(--success)', text: 'text-success-dark', pulse: false },
+  warning: { stroke: 'var(--warning)', text: 'text-warning-dark', pulse: false },
+  critical: { stroke: 'var(--danger)', text: 'text-danger-dark', pulse: true },
+  breached: { stroke: 'var(--danger)', text: 'text-danger-dark', pulse: true },
 }
 
 export function SLARing({ ticket, size = 'md', showLabel = false, className = '' }) {
@@ -49,7 +49,7 @@ export function SLARing({ ticket, size = 'md', showLabel = false, className = ''
             cy={cfg.box / 2}
             r={radius}
             fill="none"
-            stroke="#E2E8F0"
+            stroke="var(--border)"
             strokeWidth={cfg.stroke}
           />
           <motion.circle

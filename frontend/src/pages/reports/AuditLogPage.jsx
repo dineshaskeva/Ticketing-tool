@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, FileText } from 'lucide-react'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
-import { Avatar, Badge, Button, DataTable, Modal } from '@/components/elements'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
+import { Avatar, Badge, Button, DataTable, Input, Select } from '@/components/elements'
 import { useSelector } from 'react-redux'
 import { normalizeRole } from '@/utils/domain/permissions'
 import { formatDateTime } from '@/utils/helpers/formatters'
+import { ActivityDetailsModal } from '@/components/modals/reports/ActivityDetailsModal'
 
 const ACTION_TONE = {
   created: 'blue',
@@ -220,7 +221,12 @@ export default function AuditLogPage() {
           <Button size="sm" variant="secondary" leftIcon={<Download className="icon-sm" />} onClick={handleExportCsv}>
             Export CSV
           </Button>
-          <Button size="sm" variant="secondary" leftIcon={<FileSpreadsheet className="icon-sm" />} onClick={handleExportExcel}>
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={<FileSpreadsheet className="icon-sm" />}
+            onClick={handleExportExcel}
+          >
             Export Excel
           </Button>
           <Button size="sm" variant="secondary" leftIcon={<FileText className="icon-sm" />} onClick={handleExportPdf}>
@@ -231,19 +237,21 @@ export default function AuditLogPage() {
 
       {/* Advanced Filters above Audit Table (Change 68) */}
       <div className="row toolbar-box wrap-gap-2-5">
-        <input
-          type="text"
+        <Input
+          bare
+          size="small"
           aria-label="Filter by Ticket ID"
           placeholder="Ticket ID (e.g. ASK-101)..."
           value={ticketIdFilter}
           onChange={(e) => setTicketIdFilter(e.target.value)}
-          className="input input-sm w-44"
+          className="w-44"
         />
-        <select
+        <Select
+          bare
+          size="small"
           aria-label="Filter by actor role"
           value={actorRoleFilter}
           onChange={(e) => setActorRoleFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="">All Roles</option>
           <option value="BUSINESS_OWNER">Business Owner</option>
@@ -252,54 +260,59 @@ export default function AuditLogPage() {
           <option value="L2_AGENT">L2 Agent</option>
           <option value="CUSTOMER">Customer</option>
           <option value="SYSTEM">System</option>
-        </select>
-        <select
+        </Select>
+        <Select
+          bare
+          size="small"
           aria-label="Filter by actor"
           value={actorFilter}
           onChange={(e) => setActorFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="">All Actors</option>
           <option value="system">AskEva System</option>
           {companyUsers.map((u) => (
             <option key={u.id} value={u.id}>{u.name}</option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
+          bare
+          size="small"
           aria-label="Filter by action"
           value={actionFilter}
           onChange={(e) => setActionFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="">All Actions</option>
           {uniqueActions.map((act) => (
             <option key={act} value={act}>{act.replace(/_/g, ' ')}</option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
+          bare
+          size="small"
           aria-label="Filter by time"
           value={dateFilter}
           onChange={(e) => setDateFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="all">All Time</option>
           <option value="today">Last 24h</option>
           <option value="7d">Last 7 days</option>
           <option value="30d">Last 30 days</option>
-        </select>
-        <input
+        </Select>
+        <Input
+          bare
+          size="small"
           type="date"
           aria-label="From date"
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
-          className="input input-sm"
         />
-        <input
+        <Input
+          bare
+          size="small"
           type="date"
           aria-label="To date"
           value={endDate}
           onChange={(e) => setEndDate(e.target.value)}
-          className="input input-sm"
         />
       </div>
 
@@ -353,8 +366,8 @@ export default function AuditLogPage() {
             sortable: true,
             render: (a) =>
               a.ticketId ? (
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={(e) => {
                     e.stopPropagation()
                     setDrawerTicketId(a.ticketId)
@@ -362,7 +375,7 @@ export default function AuditLogPage() {
                   className="text-small text-primary text-semibold hover-underline clickable audit-log-ticket-id-button"
                 >
                   {a.ticketId}
-                </button>
+                </Button>
               ) : (
                 <span className="text-small text-faint">—</span>
               ),
@@ -376,8 +389,8 @@ export default function AuditLogPage() {
               if (!hasDiff) return <span className="text-small text-faint">—</span>
               return (
                 <div className="stack-tight" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() =>
                       setExpandedRowIds((p) => ({ ...p, [a.id]: !p[a.id] }))
                     }
@@ -385,7 +398,7 @@ export default function AuditLogPage() {
                   >
                     <span>{a.from} → {a.to}</span>
                     {isExpanded ? <ChevronUp className="icon-sm" /> : <ChevronDown className="icon-sm" />}
-                  </button>
+                  </Button>
                   {isExpanded && (
                     <div className="stack-0-5 text-11px rounded-2-border bg-surface-muted p-2">
                       <div><strong className="text-danger">Before:</strong> {a.from}</div>
@@ -402,15 +415,15 @@ export default function AuditLogPage() {
             render: (a) => (
               <div className="row between gap-2 audit-log-reason-bar" onClick={(e) => e.stopPropagation()}>
                 <span className="text-small ellipsis text-secondary">{a.reason || '—'}</span>
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => setDetailRow(a)}
                   title="View Full Details"
                   className="inline-row text-11px text-primary hover-primary-dark text-semibold audit-log-detail-row-button"
                 >
                   <Eye className="icon-sm" />
                   Details
-                </button>
+                </Button>
               </div>
             ),
           },
@@ -424,61 +437,28 @@ export default function AuditLogPage() {
         </div>
         <div className="row gap-2">
           <span>Records per page:</span>
-          <select
+          <Select
+            bare
+            size="small"
             aria-label="Records per page"
             value={pageSize}
             onChange={(e) => setPageSize(Number(e.target.value))}
-            className="input input-sm"
           >
             {[10, 25, 50, 100].map((n) => (
               <option key={n} value={n}>{n}</option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 
       {/* Full Activity Details Modal (Change 69) */}
-      <Modal
-        open={Boolean(detailRow)}
-        onClose={() => setDetailRow(null)}
-        title="Full Activity Details"
-        size="md"
-      >
-        {detailRow && (
-          <div className="stack-sm text-small">
-            <div className="stack-xs rounded-3-border p-3-5 bg-surface-muted">
-              <div className="between flex">
-                <span className="text-muted">Timestamp</span>
-                <strong className="text-strong">{formatDateTime(detailRow.createdAt)}</strong>
-              </div>
-              <div className="between flex">
-                <span className="text-muted">Actor</span>
-                <strong className="text-strong">{getActorName(detailRow)} ({getActorRole(detailRow)})</strong>
-              </div>
-              <div className="between flex">
-                <span className="text-muted">Action</span>
-                <Badge tone={ACTION_TONE[detailRow.action] || 'slate'}>
-                  {detailRow.action.replace(/_/g, ' ')}
-                </Badge>
-              </div>
-              <div className="between flex">
-                <span className="text-muted">Ticket Reference</span>
-                <strong className="text-primary-dark code-text">{detailRow.ticketId || '—'}</strong>
-              </div>
-              {(detailRow.from || detailRow.to) && (
-                <div className="between flex">
-                  <span className="text-muted">Before → After</span>
-                  <strong className="text-strong">{detailRow.from || '—'} → {detailRow.to || '—'}</strong>
-                </div>
-              )}
-            </div>
-            <div className="rounded-3-border p-3-5-bg-surface">
-              <div className="text-semibold-title mb-1">Full Description / Reason</div>
-              <p className="leading-1-625 text-secondary pre-wrap">{detailRow.reason || 'No details recorded.'}</p>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <ActivityDetailsModal
+        detailRow={detailRow}
+        setDetailRow={setDetailRow}
+        getActorName={getActorName}
+        getActorRole={getActorRole}
+        ACTION_TONE={ACTION_TONE}
+      />
 
       <TicketDrawer
         ticketId={drawerTicketId}

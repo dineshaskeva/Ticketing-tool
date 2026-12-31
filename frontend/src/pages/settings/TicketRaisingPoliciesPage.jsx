@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FileCheck2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
-import { Button, Input, Select, Textarea, Toggle } from '@/components/elements'
+import { Button, Form, Input, Select, Textarea, Toggle } from '@/components/elements'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import {
   resetTenantSettingsGroup,
@@ -70,7 +70,7 @@ export default function TicketRaisingPoliciesPage({ embedded = false }) {
   }
 
   return (
-    <form onSubmit={handleSave} noValidate className="stack-xl">
+    <Form onSubmit={handleSave} noValidate className="stack-xl">
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
@@ -87,7 +87,12 @@ export default function TicketRaisingPoliciesPage({ embedded = false }) {
           </div>
 
           <div className="row gap-2-5">
-            <Button type="button" variant="secondary" leftIcon={<RotateCcw className="icon-md" />} onClick={handleReset}>
+            <Button
+              type="button"
+              variant="secondary"
+              leftIcon={<RotateCcw className="icon-md" />}
+              onClick={handleReset}
+            >
               Reset
             </Button>
             <Button type="button" leftIcon={<Save className="icon-md" />} onClick={handleSave}>
@@ -182,8 +187,8 @@ export default function TicketRaisingPoliciesPage({ embedded = false }) {
                     }))
                   }
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() =>
                     setForm((prev) => ({
                       ...prev,
@@ -194,7 +199,7 @@ export default function TicketRaisingPoliciesPage({ embedded = false }) {
                   aria-label={`Remove ${cat.name}`}
                 >
                   <Trash2 className="icon-sm" />
-                </button>
+                </Button>
               </div>
             </div>
           ))}
@@ -235,6 +240,6 @@ export default function TicketRaisingPoliciesPage({ embedded = false }) {
           onChange={(e) => setForm({ ...form, instructions: e.target.value })}
         />
       </div>
-    </form>
+    </Form>
   )
 }

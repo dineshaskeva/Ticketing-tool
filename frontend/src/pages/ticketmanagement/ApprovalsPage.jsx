@@ -1,20 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Check, CheckSquare, Search, X } from 'lucide-react'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
-import {
-  Avatar,
-  Badge,
-  Button,
-  EmptyState,
-  Modal,
-  Select,
-  Tabs,
-  Textarea,
-} from '@/components/elements'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
+import { Avatar, Badge, Button, EmptyState, Input, Tabs } from '@/components/elements'
 import { normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import { resolveApproval } from '@/redux/slices/ticketsSlice'
 import { formatRelativeTime } from '@/utils/helpers/formatters'
+import { ApproveEscalationModal } from '@/components/modals/ticketmanagement/ApproveEscalationModal'
+import { RejectEscalationModal } from '@/components/modals/ticketmanagement/RejectEscalationModal'
 
 export default function ApprovalsPage() {
   const dispatch = useDispatch()
@@ -133,12 +126,13 @@ export default function ApprovalsPage() {
         />
         <div className="relative-full-width search-box-fixed">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search ticket ID, agent, reason..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
       </div>
@@ -167,13 +161,13 @@ export default function ApprovalsPage() {
                 <div className="row-top between gap-3">
                   <div>
                     <div className="row wrap-gap-2">
-                      <button
-                        type="button"
+                      <Button
+                        variant="plain"
                         onClick={() => setDrawerTicketId(a.ticketId)}
                         className="text-body text-semibold hover-underline clickable text-primary-dark"
                       >
                         {a.ticketId}
-                      </button>
+                      </Button>
                       <Badge tone={isL2ToL1 ? 'amber' : 'indigo'}>
                         {isL2ToL1 ? 'L2 -> L1 Escalation' : 'L1 -> L2 Handoff'}
                       </Badge>
@@ -251,52 +245,26 @@ export default function ApprovalsPage() {
       )}
 
       {/* Approve Modal */}
-      <Modal
-        open={Boolean(approveTarget)}
-        onClose={() => setApproveTarget(null)}
-        title={`Approve ${approveTarget?.type === 'L2_TO_L1_ESCALATION' ? 'L2-to-L1 Escalation' : 'L1-to-L2 Handoff'}`}
-      >
-        <form onSubmit={handleConfirmApprove} className="stack-md">
-          <Select
-            label={`Assign to Eligible ${approveTarget?.toTier || 'L1'} Agent`}
-            value={selectedAgentId}
-            onChange={(e) => setSelectedAgentId(e.target.value)}
-            options={eligibleForApprove.map((u) => ({
-              value: u.id,
-              label: `${u.name} (${u.tier || u.role})`,
-            }))}
-          />
-          <Textarea
-            label="Approval Remarks (Optional)"
-            value={approveRemarks}
-            onChange={(e) => setApproveRemarks(e.target.value)}
-            rows={2}
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setApproveTarget(null)}>Cancel</Button>
-            <Button variant="primary" type="submit">Approve &amp; Reassign</Button>
-          </div>
-        </form>
-      </Modal>
+      <ApproveEscalationModal
+        approveTarget={approveTarget}
+        setApproveTarget={setApproveTarget}
+        selectedAgentId={selectedAgentId}
+        setSelectedAgentId={setSelectedAgentId}
+        approveRemarks={approveRemarks}
+        setApproveRemarks={setApproveRemarks}
+        handleConfirmApprove={handleConfirmApprove}
+        eligibleForApprove={eligibleForApprove}
+      />
 
       {/* Reject Modal */}
-      <Modal open={Boolean(rejectTarget)} onClose={() => setRejectTarget(null)} title="Reject Request">
-        <form onSubmit={handleConfirmReject} className="stack-md">
-          {rejectError && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{rejectError}</div>}
-          <Textarea
-            label="Mandatory Rejection Reason"
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="Explain why this request is rejected..."
-            rows={3}
-            required
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setRejectTarget(null)}>Cancel</Button>
-            <Button variant="danger" type="submit">Reject</Button>
-          </div>
-        </form>
-      </Modal>
+      <RejectEscalationModal
+        rejectTarget={rejectTarget}
+        setRejectTarget={setRejectTarget}
+        rejectReason={rejectReason}
+        setRejectReason={setRejectReason}
+        rejectError={rejectError}
+        handleConfirmReject={handleConfirmReject}
+      />
 
       <TicketDrawer
         ticketId={drawerTicketId}

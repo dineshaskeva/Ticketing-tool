@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, Download, Search } from 'lucide-react'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
-import { Badge, Button, Modal, PriorityBadge, StatusBadge } from '@/components/elements'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
+import { Badge, Button, Input, PriorityBadge, Select, StatusBadge } from '@/components/elements'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import { rescheduleTicket } from '@/redux/slices/ticketsSlice'
-import { addToast } from '@/redux/slices/toastsSlice'
 import { cn } from '@/utils/helpers/cn'
 import { getSlaStatus } from '@/utils/domain/sla'
 import { getWeekdays } from '@/utils/entities/ticketUtils'
+import { ExportCalendarModal } from '@/components/modals/ticketmanagement/ExportCalendarModal'
 
 const WEEKDAYS = getWeekdays()
 
@@ -205,32 +205,35 @@ export default function TicketCalendarPage() {
       <div className="row rounded-4-border-80 wrap-gap-2 p-3-bg-surface shadow">
         <div className="w-44 anchor ticket-calendar-block">
           <Search className="icon-sm text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search..."
-            className="input input-sm full-width-pl-8"
+            className="full-width-pl-8"
           />
         </div>
 
-        <select
+        <Select
+          bare
+          size="small"
           aria-label="Filter status"
           value={statusTab}
           onChange={(e) => setStatusTab(e.target.value)}
-          className="input input-sm"
         >
           <option value="all">All Tickets</option>
           <option value="pending">Pending Tickets</option>
           <option value="review">Review</option>
           <option value="complete">Complete</option>
-        </select>
+        </Select>
 
-        <select
+        <Select
+          bare
+          size="small"
           aria-label="Filter customer"
           value={customerFilter}
           onChange={(e) => setCustomerFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="">All customers</option>
           {customerOptions.map((c) => (
@@ -238,25 +241,27 @@ export default function TicketCalendarPage() {
               {c.label}
             </option>
           ))}
-        </select>
+        </Select>
 
-        <select
+        <Select
+          bare
+          size="small"
           aria-label="Filter priority"
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="">All priorities</option>
           <option value="high">High</option>
           <option value="medium">Medium</option>
           <option value="low">Low</option>
-        </select>
+        </Select>
 
-        <select
+        <Select
+          bare
+          size="small"
           aria-label="Filter assignee"
           value={assigneeFilter}
           onChange={(e) => setAssigneeFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="">All assignees</option>
           {staffAssignees.map((a) => (
@@ -264,28 +269,30 @@ export default function TicketCalendarPage() {
               {a.name}{a.tier ? ` (${a.tier})` : ''}
             </option>
           ))}
-        </select>
+        </Select>
 
-        <select
+        <Select
+          bare
+          size="small"
           aria-label="Filter team"
           value={teamFilter}
           onChange={(e) => setTeamFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="">All teams</option>
           <option value="L1">L1 Support</option>
           <option value="L2">L2 Support</option>
           <option value="MANAGER">Managers</option>
-        </select>
+        </Select>
 
-        <button
-          type="button"
+        <Button
           onClick={() => setExportOpen(true)}
-          className="btn btn-secondary btn-sm push-right"
+          variant="secondary"
+          size="sm"
+          className="push-right"
+          leftIcon={<Download className="icon-sm" />}
         >
-          <Download className="icon-sm" />
           Export
-        </button>
+        </Button>
       </div>
 
       <div className="grid-1 gap-5 align-top ticket-calendar-today-grid">
@@ -293,33 +300,33 @@ export default function TicketCalendarPage() {
         <div className="stack-md p-5-bg-surface-shadow rounded-4-border-80 ticket-calendar-today-card">
           <div className="row between gap-3 wrap">
             <div className="row gap-2">
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={() => handleNav(-1)}
                 className="row rounded-2-border size-8 text-secondary clickable ticket-calendar-previous-button"
                 aria-label="Previous"
               >
                 <ChevronLeft className="icon-md" />
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="plain"
                 onClick={() => handleNav(1)}
                 className="row rounded-2-border size-8 text-secondary clickable ticket-calendar-previous-button"
                 aria-label="Next"
               >
                 <ChevronRight className="icon-md" />
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 onClick={() => {
                   const now = new Date()
                   setCursorDate(new Date(now.getFullYear(), now.getMonth(), 1))
                   setSelectedDateKey(toDateKey(now))
                 }}
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
               >
                 Today
-              </button>
+              </Button>
             </div>
 
             <h2 className="text-large bold text-strong-2">
@@ -328,9 +335,9 @@ export default function TicketCalendarPage() {
 
             <div className="inline-row rounded-full bg-surface-muted border p-0-5">
               {['month', 'week', 'day'].map((m) => (
-                <button
+                <Button
                   key={m}
-                  type="button"
+                  variant="plain"
                   onClick={() => setViewMode(m)}
                   className={cn(
                     'text-small rounded-full text-semibold clickable capitalize ticket-calendar-view-mode-button',
@@ -338,7 +345,7 @@ export default function TicketCalendarPage() {
                   )}
                 >
                   {m}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -463,9 +470,9 @@ export default function TicketCalendarPage() {
               {selectedDayTickets.map((tk) => {
                 const cust = companyUsers.find((u) => u.id === tk.customerId)
                 return (
-                  <button
+                  <Button
                     key={tk.id}
-                    type="button"
+                    variant="plain"
                     onClick={() => setActiveTicketId(tk.id)}
                     className="stack-xs rounded-3-border full-width clickable hover-border-primary-300 ticket-calendar-active-ticket-id-button"
                   >
@@ -487,7 +494,7 @@ export default function TicketCalendarPage() {
                         })}
                       </span>
                     </div>
-                  </button>
+                  </Button>
                 )
               })}
             </div>
@@ -497,81 +504,18 @@ export default function TicketCalendarPage() {
 
       <TicketDrawer open={Boolean(activeTicketId)} ticketId={activeTicketId} onClose={() => setActiveTicketId(null)} />
 
-      <Modal
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-        title="Export Calendar Schedule"
-        description="Download scheduled tickets for the selected date range as CSV."
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setExportOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              leftIcon={<Download className="icon-sm" />}
-              onClick={() => {
-                const rangeTickets = companyTickets.filter((t) => {
-                  const k = toDateKey(t.scheduledAt || t.createdAt)
-                  if (!k) return false
-                  if (exportStart && k < exportStart) return false
-                  if (exportEnd && k > exportEnd) return false
-                  return true
-                })
-                const headers = ['Date', 'Ticket ID', 'Subject', 'Status', 'Priority', 'Assignee']
-                const rows = rangeTickets.map((t) => {
-                  const ag = companyUsers.find((u) => u.id === t.assigneeId)
-                  return [
-                    toDateKey(t.scheduledAt || t.createdAt),
-                    t.id,
-                    `"${(t.title || '').replace(/"/g, '""')}"`,
-                    t.status,
-                    t.priority,
-                    `"${(ag?.name || 'Unassigned').replace(/"/g, '""')}"`,
-                  ].join(',')
-                })
-                const csv = [headers.join(','), ...rows].join('\n')
-                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-                const url = URL.createObjectURL(blob)
-                const a = document.createElement('a')
-                a.href = url
-                a.download = `askeva-calendar-${exportStart || 'all'}-to-${exportEnd || 'all'}.csv`
-                a.click()
-                URL.revokeObjectURL(url)
-                setExportOpen(false)
-                dispatch(addToast({
-                  title: 'Calendar exported',
-                  message: `${rangeTickets.length} scheduled ticket(s) downloaded.`,
-                  type: 'success',
-                }))
-              }}
-            >
-              Download CSV
-            </Button>
-          </>
-        }
-      >
-        <div className="half-grid">
-          <div>
-            <label className="text-small block text-semibold mb-1-5-body">Start Date</label>
-            <input
-              type="date"
-              value={exportStart}
-              onChange={(e) => setExportStart(e.target.value)}
-              className="input full-width"
-            />
-          </div>
-          <div>
-            <label className="text-small block text-semibold mb-1-5-body">End Date</label>
-            <input
-              type="date"
-              value={exportEnd}
-              onChange={(e) => setExportEnd(e.target.value)}
-              className="input full-width"
-            />
-          </div>
-        </div>
-      </Modal>
+      <ExportCalendarModal
+        dispatch={dispatch}
+        exportOpen={exportOpen}
+        setExportOpen={setExportOpen}
+        exportStart={exportStart}
+        setExportStart={setExportStart}
+        exportEnd={exportEnd}
+        setExportEnd={setExportEnd}
+        companyUsers={companyUsers}
+        companyTickets={companyTickets}
+        toDateKey={toDateKey}
+      />
     </div>
   )
 }

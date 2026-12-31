@@ -12,11 +12,12 @@ import {
 import {
   Badge,
   Button,
+  Checkbox,
   Drawer,
-  FileDropzone,
+  Form,
   Input,
-  Modal,
   Select,
+  Table,
   Textarea,
 } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
@@ -28,12 +29,18 @@ import {
   returnFromL2ToL1,
   transitionTicket,
 } from '@/redux/slices/internalSupportSlice'
-import { getInternalCategories, getInternalPriorities, getInternalSources, getInternalStatuses } from '@/utils/entities/internalSupportUtils'
+import {
+  getInternalCategories,
+  getInternalPriorities,
+  getInternalStatuses,
+} from '@/utils/entities/internalSupportUtils'
 import { formatRelativeTime } from '@/utils/helpers/formatters'
+import { CreateInternalTicketModal } from '@/components/modals/ticketmanagement/CreateInternalTicketModal'
+import { RequestL2Modal } from '@/components/modals/ticketmanagement/RequestL2Modal'
+import { ReturnToL1Modal } from '@/components/modals/ticketmanagement/ReturnToL1Modal'
 
 const INTERNAL_CATEGORIES = getInternalCategories()
 const INTERNAL_PRIORITIES = getInternalPriorities()
-const INTERNAL_SOURCES = getInternalSources()
 const INTERNAL_STATUSES = getInternalStatuses()
 
 const PAGE_SIZE = 6
@@ -208,115 +215,147 @@ export default function InternalTicketsPage({ scope = 'all' }) {
       <div className="row toolbar-box gap-3 wrap">
         <div className="fill-space anchor search-box">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search ID, subject, or customer..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="All">All Statuses</option>
           {INTERNAL_STATUSES.map((s) => (
             <option key={s} value={s}>{s}</option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
+          bare
+          size="small"
           value={priorityFilter}
           onChange={(e) => {
             setPriorityFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="All">All Priorities</option>
           {INTERNAL_PRIORITIES.map((p) => (
             <option key={p} value={p}>{p}</option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {/* Table */}
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">ID</th>
-                <th className="data-cell">Subject &amp; Product</th>
-                <th className="data-cell">Customer</th>
-                <th className="data-cell">Source</th>
-                <th className="data-cell">Priority</th>
-                <th className="data-cell">Assignee</th>
-                <th className="data-cell">Status</th>
-                <th className="text-right data-cell">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="text-center-muted pt-10-pb-10">
-                    No internal tickets match your filters.
-                  </td>
-                </tr>
-              ) : (
-                paged.map((tk) => {
-                  const cust = customers.find((c) => c.id === tk.customerId)
+          <Table
+            columns={[
+              {
+                key: 'id',
+                label: 'ID',
+                headerClassName: 'data-cell',
+                className: 'nowrap text-semibold data-cell text-primary-dark',
+                render: (tk) => tk.id,
+              },
+              {
+                key: 'subject_product',
+                label: <>Subject &amp; Product</>,
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (tk) => {
                   const prod = products.find((p) => p.id === tk.productId)
-                  const assignee = users.find((u) => u.id === tk.assigneeId)
                   return (
-                    <tr key={tk.id} className="hover-bg-surface-muted-70 smooth">
-                      <td className="nowrap text-semibold data-cell text-primary-dark">{tk.id}</td>
-                      <td className="data-cell">
-                        <div className="text-semibold text-strong-2">{tk.subject}</div>
-                        <div className="text-muted">{prod?.name || 'ASKEVA Product'} · {tk.category}</div>
-                      </td>
-                      <td className="data-cell">
-                        <div className="medium text-title">{cust?.name || '—'}</div>
-                        <div className="text-muted">{cust?.companyName || ''}</div>
-                      </td>
-                      <td className="nowrap data-cell">{tk.source}</td>
-                      <td className="nowrap data-cell">
-                        <Badge tone={PRIORITY_TONE[tk.priority] || 'slate'}>{tk.priority}</Badge>
-                      </td>
-                      <td className="nowrap data-cell">
-                        {assignee ? `${assignee.name} (${assignee.tier || 'Mgr'})` : 'Unassigned'}
-                      </td>
-                      <td className="nowrap data-cell">
-                        <Badge tone={tk.status === 'Resolved' || tk.status === 'Closed' ? 'emerald' : 'sky'}>
-                          {tk.status}
-                        </Badge>
-                      </td>
-                      <td className="text-right nowrap data-cell">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          leftIcon={<Eye className="icon-sm" />}
-                          onClick={() => {
-                            setAssignId(tk.assigneeId || allAgents[0]?.id || '')
-                            setActiveTicketId(tk.id)
-                          }}
-                        >
-                          Open
-                        </Button>
-                      </td>
-                    </tr>
+                    <><div className="text-semibold text-strong-2">{tk.subject}</div>
+                  <div className="text-muted">{prod?.name || 'ASKEVA Product'} · {tk.category}</div></>
                   )
-                })
-              )}
-            </tbody>
-          </table>
+                },
+              },
+              {
+                key: 'customer',
+                label: 'Customer',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (tk) => {
+                  const cust = customers.find((c) => c.id === tk.customerId)
+                  return (
+                    <><div className="medium text-title">{cust?.name || '—'}</div>
+                  <div className="text-muted">{cust?.companyName || ''}</div></>
+                  )
+                },
+              },
+              {
+                key: 'source',
+                label: 'Source',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (tk) => tk.source,
+              },
+              {
+                key: 'priority',
+                label: 'Priority',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (tk) => <Badge tone={PRIORITY_TONE[tk.priority] || 'slate'}>{tk.priority}</Badge>,
+              },
+              {
+                key: 'assignee',
+                label: 'Assignee',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (tk) => {
+                  const assignee = users.find((u) => u.id === tk.assigneeId)
+                  return assignee ? `${assignee.name} (${assignee.tier || 'Mgr'})` : 'Unassigned'
+                },
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (tk) => (
+                  <Badge tone={tk.status === 'Resolved' || tk.status === 'Closed' ? 'emerald' : 'sky'}>
+                    {tk.status}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'action',
+                label: 'Action',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right nowrap data-cell',
+                render: (tk) => (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Eye className="icon-sm" />}
+                    onClick={() => {
+                      setAssignId(tk.assigneeId || allAgents[0]?.id || '')
+                      setActiveTicketId(tk.id)
+                    }}
+                  >
+                    Open
+                  </Button>
+                ),
+              },
+            ]}
+            data={paged}
+            rowKey="id"
+            emptyText="No internal tickets match your filters."
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
 
         <div className="row text-small text-muted between p-3x5 table-footer">
@@ -326,7 +365,12 @@ export default function InternalTicketsPage({ scope = 'all' }) {
               Previous
             </Button>
             <span className="medium text-body-2">Page {safePage} of {totalPages}</span>
-            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
               Next
             </Button>
           </div>
@@ -334,84 +378,18 @@ export default function InternalTicketsPage({ scope = 'all' }) {
       </div>
 
       {/* Create Internal Ticket Modal */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Internal Product Ticket" size="lg">
-        <form onSubmit={handleCreate} className="stack-md">
-          {createError && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{createError}</div>}
-          <div className="grid-1 gap-3 form-grid">
-            <Select
-              label="Customer"
-              value={form.customerId}
-              onChange={(e) => setForm({ ...form, customerId: e.target.value })}
-              options={customers.map((c) => ({ value: c.id, label: `${c.name} (${c.companyName || c.email})` }))}
-            />
-            <Select
-              label="Product / Website"
-              value={form.productId}
-              onChange={(e) => setForm({ ...form, productId: e.target.value })}
-              options={products.map((p) => ({ value: p.id, label: p.name }))}
-            />
-          </div>
-          <Input
-            label="Subject"
-            value={form.subject}
-            onChange={(e) => setForm({ ...form, subject: e.target.value })}
-            required
-          />
-          <Textarea
-            label="Description"
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            rows={3}
-          />
-          <div className="grid-1 gap-3 three-column-grid-tight">
-            <Select
-              label="Category"
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              options={INTERNAL_CATEGORIES.map((c) => ({ value: c, label: c }))}
-            />
-            <Select
-              label="Priority"
-              value={form.priority}
-              onChange={(e) => setForm({ ...form, priority: e.target.value })}
-              options={INTERNAL_PRIORITIES.map((p) => ({ value: p, label: p }))}
-            />
-            <Select
-              label="Source"
-              value={form.source}
-              onChange={(e) => setForm({ ...form, source: e.target.value })}
-              options={INTERNAL_SOURCES.map((s) => ({ value: s, label: s }))}
-            />
-          </div>
-          {isManager && (
-            <Select
-              label="Assign Agent (Optional)"
-              value={form.assigneeId}
-              onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}
-              options={[
-                { value: '', label: 'Unassigned (Queue)' },
-                ...allAgents.map((a) => ({
-                  value: a.id,
-                  label: `${a.name} (${a.role === 'INTERNAL_SUPPORT_L1' ? 'L1' : 'L2'})`,
-                })),
-              ]}
-            />
-          )}
-          <FileDropzone
-            files={form.attachments}
-            onChange={(files) => setForm({ ...form, attachments: files })}
-            label="Attachments"
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit">
-              Create Ticket
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <CreateInternalTicketModal
+        customers={customers}
+        products={products}
+        isManager={isManager}
+        createOpen={createOpen}
+        setCreateOpen={setCreateOpen}
+        createError={createError}
+        form={form}
+        setForm={setForm}
+        allAgents={allAgents}
+        handleCreate={handleCreate}
+      />
 
       {/* Ticket Detail Drawer */}
       <Drawer
@@ -516,16 +494,14 @@ export default function InternalTicketsPage({ scope = 'all' }) {
                     </div>
                   ))}
               </div>
-              <form onSubmit={handleReply} className="stack-xs pad-top">
-                <label className="row text-small clickable text-body-2 gap-2">
-                  <input
-                    type="checkbox"
-                    checked={isInternalNote}
-                    onChange={(e) => setIsInternalNote(e.target.checked)}
-                    className="border-gray-300 rounded-1"
-                  />
-                  <span>Internal note (not visible to customer)</span>
-                </label>
+              <Form onSubmit={handleReply} className="stack-xs pad-top">
+                <Checkbox
+                  className="text-small text-body-2"
+                  checked={isInternalNote}
+                  onChange={setIsInternalNote}
+                >
+                  Internal note (not visible to customer)
+                </Checkbox>
                 <Textarea
                   value={replyBody}
                   onChange={(e) => setReplyBody(e.target.value)}
@@ -535,7 +511,7 @@ export default function InternalTicketsPage({ scope = 'all' }) {
                 <Button type="submit" size="sm" leftIcon={<Send className="icon-sm" />}>
                   {isInternalNote ? 'Save Note' : 'Send Reply'}
                 </Button>
-              </form>
+              </Form>
             </div>
 
             {/* Activity History */}
@@ -554,56 +530,29 @@ export default function InternalTicketsPage({ scope = 'all' }) {
       </Drawer>
 
       {/* L1 -> L2 Escalation Request Modal */}
-      <Modal open={escOpen} onClose={() => setEscOpen(false)} title="Request L2 Assistance">
-        <form onSubmit={handleRequestEscalation} className="stack-md">
-          {escError && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{escError}</div>}
-          <Textarea
-            label="Mandatory Escalation Reason"
-            value={escReason}
-            onChange={(e) => setEscReason(e.target.value)}
-            placeholder="Why does this ticket require L2 technical investigation?"
-            rows={2}
-            required
-          />
-          <Textarea
-            label="Mandatory Diagnostics / Findings"
-            value={escDiagnostics}
-            onChange={(e) => setEscDiagnostics(e.target.value)}
-            placeholder="Steps already tried, logs, or reproduction details..."
-            rows={3}
-            required
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setEscOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">Submit Escalation Request</Button>
-          </div>
-        </form>
-      </Modal>
+      <RequestL2Modal
+        escOpen={escOpen}
+        setEscOpen={setEscOpen}
+        escReason={escReason}
+        setEscReason={setEscReason}
+        escDiagnostics={escDiagnostics}
+        setEscDiagnostics={setEscDiagnostics}
+        escError={escError}
+        handleRequestEscalation={handleRequestEscalation}
+      />
 
       {/* L2 -> L1 Return Modal */}
-      <Modal open={returnOpen} onClose={() => setReturnOpen(false)} title="Return Ticket to L1">
-        <form onSubmit={handleReturnToL1} className="stack-md">
-          {returnError && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{returnError}</div>}
-          <Select
-            label="Select L1 Agent"
-            value={returnL1Id}
-            onChange={(e) => setReturnL1Id(e.target.value)}
-            options={l1Agents.map((a) => ({ value: a.id, label: a.name }))}
-          />
-          <Textarea
-            label="Mandatory Return Remarks"
-            value={returnRemarks}
-            onChange={(e) => setReturnRemarks(e.target.value)}
-            placeholder="Technical findings and next steps for L1..."
-            rows={3}
-            required
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setReturnOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">Return to L1</Button>
-          </div>
-        </form>
-      </Modal>
+      <ReturnToL1Modal
+        returnOpen={returnOpen}
+        setReturnOpen={setReturnOpen}
+        returnL1Id={returnL1Id}
+        setReturnL1Id={setReturnL1Id}
+        returnRemarks={returnRemarks}
+        setReturnRemarks={setReturnRemarks}
+        returnError={returnError}
+        l1Agents={l1Agents}
+        handleReturnToL1={handleReturnToL1}
+      />
     </div>
   )
 }

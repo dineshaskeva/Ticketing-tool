@@ -3,6 +3,10 @@
    3. Classes (shared, components, pages)   4. Class combinations
    5. Brand helpers and animations   6. Responsive rules */
 
+/* Later layers win: our reset, then Ant Design, then our small changes to it.
+   Every class outside a layer (the rest of this file) wins over all three. */
+@layer reset, antd, antd-changes;
+
 /* ==========================================================================
    1. Theme colours. Change a colour here and it changes everywhere.
    ========================================================================== */
@@ -66,6 +70,7 @@
   --ink: #10180c;
   --ink-soft: #1a2314;
   --lime-50: #f7fee7;
+  --orange-500: #f97316;
   --orange-700: #c2410c;
   --primary-50: #eef8ec;
   --primary-100: #dcfce7;
@@ -97,6 +102,7 @@
   --success-900: #064e3b;
   --success-950: #022c22;
   --teal-700: #0f766e;
+  --violet-500: #8b5cf6;
   --warning: #f59e0b;
   --warning-50: #fffbeb;
   --warning-100: #fef3c7;
@@ -159,239 +165,246 @@ html.dark {
   --skew-y: 0;
 }
 
-*,
-::before,
-::after {
-  box-sizing: border-box;
-  border-width: 0;
-  border-style: solid;
-  border-color: var(--border-default);
-}
+@layer reset {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--border-default);
+  }
 
-html {
-  line-height: 1.5;
-  -webkit-text-size-adjust: 100%;
-  -moz-tab-size: 4;
-  tab-size: 4;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
-  font-feature-settings: normal;
-  font-variation-settings: normal;
-  -webkit-tap-highlight-color: transparent;
-}
+  html {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    -moz-tab-size: 4;
+    tab-size: 4;
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
+    font-feature-settings: normal;
+    font-variation-settings: normal;
+    -webkit-tap-highlight-color: transparent;
+  }
 
-body {
-  margin: 0;
-  line-height: inherit;
-}
+  body {
+    margin: 0;
+    line-height: inherit;
+  }
 
-hr {
-  height: 0;
-  color: inherit;
-  border-top-width: 1px;
-}
+  hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
 
-abbr:where([title]) {
-  text-decoration: underline dotted;
-}
+  abbr:where([title]) {
+    text-decoration: underline dotted;
+  }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-size: inherit;
-  font-weight: inherit;
-}
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
 
-a {
-  color: inherit;
-  text-decoration: inherit;
-}
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
 
-b,
-strong {
-  font-weight: bolder;
-}
+  b,
+  strong {
+    font-weight: bolder;
+  }
 
-code,
-kbd,
-samp,
-pre {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  font-feature-settings: normal;
-  font-variation-settings: normal;
-  font-size: 1em;
-}
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-feature-settings: normal;
+    font-variation-settings: normal;
+    font-size: 1em;
+  }
 
-small {
-  font-size: 80%;
-}
+  small {
+    font-size: 80%;
+  }
 
-sub,
-sup {
-  font-size: 75%;
-  line-height: 0;
-  position: relative;
-  vertical-align: baseline;
-}
+  sub,
+  sup {
+    font-size: 75%;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
 
-sub {
-  bottom: -0.25em;
-}
+  sub {
+    bottom: -0.25em;
+  }
 
-sup {
-  top: -0.5em;
-}
+  sup {
+    top: -0.5em;
+  }
 
-table {
-  text-indent: 0;
-  border-color: inherit;
-  border-collapse: collapse;
-}
+  table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
 
-button,
-input,
-optgroup,
-select,
-textarea {
-  font-family: inherit;
-  font-feature-settings: inherit;
-  font-variation-settings: inherit;
-  font-size: 100%;
-  font-weight: inherit;
-  line-height: inherit;
-  letter-spacing: inherit;
-  color: inherit;
-  margin: 0;
-  padding: 0;
-}
+  button,
+  input,
+  optgroup,
+  select,
+  textarea {
+    font-family: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    font-size: 100%;
+    font-weight: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+  }
 
-button,
-select {
-  text-transform: none;
-}
+  button,
+  select {
+    text-transform: none;
+  }
 
-button,
-input:where([type='button']),
-input:where([type='reset']),
-input:where([type='submit']) {
-  -webkit-appearance: button;
-  background-color: transparent;
-  background-image: none;
-}
+  button,
+  input:where([type='button']),
+  input:where([type='reset']),
+  input:where([type='submit']) {
+    -webkit-appearance: button;
+    background-color: transparent;
+    background-image: none;
+  }
 
-:-moz-focusring {
-  outline: auto;
-}
+  :-moz-focusring {
+    outline: auto;
+  }
 
-:-moz-ui-invalid {
-  box-shadow: none;
-}
+  :-moz-ui-invalid {
+    box-shadow: none;
+  }
 
-progress {
-  vertical-align: baseline;
-}
+  progress {
+    vertical-align: baseline;
+  }
 
-::-webkit-inner-spin-button,
-::-webkit-outer-spin-button {
-  height: auto;
-}
+  ::-webkit-inner-spin-button,
+  ::-webkit-outer-spin-button {
+    height: auto;
+  }
 
-[type='search'] {
-  -webkit-appearance: textfield;
-  outline-offset: -2px;
-}
+  [type='search'] {
+    -webkit-appearance: textfield;
+    outline-offset: -2px;
+  }
 
-::-webkit-search-decoration {
-  -webkit-appearance: none;
-}
+  ::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
 
-::-webkit-file-upload-button {
-  -webkit-appearance: button;
-  font: inherit;
-}
+  ::-webkit-file-upload-button {
+    -webkit-appearance: button;
+    font: inherit;
+  }
 
-summary {
-  display: list-item;
-}
+  summary {
+    display: list-item;
+  }
 
-blockquote,
-dl,
-dd,
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-hr,
-figure,
-p,
-pre {
-  margin: 0;
-}
+  blockquote,
+  dl,
+  dd,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  hr,
+  figure,
+  p,
+  pre {
+    margin: 0;
+  }
 
-fieldset {
-  margin: 0;
-  padding: 0;
-}
+  fieldset {
+    margin: 0;
+    padding: 0;
+  }
 
-legend {
-  padding: 0;
-}
+  legend {
+    padding: 0;
+  }
 
-ol,
-ul,
-menu {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
+  ol,
+  ul,
+  menu {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
 
-dialog {
-  padding: 0;
-}
+  dialog {
+    padding: 0;
+  }
 
-textarea {
-  resize: vertical;
-}
+  textarea {
+    resize: vertical;
+  }
 
-input::placeholder,
-textarea::placeholder {
-  opacity: 1;
-  color: #9ca3af;
-}
+  input::placeholder,
+  textarea::placeholder {
+    opacity: 1;
+    color: #9ca3af;
+  }
 
-button,
-[role="button"] {
-  cursor: pointer;
-}
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
 
-:disabled {
-  cursor: default;
-}
+  :disabled {
+    cursor: default;
+  }
 
-img,
-svg,
-video,
-canvas,
-audio,
-iframe,
-embed,
-object {
-  display: block;
-  vertical-align: middle;
-}
+  img,
+  svg,
+  video,
+  canvas,
+  audio,
+  iframe,
+  embed,
+  object {
+    display: block;
+    vertical-align: middle;
+  }
 
-img,
-video {
-  max-width: 100%;
-  height: auto;
-}
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
 
-[hidden]:where(:not([hidden="until-found"])) {
-  display: none;
+  [hidden]:where(:not([hidden="until-found"])) {
+    display: none;
+  }
+
+  *:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+  }
 }
 
 html {
@@ -440,11 +453,6 @@ main h1.public-support-portal-my-tickets-portal-title {
   font-weight: 600;
 }
 
-*:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--primary);
-}
-
 html.dark body,
 html.dark main,
 html.dark .app-layout-row,
@@ -479,20 +487,155 @@ html.dark .companies-mod-label {
   color: #f1f5f9;
 }
 
-html.dark input,
-html.dark select,
-html.dark textarea {
-  background-color: #0f172a !important;
-  border-color: #334155 !important;
-  color: #f1f5f9 !important;
-}
-
 /* Circular transition when switching dark / light mode */
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+/* ==========================================================================
+   Ant Design changes. Colours and sizes are set in src/theme/theme.js.
+   ========================================================================== */
+
+@layer antd-changes {
+  /* <Button variant="plain">: a button without its own look */
+  .btn-plain,
+  .btn-plain:hover,
+  .btn-plain:active,
+  .btn-plain:disabled {
+    display: inline-block;
+    position: static;
+    gap: 0;
+    align-items: normal;
+    justify-content: normal;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    color: inherit;
+    text-align: center;
+    white-space: inherit;
+  }
+
+  .btn-plain:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* <Table>: text style and header colour come from the classes on the table and rows */
+  .app-table .ant-spin,
+  .app-table .ant-table,
+  .app-table .ant-table-thead > tr > th,
+  .app-table .ant-table-tbody > tr > td {
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+  }
+
+  .app-table .ant-table,
+  .app-table .ant-table-thead > tr > th {
+    background: transparent;
+    font-weight: inherit;
+  }
+
+  .app-table .askeva-table-head > th {
+    background: var(--table-head);
+    font-weight: 600;
+  }
+
+  .app-table .askeva-table-head .ant-table-column-sorter {
+    color: rgb(255 255 255 / 0.6);
+  }
+
+  .app-table .askeva-table-head .ant-table-column-sorter .active {
+    color: var(--white);
+  }
+
+  /* Small inputs use small text, and search icons placed over an input stay visible */
+  .ant-input-sm,
+  .ant-input-affix-wrapper-sm .ant-input,
+  .ant-picker-small .ant-picker-input > input {
+    font-size: 0.75rem;
+  }
+
+  .ant-select-sm {
+    --ant-select-font-size: 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .ant-input {
+    position: static;
+  }
+
+  .ant-checkbox {
+    border-color: var(--gray-300);
+  }
+
+  .ant-form-item-explain {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .app-table .ant-pagination {
+    padding: 0 1rem;
+  }
+}
+
+.modal-body {
+  max-height: calc(100vh - 13rem);
+  overflow-y: auto;
+}
+
+.dropdown-menu {
+  min-width: 215px;
+}
+
+.empty-state-image {
+  height: auto;
+  margin-bottom: 0.75rem;
+}
+
+.empty-state-image > .row {
+  margin: 0 auto;
+}
+
+.stat-card-shell {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Invisible input behind selects and date pickers, see RequiredCheck in Field.jsx */
+.required-check {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.normal-weight {
+  font-weight: 400;
+}
+
+.inline-block {
+  display: inline-block;
+}
+
+.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 /* 3. Classes */
@@ -4955,7 +5098,7 @@ html.dark textarea {
 }
 
 /* ==========================================================================
-   components/modals/CreateTicketModal.jsx
+   components/modals/ticketmanagement/CreateTicketModal.jsx
    ========================================================================== */
 
 .create-ticket-modal-restored-saved-ticket-panel {
@@ -5025,7 +5168,7 @@ html.dark textarea {
 }
 
 /* ==========================================================================
-   components/modals/TaxInvoiceModal.jsx
+   components/modals/finance/TaxInvoiceModal.jsx
    ========================================================================== */
 
 .tax-invoice-modal-ask-eva-ticketing-column {
@@ -5067,7 +5210,7 @@ html.dark textarea {
 }
 
 /* ==========================================================================
-   components/modals/TicketDrawer.jsx
+   components/elements/TicketDrawer.jsx
    ========================================================================== */
 
 .ticket-drawer-id-label {
@@ -10756,7 +10899,7 @@ html.dark textarea {
     padding: 1.5rem;
   }
 
-  /* components/modals/TaxInvoiceModal.jsx */
+  /* components/modals/finance/TaxInvoiceModal.jsx */
 
   .tax-invoice-modal-ask-eva-ticketing-column {
     flex-direction: row;
@@ -11207,7 +11350,7 @@ html.dark textarea {
     display: none;
   }
 
-  /* components/modals/CreateTicketModal.jsx */
+  /* components/modals/ticketmanagement/CreateTicketModal.jsx */
 
   .create-ticket-modal-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -11421,7 +11564,7 @@ html.dark textarea {
     display: inline-flex;
   }
 
-  /* components/modals/TicketDrawer.jsx */
+  /* components/elements/TicketDrawer.jsx */
 
   .ticket-drawer-description-stack {
     grid-column: span 4 / span 4;

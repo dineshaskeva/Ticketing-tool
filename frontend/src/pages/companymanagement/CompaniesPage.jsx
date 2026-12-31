@@ -5,12 +5,10 @@ import {
   ArrowLeftRight,
   Ban,
   CheckCircle2,
-  ChevronDown,
   Clock,
   Download,
   Edit3,
   Eye,
-  EyeOff,
   MoreVertical,
   Plus,
   Search,
@@ -19,26 +17,21 @@ import {
   Trash2,
   Users,
 } from 'lucide-react'
-import {
-  Button,
-  ConfirmDialog,
-  Dropdown,
-  Input,
-  Modal,
-  Select,
-} from '@/components/elements'
+import { Button, ConfirmDialog, Dropdown, Input, Select, Table } from '@/components/elements'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { getTrialStatus } from '@/services/tenantService'
 import { useDispatch, useSelector } from 'react-redux'
 import {
-  addIndustry,
   addTenant,
-  assignTenantPlan,
   deleteTenant,
   toggleTenantStatus,
   updateTenant,
 } from '@/redux/slices/platformSlice'
 import { formatDate, formatINR } from '@/utils/helpers/formatters'
+import { CreateBusinessModal } from '@/components/modals/companymanagement/CreateBusinessModal'
+import { BusinessCreatedModal } from '@/components/modals/companymanagement/BusinessCreatedModal'
+import { ChangePlanModal } from '@/components/modals/companymanagement/ChangePlanModal'
+import { EditBusinessModal } from '@/components/modals/companymanagement/EditBusinessModal'
 
 function TenantStatusBadge({ status, isExpired }) {
   if (isExpired) {
@@ -503,36 +496,39 @@ export default function CompaniesPage() {
       <div className="row toolbar-box wrap-gap-2-5">
         <div className="relative-full-width search-box-narrow">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search org, owner, email..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="all">Status</option>
           <option value="active">Active</option>
           <option value="non_active">Non-Active</option>
-        </select>
-        <select
+        </Select>
+        <Select
+          bare
+          size="small"
           value={planFilter}
           onChange={(e) => {
             setPlanFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="all">Plan</option>
           <option value="trial">Trial</option>
@@ -541,43 +537,105 @@ export default function CompaniesPage() {
               {p.name}
             </option>
           ))}
-        </select>
-        <button
-          type="button"
+        </Select>
+        <Button
           onClick={handleExportCsv}
-          className="btn btn-secondary btn-sm push-right"
+          variant="secondary"
+          size="sm"
+          className="push-right"
+          leftIcon={<Download className="icon-sm" />}
         >
-          <Download className="icon-sm" />
           Export
-        </button>
+        </Button>
       </div>
 
       {/* Unified Business Owners & Lifecycle Table */}
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table companies-organization-table">
-            <thead>
-              <tr className="text-small text-semibold fill-primary">
-                <th className="data-cell">Organization</th>
-                <th className="data-cell">Business Owner</th>
-                <th className="data-cell">Plan</th>
-                <th className="data-cell">Plan Start &amp; End</th>
-                <th className="data-cell">Team &amp; Modules</th>
-                <th className="data-cell">Status</th>
-                <th className="data-cell">Created</th>
-                <th className="text-right data-cell">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="text-center-muted text-small pt-10-pb-10">
-                    No organizations match your filters.
-                  </td>
-                </tr>
-              ) : (
-                paged.map((t) => {
+          <Table
+            columns={[
+              {
+                key: 'organization',
+                label: 'Organization',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (t) => (
+                  <div className="row gap-2-5">
+                    <div className="row size-8 text-success-700 bg-success-50 keep-size companies-icon-box">
+                      <Store className="icon-md" />
+                    </div>
+                    <div>
+                      <div className="text-semibold text-strong-2">{t.name}</div>
+                      <div className="text-11px text-muted">{t.industry}</div>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'business_owner',
+                label: 'Business Owner',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (t) => (
+                  <><div className="text-medium-weight-strong">{t.ownerName}</div>
+                  <div className="text-11px text-muted">{t.ownerEmail}</div>
+                  {t.phone && <div className="text-tiny-faint">{t.phone}</div>}</>
+                ),
+              },
+              {
+                key: 'plan',
+                label: 'Plan',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (t) => {
                   const trial = getTrialStatus(t)
+                  const plan = plans.find((p) => p.id === t.planId)
+                  return (
+                    t.status === 'trial' ? (
+                    <>
+                      <span className="inline-row rounded-full text-semibold bg-sky-50-sky-700 p-0-5x2-5 companies-trial-label-2">
+                        Trial
+                      </span>
+                      <div className="text-11px text-muted mt-0-5">
+                        {trial.daysRemaining}d left
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="inline-row rounded-full text-semibold text-primary-dark bg-primary-50 companies-label">
+                        {plan?.name || t.plan || 'Starter'}
+                      </span>
+                      {plan?.monthlyPrice > 0 && (
+                        <div className="text-11px text-muted mt-0-5">
+                          {formatINR(plan.monthlyPrice)}/mo
+                        </div>
+                      )}
+                    </>
+                  )
+                  )
+                },
+              },
+              {
+                key: 'plan_start_end',
+                label: <>Plan Start &amp; End</>,
+                headerClassName: 'data-cell',
+                className: 'text-11px nowrap data-cell-secondary',
+                render: (t) => {
+                  const trial = getTrialStatus(t)
+                  const planStart = t.subscriptionStartedAt || t.joinedAt || t.createdAt
+                  const planEnd = t.renewalDate || trial.trialEndsAt
+                  return (
+                    <><div>Start: {formatDate(planStart)}</div>
+                  <div className="text-muted">End: {formatDate(planEnd)}</div></>
+                  )
+                },
+              },
+              {
+                key: 'team_modules',
+                label: <>Team &amp; Modules</>,
+                headerClassName: 'data-cell',
+                className: 'text-11px nowrap data-cell-secondary',
+                render: (t) => {
                   const plan = plans.find((p) => p.id === t.planId)
                   const tenantUsers = allUsers.filter((u) => u.companyId === t.id && u.status === 'active')
                   const agentCount = tenantUsers.filter((u) =>
@@ -586,135 +644,110 @@ export default function CompaniesPage() {
                   const managerCount = tenantUsers.filter(
                     (u) => normalizeRole(u.role, u.tier) === 'MANAGER'
                   ).length
-                  const planStart = t.subscriptionStartedAt || t.joinedAt || t.createdAt
-                  const planEnd = t.renewalDate || trial.trialEndsAt
                   return (
-                    <tr key={t.id} className="hover-bg-surface-muted-70 smooth">
-                      <td className="data-cell">
-                        <div className="row gap-2-5">
-                          <div className="row size-8 text-success-700 bg-success-50 keep-size companies-icon-box">
-                            <Store className="icon-md" />
-                          </div>
-                          <div>
-                            <div className="text-semibold text-strong-2">{t.name}</div>
-                            <div className="text-11px text-muted">{t.industry}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="data-cell">
-                        <div className="text-medium-weight-strong">{t.ownerName}</div>
-                        <div className="text-11px text-muted">{t.ownerEmail}</div>
-                        {t.phone && <div className="text-tiny-faint">{t.phone}</div>}
-                      </td>
-                      <td className="nowrap data-cell">
-                        {t.status === 'trial' ? (
-                          <>
-                            <span className="inline-row rounded-full text-semibold bg-sky-50-sky-700 p-0-5x2-5 companies-trial-label-2">
-                              Trial
-                            </span>
-                            <div className="text-11px text-muted mt-0-5">
-                              {trial.daysRemaining}d left
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <span className="inline-row rounded-full text-semibold text-primary-dark bg-primary-50 companies-label">
-                              {plan?.name || t.plan || 'Starter'}
-                            </span>
-                            {plan?.monthlyPrice > 0 && (
-                              <div className="text-11px text-muted mt-0-5">
-                                {formatINR(plan.monthlyPrice)}/mo
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </td>
-                      <td className="text-11px nowrap data-cell-secondary">
-                        <div>Start: {formatDate(planStart)}</div>
-                        <div className="text-muted">End: {formatDate(planEnd)}</div>
-                      </td>
-                      <td className="text-11px nowrap data-cell-secondary">
-                        <div className="medium text-title">
-                          Agents: {agentCount}/{plan?.maxAgents || t.maxAgents || 15} · {managerCount} Mgr
-                        </div>
-                        <div className="text-muted">
-                          {(plan?.enabledModules || []).length} modules enabled
-                        </div>
-                      </td>
-                      <td className="nowrap data-cell">
-                        {t.status === 'suspended' || trial.isExpired ? (
-                          <span className="inline-row text-small rounded-full medium bg-danger-50 companies-suspended-label">
-                            <Ban className="icon-xs" /> Non-Active
-                          </span>
-                        ) : (
-                          <span className="inline-row text-small rounded-full medium text-success-700 companies-active-label">
-                            <CheckCircle2 className="icon-xs" /> Active
-                          </span>
-                        )}
-                      </td>
-                      <td className="text-muted nowrap data-cell">
-                        {formatDate(t.joinedAt || t.createdAt)}
-                      </td>
-                      <td className="text-right nowrap data-cell">
-                        <Dropdown
-                          trigger={
-                            <button
-                              type="button"
-                              aria-label={`Actions for ${t.name}`}
-                              className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle bg-surface companies-button"
-                            >
-                              <MoreVertical className="icon-md" />
-                            </button>
-                          }
-                          items={[
-                            {
-                              label: 'View Details',
-                              icon: <Eye className="icon-md" />,
-                              onClick: () => setSearchParams({ tenant: t.id }),
-                            },
-                            {
-                              label: 'Edit Details',
-                              icon: <Edit3 className="icon-md" />,
-                              onClick: () => {
-                                setEditError('')
-                                setEditTarget({ ...t })
-                              },
-                            },
-                            {
-                              label: 'Change Plan',
-                              icon: <ArrowLeftRight className="icon-md" />,
-                              onClick: () => {
-                                setNextPlanId(t.planId || plans[0]?.id || 'plan-growth')
-                                setChangePlanTarget(t)
-                              },
-                            },
-                            { divider: true },
-                            {
-                              label: t.status === 'suspended' ? 'Reactivate Business' : 'Suspend Business',
-                              icon:
-                                t.status === 'suspended' ? (
-                                  <CheckCircle2 className="icon-md" />
-                                ) : (
-                                  <Ban className="icon-md" />
-                                ),
-                              danger: t.status !== 'suspended',
-                              onClick: () => setConfirmToggle(t),
-                            },
-                            {
-                              label: 'Delete Business',
-                              icon: <Trash2 className="icon-md" />,
-                              danger: true,
-                              onClick: () => setConfirmDelete(t),
-                            },
-                          ]}
-                        />
-                      </td>
-                    </tr>
+                    <><div className="medium text-title">
+                    Agents: {agentCount}/{plan?.maxAgents || t.maxAgents || 15} · {managerCount} Mgr
+                  </div>
+                  <div className="text-muted">
+                    {(plan?.enabledModules || []).length} modules enabled
+                  </div></>
                   )
-                })
-              )}
-            </tbody>
-          </table>
+                },
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (t) => {
+                  const trial = getTrialStatus(t)
+                  return (
+                    t.status === 'suspended' || trial.isExpired ? (
+                    <span className="inline-row text-small rounded-full medium bg-danger-50 companies-suspended-label">
+                      <Ban className="icon-xs" /> Non-Active
+                    </span>
+                  ) : (
+                    <span className="inline-row text-small rounded-full medium text-success-700 companies-active-label">
+                      <CheckCircle2 className="icon-xs" /> Active
+                    </span>
+                  )
+                  )
+                },
+              },
+              {
+                key: 'created',
+                label: 'Created',
+                headerClassName: 'data-cell',
+                className: 'text-muted nowrap data-cell',
+                render: (t) => formatDate(t.joinedAt || t.createdAt),
+              },
+              {
+                key: 'action',
+                label: 'Action',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right nowrap data-cell',
+                render: (t) => (
+                  <Dropdown
+                    trigger={
+                      <Button
+                        variant="plain"
+                        aria-label={`Actions for ${t.name}`}
+                        className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle bg-surface companies-button"
+                      >
+                        <MoreVertical className="icon-md" />
+                      </Button>
+                    }
+                    items={[
+                      {
+                        label: 'View Details',
+                        icon: <Eye className="icon-md" />,
+                        onClick: () => setSearchParams({ tenant: t.id }),
+                      },
+                      {
+                        label: 'Edit Details',
+                        icon: <Edit3 className="icon-md" />,
+                        onClick: () => {
+                          setEditError('')
+                          setEditTarget({ ...t })
+                        },
+                      },
+                      {
+                        label: 'Change Plan',
+                        icon: <ArrowLeftRight className="icon-md" />,
+                        onClick: () => {
+                          setNextPlanId(t.planId || plans[0]?.id || 'plan-growth')
+                          setChangePlanTarget(t)
+                        },
+                      },
+                      { divider: true },
+                      {
+                        label: t.status === 'suspended' ? 'Reactivate Business' : 'Suspend Business',
+                        icon:
+                          t.status === 'suspended' ? (
+                            <CheckCircle2 className="icon-md" />
+                          ) : (
+                            <Ban className="icon-md" />
+                          ),
+                        danger: t.status !== 'suspended',
+                        onClick: () => setConfirmToggle(t),
+                      },
+                      {
+                        label: 'Delete Business',
+                        icon: <Trash2 className="icon-md" />,
+                        danger: true,
+                        onClick: () => setConfirmDelete(t),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+            data={paged}
+            rowKey="id"
+            emptyText="No organizations match your filters."
+            headerRowClassName="text-small text-semibold fill-primary"
+            className="companies-organization-table text-small"
+          />
         </div>
 
         {/* Pagination */}
@@ -747,390 +780,67 @@ export default function CompaniesPage() {
       </div>
 
       {/* Create Business / Tenant Modal */}
-      <Modal
-        open={onboardOpen}
-        onClose={() => setOnboardOpen(false)}
-        title="Create Business / Tenant"
-        size="lg"
-      >
-        <form onSubmit={handleOnboard} className="stack-lg">
-          {onboardError && (
-            <div className="text-small medium bg-danger-50 text-danger-700 rounded-3 companies-onboard-error-panel">
-              {onboardError}
-            </div>
-          )}
-
-          <div className="stack-sm">
-            <div className="text-small text-muted bold caps">
-              Business Information
-            </div>
-            <div className="grid-1 gap-3 form-grid">
-              <Input
-                label="Office Name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Acme Tech Pvt Ltd"
-                required
-              />
-              <div className="field-stack anchor">
-                <label className="text-small block text-semibold text-body-2">Industry</label>
-                <button
-                  type="button"
-                  onClick={() => setIndustryDropdownOpen((o) => !o)}
-                  className="row text-body rounded-3-border between full-width companies-industry-dropdown-open-button"
-                >
-                  <span className="ellipsis">{industry || 'Select industry'}</span>
-                  <ChevronDown
-                    className={`companies-chevron-down-icon ${
-                      industryDropdownOpen ? 'flipped' : ''
-                    }`}
-                  />
-                </button>
-                {industryDropdownOpen && (
-                  <div className="rounded-4-border overflow-hidden mt-1-5 bg-surface absolute companies-add-box">
-                    <div className="stack-0-5 overflow-y-auto max-h-56 p-1-5">
-                      {industries.map((item) => {
-                        const selected = item === industry
-                        return (
-                          <button
-                            key={item}
-                            type="button"
-                            onClick={() => {
-                              setIndustry(item)
-                              setIndustryDropdownOpen(false)
-                            }}
-                            className={`companies-item-button ${
-                              selected
-                                ? 'companies-item-button-selected'
-                                : 'menu-idle'
-                            }`}
-                          >
-                            {item}
-                          </button>
-                        )
-                      })}
-                    </div>
-                    <div className="row bg-surface-muted-70 gap-2 border-top-light p-2">
-                      <input
-                        type="text"
-                        value={newIndustry}
-                        onChange={(e) => setNewIndustry(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            const trimmed = newIndustry.trim()
-                            if (!trimmed) return
-                            dispatch(addIndustry(trimmed))
-                            setIndustry(trimmed)
-                            setNewIndustry('')
-                            setIndustryDropdownOpen(false)
-                          }
-                        }}
-                        placeholder="Enter new item"
-                        className="input input-sm fill-space"
-                      />
-                      <button
-                        type="button"
-                        disabled={!newIndustry.trim()}
-                        onClick={() => {
-                          const trimmed = newIndustry.trim()
-                          if (!trimmed) return
-                          dispatch(addIndustry(trimmed))
-                          setIndustry(trimmed)
-                          setNewIndustry('')
-                          setIndustryDropdownOpen(false)
-                        }}
-                        className="btn btn-secondary btn-sm keep-size"
-                      >
-                        <Plus className="icon-sm" /> Add
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="grid-1 gap-3 three-column-grid-tight">
-              <Input
-                label="GST IN"
-                value={contactPerson}
-                onChange={(e) => setContactPerson(e.target.value)}
-                placeholder="27AAACR5055K1Z7 "
-                required
-              />
-              <Input
-                label="Office Email"
-                type="email"
-                value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
-                placeholder="contact@company.in"
-                required
-              />
-              <Input
-                label="Office Number"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 98450 22101"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="stack-sm pt-2-border-top-light">
-            <div className="text-small text-muted bold caps">
-              Business Owner Account
-            </div>
-            <div className="grid-1 gap-3 form-grid">
-              <Input
-                label="Owner Name"
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                placeholder="Priya Sharma"
-                required
-              />
-              <Input
-                label="Login Email"
-                type="email"
-                value={ownerEmail}
-                onChange={(e) => setOwnerEmail(e.target.value)}
-                placeholder="owner@company.in"
-                required
-              />
-            </div>
-            <div className="grid-1 gap-3 form-grid">
-              <div className="anchor">
-                <Input
-                  label="Create Password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={ownerPassword}
-                  onChange={(e) => setOwnerPassword(e.target.value)}
-                  placeholder="Min 6 characters"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  aria-label="Toggle password visibility"
-                  className="hover-body text-faint clickable absolute companies-toggle-password-visibility-button"
-                >
-                  {showPassword ? <EyeOff className="icon-md" /> : <Eye className="icon-md" />}
-                </button>
-              </div>
-              <Input
-                label="Confirm Password"
-                type={showPassword ? 'text' : 'password'}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter password"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="stack-sm pt-2-border-top-light">
-            <Select
-              label="Initial Plan"
-              value={initialSelection}
-              onChange={(e) => setInitialSelection(e.target.value)}
-              options={[
-                { value: 'trial', label: '14 Days Free Trial (Full Eligible Access)' },
-                ...plans.map((p) => ({
-                  value: p.id,
-                  label: `${p.name} (${formatINR(p.monthlyPrice)}/mo)`,
-                })),
-              ]}
-            />
-          </div>
-
-          <div className="justify-end flex-gap-2 pt-2">
-            <Button variant="secondary" type="button" onClick={() => setOnboardOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit">
-              Create Business &amp; Owner Account
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <CreateBusinessModal
+        dispatch={dispatch}
+        plans={plans}
+        industries={industries}
+        onboardOpen={onboardOpen}
+        setOnboardOpen={setOnboardOpen}
+        onboardError={onboardError}
+        name={name}
+        setName={setName}
+        industry={industry}
+        setIndustry={setIndustry}
+        industryDropdownOpen={industryDropdownOpen}
+        setIndustryDropdownOpen={setIndustryDropdownOpen}
+        newIndustry={newIndustry}
+        setNewIndustry={setNewIndustry}
+        contactPerson={contactPerson}
+        setContactPerson={setContactPerson}
+        contactEmail={contactEmail}
+        setContactEmail={setContactEmail}
+        phone={phone}
+        setPhone={setPhone}
+        ownerName={ownerName}
+        setOwnerName={setOwnerName}
+        ownerEmail={ownerEmail}
+        setOwnerEmail={setOwnerEmail}
+        ownerPassword={ownerPassword}
+        setOwnerPassword={setOwnerPassword}
+        confirmPassword={confirmPassword}
+        setConfirmPassword={setConfirmPassword}
+        showPassword={showPassword}
+        setShowPassword={setShowPassword}
+        initialSelection={initialSelection}
+        setInitialSelection={setInitialSelection}
+        handleOnboard={handleOnboard}
+      />
 
       {/* Secure Creation Confirmation Modal */}
-      <Modal
-        open={Boolean(createdCredentials)}
-        onClose={() => setCreatedCredentials(null)}
-        title="Business & Owner Account Created"
-        description="Save these initial credentials now. Passwords are never stored in plaintext or audit logs."
-      >
-        {createdCredentials && (
-          <div className="stack-md text-small">
-            <div className="stack-xs p-4 bg-success-50 rounded-3 border-success-200">
-              <div><span className="text-muted">Business:</span> <strong>{createdCredentials.businessName}</strong> ({createdCredentials.slug})</div>
-              <div><span className="text-muted">Plan:</span> <strong>{createdCredentials.planLabel}</strong></div>
-              <div><span className="text-muted">Owner Name:</span> <strong>{createdCredentials.ownerName}</strong></div>
-              <div><span className="text-muted">Login Email:</span> <strong className="code-text">{createdCredentials.loginEmail}</strong></div>
-              <div><span className="text-muted">Initial Password:</span> <strong className="code-text">{createdCredentials.initialPassword}</strong></div>
-            </div>
-            <div className="justify-end flex">
-              <Button variant="primary" onClick={() => setCreatedCredentials(null)}>
-                Done
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <BusinessCreatedModal
+        createdCredentials={createdCredentials}
+        setCreatedCredentials={setCreatedCredentials}
+      />
 
       {/* Change Plan Modal */}
-      <Modal
-        open={Boolean(changePlanTarget)}
-        onClose={() => setChangePlanTarget(null)}
-        title={`Change Plan — ${changePlanTarget?.name || ''}`}
-        size="md"
-      >
-        {changePlanTarget && (() => {
-          const currentPlan = plans.find((p) => p.id === changePlanTarget.planId)
-          const selectedPlan = plans.find((p) => p.id === nextPlanId) || plans[0]
-          return (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                dispatch(assignTenantPlan(changePlanTarget.id, nextPlanId))
-                setChangePlanTarget(null)
-              }}
-              className="stack-md"
-            >
-              {/* Business & Owner Summary */}
-              <div className="stack-tight text-small rounded-3-border p-3-5 bg-surface-muted">
-                <div className="bold text-strong-2">
-                  {changePlanTarget.name} <span className="text-muted normal">({changePlanTarget.industry})</span>
-                </div>
-                <div className="text-secondary">
-                  Owner: <span className="text-semibold-title">{changePlanTarget.ownerName}</span> · {changePlanTarget.ownerEmail}
-                </div>
-                <div className="text-secondary">
-                  Current Plan: <span className="text-semibold text-primary-dark">{currentPlan?.name || changePlanTarget.plan || 'Trial'}</span> · Status: <span className="text-semibold capitalize">{changePlanTarget.status}</span>
-                </div>
-              </div>
-
-              <Select
-                label="Select New Plan"
-                value={nextPlanId}
-                onChange={(e) => setNextPlanId(e.target.value)}
-                options={plans.map((p) => ({
-                  value: p.id,
-                  label: `${p.name} (${formatINR(p.monthlyPrice)}/mo)`,
-                }))}
-              />
-
-              {/* Selected Plan Details */}
-              {selectedPlan && (
-                <div className="text-small-stack-2-5 p-4 rounded-3 companies-name-panel-2">
-                  <div className="row between">
-                    <span className="bold text-strong-2">{selectedPlan.name} Plan Details</span>
-                    <span className="text-bold-primary-dark">
-                      {formatINR(selectedPlan.monthlyPrice)}/mo · {formatINR(selectedPlan.annualPrice || selectedPlan.monthlyPrice * 10)}/yr
-                    </span>
-                  </div>
-                  <div className="text-11px half-grid-tight text-body-2 companies-max-agents-grid">
-                    <div>Max Agents: <strong>{selectedPlan.maxAgents}</strong></div>
-                    <div>Departments: <strong>{selectedPlan.maxDepartments}</strong></div>
-                    <div>Queues: <strong>{selectedPlan.maxQueues}</strong></div>
-                    <div>Tickets/mo: <strong>{selectedPlan.maxTicketsPerMonth}</strong></div>
-                    <div>Messages/mo: <strong>{selectedPlan.maxMessagesPerMonth}</strong></div>
-                    <div>Modules: <strong>{(selectedPlan.enabledModules || []).length}</strong></div>
-                  </div>
-                  {Array.isArray(selectedPlan.enabledModules) && selectedPlan.enabledModules.length > 0 && (
-                    <div className="wrap-pt-1 flex gap-1">
-                      {selectedPlan.enabledModules.slice(0, 6).map((mod) => (
-                        <span
-                          key={mod}
-                          className="companies-mod-label"
-                        >
-                          {mod}
-                        </span>
-                      ))}
-                      {selectedPlan.enabledModules.length > 6 && (
-                        <span className="text-10px-muted p-0-5x2">
-                          +{selectedPlan.enabledModules.length - 6} more
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="justify-end flex-gap-2 pt-2-border-top-light">
-                <Button variant="secondary" type="button" onClick={() => setChangePlanTarget(null)}>
-                  Cancel
-                </Button>
-                <Button variant="primary" type="submit">
-                  Submit &amp; Update Plan
-                </Button>
-              </div>
-            </form>
-          )
-        })()}
-      </Modal>
+      <ChangePlanModal
+        dispatch={dispatch}
+        plans={plans}
+        changePlanTarget={changePlanTarget}
+        setChangePlanTarget={setChangePlanTarget}
+        nextPlanId={nextPlanId}
+        setNextPlanId={setNextPlanId}
+      />
 
       {/* Edit Business Modal */}
-      <Modal
-        open={Boolean(editTarget)}
-        onClose={() => setEditTarget(null)}
-        title="Edit Business Details"
-      >
-        {editTarget && (
-          <form onSubmit={handleEditSave} className="stack-md">
-            {editError && (
-              <div className="text-small medium bg-danger-50 text-danger-700 rounded-3 companies-onboard-error-panel">
-                {editError}
-              </div>
-            )}
-            <Input
-              label="Organization Name"
-              value={editTarget.name}
-              onChange={(e) => setEditTarget({ ...editTarget, name: e.target.value })}
-              required
-            />
-            <div className="grid-1 gap-3 form-grid">
-              <Select
-                label="Industry"
-                value={editTarget.industry}
-                onChange={(e) => setEditTarget({ ...editTarget, industry: e.target.value })}
-                options={industries.map((i) => ({ value: i, label: i }))}
-              />
-              <Select
-                label="Plan"
-                value={editTarget.planId}
-                onChange={(e) => setEditTarget({ ...editTarget, planId: e.target.value })}
-                options={plans.map((p) => ({ value: p.id, label: p.name }))}
-              />
-            </div>
-            <div className="grid-1 gap-3 form-grid">
-              <Input
-                label="Business Owner Name"
-                value={editTarget.ownerName}
-                onChange={(e) => setEditTarget({ ...editTarget, ownerName: e.target.value })}
-                required
-              />
-              <Input
-                label="Phone"
-                value={editTarget.phone || ''}
-                onChange={(e) => setEditTarget({ ...editTarget, phone: e.target.value })}
-              />
-            </div>
-            <Input
-              label="Location"
-              value={editTarget.location || ''}
-              onChange={(e) => setEditTarget({ ...editTarget, location: e.target.value })}
-            />
-            <div className="justify-end flex-gap-2 pt-2">
-              <Button variant="secondary" type="button" onClick={() => setEditTarget(null)}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit">
-                Save Changes
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <EditBusinessModal
+        plans={plans}
+        industries={industries}
+        editTarget={editTarget}
+        setEditTarget={setEditTarget}
+        editError={editError}
+        handleEditSave={handleEditSave}
+      />
 
       {/* Suspend / Reactivate Confirmation */}
       <ConfirmDialog

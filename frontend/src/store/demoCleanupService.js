@@ -10,7 +10,7 @@ import { getSeedKbArticles } from '@/utils/entities/settingsUtils'
 import { getSeedAccounts, getSeedUsers } from '@/utils/entities/userUtils'
 
 import { normalizeRole } from '@/utils/domain/permissions'
-import { storageService, STORAGE_KEYS } from '@/utils/storage/storageService'
+import { storageService, STORAGE_KEYS } from '@/store/storageService'
 import {
   getSeedInternalAudit,
   getSeedInternalCustomers,

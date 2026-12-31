@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Calendar, Plus, Search } from 'lucide-react'
-import { Badge, Button, Input, Modal, Select, Textarea } from '@/components/elements'
+import { Badge, Button, Input } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addFollowUp } from '@/redux/slices/internalSupportSlice'
 import { formatDate, formatRelativeTime } from '@/utils/helpers/formatters'
+import { LogFollowUpModal } from '@/components/modals/customermanagement/LogFollowUpModal'
 
 export default function InternalFollowUpsPage() {
   const dispatch = useDispatch()
@@ -59,12 +60,13 @@ export default function InternalFollowUpsPage() {
       <div className="toolbar-box">
         <div className="anchor max-w-96">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search enquiry ID, remarks, or owner..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
       </div>
@@ -100,36 +102,19 @@ export default function InternalFollowUpsPage() {
         )}
       </div>
 
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Log Enquiry Follow-up">
-        <form onSubmit={handleAdd} className="stack-md">
-          {error && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{error}</div>}
-          <Select
-            label="Enquiry / Ticket"
-            value={ticketId}
-            onChange={(e) => setTicketId(e.target.value)}
-            options={tickets.map((t) => ({ value: t.id, label: `${t.id} — ${t.subject}` }))}
-          />
-          <Input
-            label="Follow-up Date"
-            type="date"
-            value={followUpDate}
-            onChange={(e) => setFollowUpDate(e.target.value)}
-            required
-          />
-          <Textarea
-            label="Follow-up Remarks"
-            value={remarks}
-            onChange={(e) => setRemarks(e.target.value)}
-            placeholder="Summary of customer call/update and next steps..."
-            rows={3}
-            required
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">Save Follow-up</Button>
-          </div>
-        </form>
-      </Modal>
+      <LogFollowUpModal
+        tickets={tickets}
+        addOpen={addOpen}
+        setAddOpen={setAddOpen}
+        error={error}
+        ticketId={ticketId}
+        setTicketId={setTicketId}
+        followUpDate={followUpDate}
+        setFollowUpDate={setFollowUpDate}
+        remarks={remarks}
+        setRemarks={setRemarks}
+        handleAdd={handleAdd}
+      />
     </div>
   )
 }

@@ -60,10 +60,10 @@ export default function InternalReportsPage() {
           <div className="internal-reports-block">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={statusData}>
-                <XAxis dataKey="status" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                <XAxis dataKey="status" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--gray-400)' }} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#28a735" radius={[8, 8, 4, 4]} barSize={36} />
+                <Bar dataKey="count" fill="var(--primary)" radius={[8, 8, 4, 4]} barSize={36} />
               </BarChart>
             </ResponsiveContainer>
           </div>

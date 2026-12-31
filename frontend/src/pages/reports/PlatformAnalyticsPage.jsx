@@ -15,14 +15,15 @@ import { getTrialStatus } from '@/services/tenantService'
 import { useSelector } from 'react-redux'
 import { getDefaultTicketingModules } from '@/utils/entities/platformUtils'
 import { formatINR } from '@/utils/helpers/formatters'
+import { Select } from '@/components/elements'
 
 const DEFAULT_TICKETING_MODULES = getDefaultTicketingModules()
 
 const STATUS_COLORS = {
-  Active: '#28a735',
-  Trial: '#0284c7',
-  Expired: '#d97706',
-  Suspended: '#dc2626',
+  Active: 'var(--primary)',
+  Trial: 'var(--sky-600)',
+  Expired: 'var(--warning-600)',
+  Suspended: 'var(--danger-600)',
 }
 
 export default function PlatformAnalyticsPage() {
@@ -153,16 +154,17 @@ export default function PlatformAnalyticsPage() {
           </p>
         </div>
 
-        <select
+        <Select
+          bare
+          size="small"
           aria-label="Analytics date range"
           value={dateRange}
           onChange={(e) => setDateRange(e.target.value)}
-          className="input input-sm"
         >
           <option value="all">All Time</option>
           <option value="30d">Last 30 Days</option>
           <option value="7d">Last 7 Days</option>
-        </select>
+        </Select>
       </div>
 
       {/* 4 KPI Cards */}
@@ -199,10 +201,10 @@ export default function PlatformAnalyticsPage() {
           <div className="full-width platform-analytics-block">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stats.planDistribution}>
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#94a3b8' }} />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--text-muted)' }} />
+                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--gray-400)' }} />
                 <Tooltip />
-                <Bar dataKey="businesses" name="Businesses" fill="#28a735" radius={[8, 8, 4, 4]} barSize={48} />
+                <Bar dataKey="businesses" name="Businesses" fill="var(--primary)" radius={[8, 8, 4, 4]} barSize={48} />
               </BarChart>
             </ResponsiveContainer>
           </div>

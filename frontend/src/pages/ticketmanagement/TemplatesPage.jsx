@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Mail, MessageCircle } from 'lucide-react'
-import { Button } from '@/components/elements'
+import { Button, Input, Textarea } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addToast } from '@/redux/slices/toastsSlice'
 import {
@@ -8,18 +8,12 @@ import {
   getTicketingTemplateCategories,
   interpolateTicketingTemplate,
 } from '@/utils/entities/templateUtils'
+import { safeRead, safeWrite, STORAGE_KEYS } from '@/store/storageService'
 import { cn } from '@/utils/helpers/cn'
 
-const STORAGE_KEY = 'askeva-ticketing-templates-v1'
+const templatesKey = (companyId) => `${STORAGE_KEYS.TEMPLATES}-${companyId}`
 
-function loadSavedTemplates(companyId) {
-  try {
-    const raw = localStorage.getItem(`${STORAGE_KEY}-${companyId}`)
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
-}
+const loadSavedTemplates = (companyId) => safeRead(templatesKey(companyId), {})
 
 export default function TemplatesPage() {
   const dispatch = useDispatch()
@@ -87,11 +81,7 @@ export default function TemplatesPage() {
       [templateId]: draft,
     }
     setSavedMap(next)
-    try {
-      localStorage.setItem(`${STORAGE_KEY}-${companyId}`, JSON.stringify(next))
-    } catch {
-      // ignore
-    }
+    safeWrite(templatesKey(companyId), next)
     dispatch(addToast({
       title: 'Template saved',
       message: `${activeCategory.label} — ${activeSub.label} updated.`,
@@ -103,11 +93,7 @@ export default function TemplatesPage() {
     const next = { ...savedMap }
     delete next[templateId]
     setSavedMap(next)
-    try {
-      localStorage.setItem(`${STORAGE_KEY}-${companyId}`, JSON.stringify(next))
-    } catch {
-      // ignore
-    }
+    safeWrite(templatesKey(companyId), next)
     setDraft({
       emailSubject: activeSub.emailSubject,
       emailBody: activeSub.emailBody,
@@ -149,9 +135,9 @@ export default function TemplatesPage() {
         {/* Category Pills */}
         <div className="row wrap-gap-2">
           {categories.map((cat) => (
-            <button
+            <Button
               key={cat.key}
-              type="button"
+              variant="plain"
               onClick={() => handleSelectCategory(cat)}
               className={cn(
                 'text-small rounded-full text-semibold clickable smooth templates-select-category-button',
@@ -161,16 +147,16 @@ export default function TemplatesPage() {
               )}
             >
               {cat.label}
-            </button>
+            </Button>
           ))}
         </div>
 
         {/* Sub-tab Pills */}
         <div className="row wrap-gap-2 pb-1">
           {activeCategory.subTabs.map((sub) => (
-            <button
+            <Button
               key={sub.key}
-              type="button"
+              variant="plain"
               onClick={() => handleSelectSubTab(sub)}
               className={cn(
                 'text-small rounded-full medium clickable smooth templates-select-sub-tab-button',
@@ -180,7 +166,7 @@ export default function TemplatesPage() {
               )}
             >
               {sub.label}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -198,11 +184,12 @@ export default function TemplatesPage() {
                 <label className="text-11px block text-semibold text-secondary uppercase">
                   <span className="required-mark">*</span> Subject
                 </label>
-                <input
-                  type="text"
+                <Input
+                  bare
+                  size="small"
                   value={draft.emailSubject}
                   onChange={(e) => setDraft((p) => ({ ...p, emailSubject: e.target.value }))}
-                  className="input input-sm full-width"
+                  className="full-width"
                 />
               </div>
 
@@ -210,11 +197,12 @@ export default function TemplatesPage() {
                 <label className="text-11px block text-semibold text-secondary uppercase">
                   <span className="required-mark">*</span> Message
                 </label>
-                <textarea
+                <Textarea
+                  bare
                   rows={10}
                   value={draft.emailBody}
                   onChange={(e) => setDraft((p) => ({ ...p, emailBody: e.target.value }))}
-                  className="input input-sm input-area full-width"
+                  className="full-width"
                 />
               </div>
             </div>
@@ -229,11 +217,12 @@ export default function TemplatesPage() {
                 <label className="text-11px block text-semibold text-secondary uppercase">
                   <span className="required-mark">*</span> Message
                 </label>
-                <textarea
+                <Textarea
+                  bare
                   rows={6}
                   value={draft.whatsappBody}
                   onChange={(e) => setDraft((p) => ({ ...p, whatsappBody: e.target.value }))}
-                  className="input input-sm input-area full-width"
+                  className="full-width"
                 />
               </div>
               <p className="text-11px text-muted">
@@ -255,15 +244,15 @@ export default function TemplatesPage() {
               <div className="text-small bold text-title">Placeholders</div>
               <div className="gap-1-5 wrap flex">
                 {placeholders.map((token) => (
-                  <button
+                  <Button
                     key={token}
-                    type="button"
+                    variant="plain"
                     onClick={() => handleCopyPlaceholder(token)}
                     title="Click to copy placeholder"
                     className="text-11px clickable text-body-2 bg-surface-subtle code-text templates-copy-placeholder-button"
                   >
                     {token}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>

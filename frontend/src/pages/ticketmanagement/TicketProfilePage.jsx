@@ -16,15 +16,16 @@ import {
   ConfirmDialog,
   Dropdown,
   EmptyState,
-  Modal,
   SearchInput,
   Select,
   Skeleton,
+  Table,
 } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { customerApproveReview, deleteTicket } from '@/redux/slices/ticketsSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { exportToCsv, formatDate, formatDateTime } from '@/utils/helpers/formatters'
+import { TicketSummaryModal } from '@/components/modals/ticketmanagement/TicketSummaryModal'
 
 function getCustomerStatusMeta(status) {
   if (status === 'resolved') return { label: 'Review', tone: 'indigo' }
@@ -202,157 +203,149 @@ export default function TicketProfilePage() {
         ) : (
           <div className="rounded-3-border overflow-hidden">
             <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr className="text-11px bold caps on-primary ticket-profile-ticket-id-table-row">
-                    <th className="nowrap data-cell-wide">Ticket ID</th>
-                    <th className="data-cell-wide">Subject</th>
-                    <th className="nowrap data-cell-wide">Department</th>
-                    <th className="nowrap data-cell-wide">Category</th>
-                    <th className="nowrap data-cell-wide">Status</th>
-                    <th className="nowrap data-cell-wide">Created</th>
-                    <th className="text-right nowrap data-cell-wide">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divided-list text-body">
-                  {filteredTickets.map((ticket) => {
-                    const statusMeta = getCustomerStatusMeta(ticket.status)
-                    return (
-                      <tr key={ticket.id} className="hover-bg-surface-muted-70 smooth">
-                        <td className="nowrap p-4x5 valign-middle">
-                          <span className="text-body mono-semibold-primary-dark">
-                            {ticket.id}
-                          </span>
-                        </td>
-
-                        <td className="p-4x5 valign-middle max-w-112">
-                          <div className="ellipsis text-semibold text-strong-2">
-                            {ticket.title}
-                          </div>
-                          {ticket.subject && ticket.subject !== ticket.title && (
-                            <div className="clip-muted text-small mt-0-5">
-                              {ticket.subject}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="text-small nowrap medium p-4x5 text-body-2 ticket-profile-department-table-cell">
-                          {ticket.department || '—'}
-                        </td>
-
-                        <td className="nowrap p-4x5 valign-middle">
-                          <Badge tone="slate">{ticket.category || 'Support'}</Badge>
-                        </td>
-
-                        <td className="nowrap p-4x5 valign-middle">
-                          <Badge tone={statusMeta.tone} dot>
-                            {statusMeta.label}
-                          </Badge>
-                        </td>
-
-                        <td className="text-small nowrap text-secondary p-4x5 valign-middle">
-                          {formatDate(ticket.createdAt)}
-                        </td>
-
-                        <td className="text-right nowrap p-4x5 valign-middle">
-                          <div className="justify-end inline-flex">
-                            <Dropdown
-                              align="right"
-                              trigger={
-                                <button
-                                  type="button"
-                                  aria-label={`Actions for ${ticket.id}`}
-                                  title="Ticket actions"
-                                  className="inline-row hover-bg-primary-100 size-8 clickable text-primary-dark ticket-profile-button"
-                                >
-                                  <MoreVertical className="icon-md" />
-                                </button>
-                              }
-                              items={[
-                                {
-                                  key: 'details',
-                                  label: 'View Summary',
-                                  icon: <Eye className="icon-sm" />,
-                                  onClick: () => setViewTicket(ticket),
-                                },
-                                ...(ticket.status === 'resolved'
-                                  ? [
-                                      {
-                                        key: 'approve',
-                                        label: 'Approve Fix',
-                                        icon: <CheckCircle2 className="icon-sm" />,
-                                        onClick: () => dispatch(customerApproveReview(ticket.id, currentUser)),
-                                      },
-                                    ]
-                                  : []),
-                                {
-                                  key: 'copy',
-                                  label: 'Copy Ticket ID',
-                                  icon: <Copy className="icon-sm" />,
-                                  onClick: () => {
-                                    navigator.clipboard?.writeText(ticket.id)
-                                    dispatch(addToast({
-                                      title: 'Ticket ID copied',
-                                      message: ticket.id,
-                                      type: 'info',
-                                    }))
+              <Table
+                columns={[
+                  {
+                    key: 'ticket_id',
+                    label: 'Ticket ID',
+                    headerClassName: 'nowrap data-cell-wide',
+                    className: 'nowrap p-4x5 valign-middle',
+                    render: (ticket) => (
+                      <span className="text-body mono-semibold-primary-dark">
+                        {ticket.id}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'subject',
+                    label: 'Subject',
+                    headerClassName: 'data-cell-wide',
+                    className: 'p-4x5 valign-middle max-w-112',
+                    render: (ticket) => (
+                      <><div className="ellipsis text-semibold text-strong-2">
+                        {ticket.title}
+                      </div>
+                      {ticket.subject && ticket.subject !== ticket.title && (
+                        <div className="clip-muted text-small mt-0-5">
+                          {ticket.subject}
+                        </div>
+                      )}</>
+                    ),
+                  },
+                  {
+                    key: 'department',
+                    label: 'Department',
+                    headerClassName: 'nowrap data-cell-wide',
+                    className: 'text-small nowrap medium p-4x5 text-body-2 ticket-profile-department-table-cell',
+                    render: (ticket) => ticket.department || '—',
+                  },
+                  {
+                    key: 'category',
+                    label: 'Category',
+                    headerClassName: 'nowrap data-cell-wide',
+                    className: 'nowrap p-4x5 valign-middle',
+                    render: (ticket) => <Badge tone="slate">{ticket.category || 'Support'}</Badge>,
+                  },
+                  {
+                    key: 'status',
+                    label: 'Status',
+                    headerClassName: 'nowrap data-cell-wide',
+                    className: 'nowrap p-4x5 valign-middle',
+                    render: (ticket) => {
+                      const statusMeta = getCustomerStatusMeta(ticket.status)
+                      return (
+                        <Badge tone={statusMeta.tone} dot>
+                        {statusMeta.label}
+                      </Badge>
+                      )
+                    },
+                  },
+                  {
+                    key: 'created',
+                    label: 'Created',
+                    headerClassName: 'nowrap data-cell-wide',
+                    className: 'text-small nowrap text-secondary p-4x5 valign-middle',
+                    render: (ticket) => formatDate(ticket.createdAt),
+                  },
+                  {
+                    key: 'action',
+                    label: 'Action',
+                    headerClassName: 'text-right nowrap data-cell-wide',
+                    className: 'text-right nowrap p-4x5 valign-middle',
+                    render: (ticket) => (
+                      <div className="justify-end inline-flex">
+                        <Dropdown
+                          align="right"
+                          trigger={
+                            <Button
+                              variant="plain"
+                              aria-label={`Actions for ${ticket.id}`}
+                              title="Ticket actions"
+                              className="inline-row hover-bg-primary-100 size-8 clickable text-primary-dark ticket-profile-button"
+                            >
+                              <MoreVertical className="icon-md" />
+                            </Button>
+                          }
+                          items={[
+                            {
+                              key: 'details',
+                              label: 'View Summary',
+                              icon: <Eye className="icon-sm" />,
+                              onClick: () => setViewTicket(ticket),
+                            },
+                            ...(ticket.status === 'resolved'
+                              ? [
+                                  {
+                                    key: 'approve',
+                                    label: 'Approve Fix',
+                                    icon: <CheckCircle2 className="icon-sm" />,
+                                    onClick: () => dispatch(customerApproveReview(ticket.id, currentUser)),
                                   },
-                                },
-                                { divider: true },
-                                {
-                                  key: 'delete',
-                                  label: 'Delete Ticket',
-                                  icon: <Trash2 className="icon-sm" />,
-                                  danger: true,
-                                  onClick: () => setConfirmDeleteTicket(ticket),
-                                },
-                              ]}
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+                                ]
+                              : []),
+                            {
+                              key: 'copy',
+                              label: 'Copy Ticket ID',
+                              icon: <Copy className="icon-sm" />,
+                              onClick: () => {
+                                navigator.clipboard?.writeText(ticket.id)
+                                dispatch(addToast({
+                                  title: 'Ticket ID copied',
+                                  message: ticket.id,
+                                  type: 'info',
+                                }))
+                              },
+                            },
+                            { divider: true },
+                            {
+                              key: 'delete',
+                              label: 'Delete Ticket',
+                              icon: <Trash2 className="icon-sm" />,
+                              danger: true,
+                              onClick: () => setConfirmDeleteTicket(ticket),
+                            },
+                          ]}
+                        />
+                      </div>
+                    ),
+                  },
+                ]}
+                data={filteredTickets}
+                rowKey="id"
+                headerRowClassName="text-11px bold caps on-primary ticket-profile-ticket-id-table-row"
+                className="text-body"
+              />
             </div>
           </div>
         )}
       </div>
 
       {/* Lightweight Summary Modal (stays in Ticket Profile) */}
-      <Modal
-        open={Boolean(viewTicket)}
-        onClose={() => setViewTicket(null)}
-        title={viewTicket ? `${viewTicket.id} — Ticket Summary` : 'Ticket Summary'}
-        size="md"
-        footer={
-          <Button variant="secondary" onClick={() => setViewTicket(null)}>
-            Close
-          </Button>
-        }
-      >
-        {viewTicket && (
-          <div className="stack-sm text-body">
-            <div className="row wrap-gap-2">
-              <Badge tone={getCustomerStatusMeta(viewTicket.status).tone} dot>
-                {getCustomerStatusMeta(viewTicket.status).label}
-              </Badge>
-              {viewTicket.department && <Badge tone="slate">{viewTicket.department}</Badge>}
-              {viewTicket.category && <Badge tone="slate">{viewTicket.category}</Badge>}
-            </div>
-            <div className="text-semibold text-strong-2">{viewTicket.title}</div>
-            <div className="text-small text-muted">
-              Created {formatDateTime(viewTicket.createdAt)}
-            </div>
-            {viewTicket.description && (
-              <p className="text-small-leading-1-625 rounded-2-border bg-surface-muted-body pre-line p-3">
-                {viewTicket.description}
-              </p>
-            )}
-          </div>
-        )}
-      </Modal>
+      <TicketSummaryModal
+        viewTicket={viewTicket}
+        setViewTicket={setViewTicket}
+        getCustomerStatusMeta={getCustomerStatusMeta}
+      />
 
       <ConfirmDialog
         open={Boolean(confirmDeleteTicket)}

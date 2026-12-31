@@ -23,8 +23,11 @@ import {
   ConfirmDialog,
   Drawer,
   Dropdown,
+  Form,
   Input,
   Modal,
+  Select,
+  Table,
 } from '@/components/elements'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { getTrialStatus } from '@/services/tenantService'
@@ -191,172 +194,194 @@ export default function BusinessOwnersPage({ embedded = false }) {
       <div className="row toolbar-box wrap-gap-2-5">
         <div className="relative-full-width search-box-narrow">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search owner, email..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="all">Status</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
-        </select>
-        <button
-          type="button"
+        </Select>
+        <Button
           onClick={handleExportCsv}
-          className="btn btn-secondary btn-sm push-right"
+          variant="secondary"
+          size="sm"
+          className="push-right"
+          leftIcon={<Download className="icon-sm" />}
         >
-          <Download className="icon-sm" />
           Export
-        </button>
+        </Button>
       </div>
 
       {/* Table */}
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">Business Owner &amp; Organization</th>
-                <th className="data-cell">Plan</th>
-                <th className="data-cell">Plan Start &amp; End Date</th>
-                <th className="data-cell">Team &amp; Module Usage</th>
-                <th className="data-cell">Status</th>
-                <th className="text-right data-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center-muted pt-10-pb-10">
-                    No Business Owners match your filters.
-                  </td>
-                </tr>
-              ) : (
-                paged.map((row) => {
-                  const {
-                    owner,
-                    tenant,
-                    plan,
-                    isPlanActive,
-                    planStartDate,
-                    planEndDate,
-                    agentCount,
-                    managerCount,
-                    maxAgents,
-                    enabledModuleCount,
-                    pendingReq,
-                  } = row
-
+          <Table
+            columns={[
+              {
+                key: 'business_owner_organization',
+                label: <>Business Owner &amp; Organization</>,
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (row) => {
+                  const { owner, tenant } = row
                   return (
-                    <tr key={owner.id} className="hover-bg-surface-muted-70 smooth">
-                      <td className="data-cell">
-                        <div className="row gap-2-5">
-                          <Avatar name={owner.name} size="sm" />
-                          <div>
-                            <div className="card-title-soft">{owner.name}</div>
-                            <div className="text-muted">{owner.email}</div>
-                            <div className="text-11px mt-0-5 text-semibold text-primary-dark">
-                              {tenant?.name || '—'}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="nowrap data-cell">
-                        <Badge tone="emerald">{plan?.name || tenant?.plan || 'Growth'}</Badge>
-                      </td>
-                      <td className="stack-0-5 nowrap data-cell-secondary">
-                        <div>Start: {formatDate(planStartDate)}</div>
-                        <div>End: {formatDate(planEndDate)}</div>
-                      </td>
-                      <td className="nowrap data-cell">
-                        <div className="medium text-title">
-                          Agents: {agentCount}/{maxAgents} · {managerCount} Mgr
-                        </div>
-                        <div className="text-muted">
-                          {enabledModuleCount} modules enabled
-                        </div>
-                      </td>
-                      <td className="nowrap data-cell">
-                        <Badge tone={isPlanActive ? 'emerald' : 'slate'}>
-                          {isPlanActive ? 'Active' : 'Inactive'}
-                        </Badge>
-                        {pendingReq && (
-                          <div className="text-10px text-semibold mt-1 text-warning-700">
-                            Plan request pending
-                          </div>
-                        )}
-                      </td>
-                      <td className="text-right nowrap data-cell">
-                        <Dropdown
-                          trigger={
-                            <button
-                              type="button"
-                              aria-label={`Actions for ${owner.name}`}
-                              className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
-                            >
-                              <MoreVertical className="icon-md" />
-                            </button>
-                          }
-                          items={[
-                            {
-                              label: 'View Profile',
-                              icon: <Eye className="icon-md" />,
-                              onClick: () => setDrawerState({ row, tab: 'profile' }),
-                            },
-                            {
-                              label: 'Edit Profile',
-                              icon: <Edit3 className="icon-md" />,
-                              onClick: () => setEditTarget({ ...owner }),
-                            },
-                            {
-                              label: 'Change Plan',
-                              icon: <CreditCard className="icon-md" />,
-                              onClick: () => {
-                                setNextPlanId(tenant?.planId || plans[1]?.id || '')
-                                setChangePlanRow(row)
-                              },
-                            },
-                            { divider: true },
-                            {
-                              label: owner.status === 'active' ? 'Suspend Account' : 'Reactivate Account',
-                              icon:
-                                owner.status === 'active' ? (
-                                  <Ban className="icon-md" />
-                                ) : (
-                                  <CheckCircle2 className="icon-md" />
-                                ),
-                              danger: owner.status === 'active',
-                              onClick: () => setConfirmToggle(owner),
-                            },
-                            {
-                              label: 'Delete Account',
-                              icon: <Ban className="icon-md" />,
-                              danger: true,
-                              onClick: () => setConfirmDelete(row),
-                            },
-                          ]}
-                        />
-                      </td>
-                    </tr>
+                    <div className="row gap-2-5">
+                    <Avatar name={owner.name} size="sm" />
+                    <div>
+                      <div className="card-title-soft">{owner.name}</div>
+                      <div className="text-muted">{owner.email}</div>
+                      <div className="text-11px mt-0-5 text-semibold text-primary-dark">
+                        {tenant?.name || '—'}
+                      </div>
+                    </div>
+                  </div>
                   )
-                })
-              )}
-            </tbody>
-          </table>
+                },
+              },
+              {
+                key: 'plan',
+                label: 'Plan',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (row) => {
+                  const { tenant, plan } = row
+                  return <Badge tone="emerald">{plan?.name || tenant?.plan || 'Growth'}</Badge>
+                },
+              },
+              {
+                key: 'plan_start_end',
+                label: <>Plan Start &amp; End Date</>,
+                headerClassName: 'data-cell',
+                className: 'stack-0-5 nowrap data-cell-secondary',
+                render: (row) => {
+                  const { planStartDate, planEndDate } = row
+                  return (
+                    <><div>Start: {formatDate(planStartDate)}</div>
+                  <div>End: {formatDate(planEndDate)}</div></>
+                  )
+                },
+              },
+              {
+                key: 'team_module_usage',
+                label: <>Team &amp; Module Usage</>,
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (row) => {
+                  const { agentCount, managerCount, maxAgents, enabledModuleCount } = row
+                  return (
+                    <><div className="medium text-title">
+                    Agents: {agentCount}/{maxAgents} · {managerCount} Mgr
+                  </div>
+                  <div className="text-muted">
+                    {enabledModuleCount} modules enabled
+                  </div></>
+                  )
+                },
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (row) => {
+                  const { isPlanActive, pendingReq } = row
+                  return (
+                    <><Badge tone={isPlanActive ? 'emerald' : 'slate'}>
+                    {isPlanActive ? 'Active' : 'Inactive'}
+                  </Badge>
+                  {pendingReq && (
+                    <div className="text-10px text-semibold mt-1 text-warning-700">
+                      Plan request pending
+                    </div>
+                  )}</>
+                  )
+                },
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right nowrap data-cell',
+                render: (row) => {
+                  const { owner, tenant } = row
+                  return (
+                    <Dropdown
+                    trigger={
+                      <Button
+                        variant="plain"
+                        aria-label={`Actions for ${owner.name}`}
+                        className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
+                      >
+                        <MoreVertical className="icon-md" />
+                      </Button>
+                    }
+                    items={[
+                      {
+                        label: 'View Profile',
+                        icon: <Eye className="icon-md" />,
+                        onClick: () => setDrawerState({ row, tab: 'profile' }),
+                      },
+                      {
+                        label: 'Edit Profile',
+                        icon: <Edit3 className="icon-md" />,
+                        onClick: () => setEditTarget({ ...owner }),
+                      },
+                      {
+                        label: 'Change Plan',
+                        icon: <CreditCard className="icon-md" />,
+                        onClick: () => {
+                          setNextPlanId(tenant?.planId || plans[1]?.id || '')
+                          setChangePlanRow(row)
+                        },
+                      },
+                      { divider: true },
+                      {
+                        label: owner.status === 'active' ? 'Suspend Account' : 'Reactivate Account',
+                        icon:
+                          owner.status === 'active' ? (
+                            <Ban className="icon-md" />
+                          ) : (
+                            <CheckCircle2 className="icon-md" />
+                          ),
+                        danger: owner.status === 'active',
+                        onClick: () => setConfirmToggle(owner),
+                      },
+                      {
+                        label: 'Delete Account',
+                        icon: <Ban className="icon-md" />,
+                        danger: true,
+                        onClick: () => setConfirmDelete(row),
+                      },
+                    ]}
+                  />
+                  )
+                },
+              },
+            ]}
+            data={paged}
+            rowKey="id"
+            emptyText="No Business Owners match your filters."
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
 
         {/* Pagination */}
@@ -412,9 +437,9 @@ export default function BusinessOwnersPage({ embedded = false }) {
                   ['payments', 'Payments'],
                   ['invoices', 'Invoices'],
                 ].map(([key, label]) => (
-                  <button
+                  <Button
                     key={key}
-                    type="button"
+                    variant="plain"
                     onClick={() => setDrawerState({ row, tab: key })}
                     className={`manage-admins-drawer-state-button ${
                       tab === key
@@ -423,7 +448,7 @@ export default function BusinessOwnersPage({ embedded = false }) {
                     }`}
                   >
                     {label}
-                  </button>
+                  </Button>
                 ))}
               </div>
 
@@ -509,7 +534,7 @@ export default function BusinessOwnersPage({ embedded = false }) {
         title="Edit Business Owner Details"
       >
         {editTarget && (
-          <form onSubmit={handleSaveEdit} className="stack-md">
+          <Form onSubmit={handleSaveEdit} className="stack-md">
             <Input
               label="Full Name"
               value={editTarget.name}
@@ -529,7 +554,7 @@ export default function BusinessOwnersPage({ embedded = false }) {
                 Save Changes
               </Button>
             </div>
-          </form>
+          </Form>
         )}
       </Modal>
 
@@ -582,7 +607,7 @@ export default function BusinessOwnersPage({ embedded = false }) {
         title={`Change Plan — ${changePlanRow?.tenant?.name || changePlanRow?.owner?.name || ''}`}
       >
         {changePlanRow && (
-          <form
+          <Form
             onSubmit={(e) => {
               e.preventDefault()
               if (changePlanRow.tenant?.id && nextPlanId) {
@@ -594,17 +619,18 @@ export default function BusinessOwnersPage({ embedded = false }) {
           >
             <div>
               <label className="text-small block text-semibold text-body-2 mb-1">Select Plan</label>
-              <select
+              <Select
+                bare
                 value={nextPlanId}
                 onChange={(e) => setNextPlanId(e.target.value)}
-                className="input full-width"
+                className="full-width"
               >
                 {plans.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} — ₹{p.monthlyPrice}/mo
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="justify-end flex-gap-2">
               <Button variant="secondary" type="button" onClick={() => setChangePlanRow(null)}>
@@ -614,7 +640,7 @@ export default function BusinessOwnersPage({ embedded = false }) {
                 Update Plan
               </Button>
             </div>
-          </form>
+          </Form>
         )}
       </Modal>
 

@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Clock,
   FileText,
-  Headphones,
   LifeBuoy,
   MapPin,
   MessageCircle,
@@ -22,7 +21,6 @@ import {
   Search,
   Send,
   ShieldCheck,
-  Sparkles,
   Star,
   Ticket,
   Trash2,
@@ -31,7 +29,18 @@ import {
   Zap,
 } from 'lucide-react'
 import { images } from '@/assets/assets'
-import { Badge, Button, ConfirmDialog, Modal, PriorityBadge, StatusBadge } from '@/components/elements'
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  FilePicker,
+  Form,
+  Input,
+  PriorityBadge,
+  Select,
+  StatusBadge,
+  Textarea,
+} from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { logout } from '@/redux/slices/authSlice'
 import {
@@ -40,9 +49,7 @@ import {
   customerApproveReview,
   deleteTicket,
   reopenTicket,
-  requestOrCancelTicket,
   submitFeedback,
-  updateTicket,
 } from '@/redux/slices/ticketsSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { isAgentRole, normalizeRole, ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
@@ -54,6 +61,12 @@ import {
   getSupportTopics,
   getTicketProcessSteps,
 } from '@/utils/entities/portalUtils'
+import { PortalRaiseTicketModal } from '@/components/modals/support/PortalRaiseTicketModal'
+import { PortalTicketDetailsModal } from '@/components/modals/support/PortalTicketDetailsModal'
+import { PortalReopenModal } from '@/components/modals/support/PortalReopenModal'
+import { PortalFeedbackModal } from '@/components/modals/support/PortalFeedbackModal'
+import { PortalEditTicketModal } from '@/components/modals/support/PortalEditTicketModal'
+import { PortalCancelTicketModal } from '@/components/modals/support/PortalCancelTicketModal'
 
 // Company settings are not connected to the public portal yet, so its defaults always apply.
 const activeCompanySettings = {}
@@ -83,16 +96,6 @@ function getInitials(name = 'A') {
     .slice(0, 2)
     .map((p) => p[0].toUpperCase())
     .join('')
-}
-
-function formatShortDate(iso) {
-  if (!iso) return ''
-  return new Date(iso).toLocaleDateString('en-IN', {
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  })
 }
 
 function formatShortDateTime(iso) {
@@ -570,8 +573,8 @@ export default function PublicSupportPortalPage() {
       >
         <div className="row between gap-4 push-right-mr-auto h-100 public-support-portal-display-name-bar">
           <div className="row-lg-shrink">
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => navigate('/portal')}
               className="row clickable keep-size gap-2-5"
             >
@@ -590,7 +593,7 @@ export default function PublicSupportPortalPage() {
                   {portalBranding.tagline || 'Ticketing Cloud'}
                 </div>
               </div>
-            </button>
+            </Button>
             <span className="is-hidden text-pale dot-separator-wide">/</span>
             <span className="card-title-soft ellipsis">
               {activeCompany.name}
@@ -598,8 +601,8 @@ export default function PublicSupportPortalPage() {
           </div>
 
           <div className="row no-shrink-gap-2">
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => {
                 resetWhatsApp()
                 setWaOpen(true)
@@ -609,33 +612,33 @@ export default function PublicSupportPortalPage() {
               <MessageCircle className="icon-sm" />
               <span className="is-hidden public-support-portal-raise-via-whats-label">Raise via WhatsApp</span>
               <span className="public-support-portal-whats-app-label">WhatsApp</span>
-            </button>
+            </Button>
 
             {!isMyTicketsView && (
-              <button
-                type="button"
+              <Button
                 onClick={() => navigate('/portal/tickets')}
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Ticket className="icon-sm" />}
               >
-                <Ticket className="icon-sm" />
-                <span>My Tickets</span>
-              </button>
+                My Tickets
+              </Button>
             )}
 
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 if (currentUser) {
                   dispatch(logout())
                 }
                 navigate('/login')
               }}
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
             >
               <span className="is-hidden public-support-portal-sign-out-label">
                 {currentUser ? 'Sign out' : 'Sign In'}
               </span>
-            </button>
+            </Button>
           </div>
         </div>
       </header>
@@ -653,14 +656,14 @@ export default function PublicSupportPortalPage() {
                 no login required.
               </p>
             </div>
-            <button
-              type="button"
+            <Button
               onClick={() => openRaiseModal()}
-              className="btn btn-primary btn-md keep-size"
+              variant="primary"
+              className="keep-size"
+              leftIcon={<Plus className="icon-md" />}
             >
-              <Plus className="icon-md" />
-              <span>Raise New Ticket</span>
-            </button>
+              Raise New Ticket
+            </Button>
           </div>
 
           {/* Automatic Pending Feedback Banner (Website) */}
@@ -680,13 +683,13 @@ export default function PublicSupportPortalPage() {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={() => setFeedbackTicketId(pendingFeedbackTickets[0].id)}
                 className="text-small bold no-shrink-rounded-3 clickable p-2x4 public-support-portal-feedback-ticket-id-button"
               >
                 Rate Now
-              </button>
+              </Button>
             </div>
           )}
 
@@ -697,20 +700,23 @@ export default function PublicSupportPortalPage() {
                 Filter by Date
               </label>
               <div className="row gap-2">
-                <input
+                <Input
+                  bare
+                  size="small"
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="input input-sm fill-space"
+                  className="fill-space"
                 />
                 {selectedDate && (
-                  <button
-                    type="button"
+                  <Button
                     onClick={() => setSelectedDate('')}
-                    className="btn btn-secondary btn-sm keep-size"
+                    variant="secondary"
+                    size="sm"
+                    className="keep-size"
                   >
                     Clear
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -719,12 +725,13 @@ export default function PublicSupportPortalPage() {
               <label className="text-small block text-semibold text-body-2 mb-1">
                 Lookup by Ticket Reference
               </label>
-              <input
-                type="text"
+              <Input
+                bare
+                size="small"
                 value={lookupId}
                 onChange={(e) => setLookupId(e.target.value)}
                 placeholder="e.g., ASK-101"
-                className="input input-sm full-width"
+                className="full-width"
               />
             </div>
           </div>
@@ -780,17 +787,16 @@ export default function PublicSupportPortalPage() {
                     </div>
 
                     <div className="row wrap-gap-2 border-top-light mt-2-5 public-support-portal-track-reply-row">
-                      <button
-                        type="button"
+                      <Button
                         onClick={() => setDetailTicketId(t.id)}
-                        className="btn btn-secondary btn-sm"
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Ticket className="icon-sm text-muted" />}
                       >
-                        <Ticket className="icon-sm text-muted" />
-                        <span>Track &amp; Reply</span>
-                      </button>
+                        Track & Reply
+                      </Button>
 
-                      <button
-                        type="button"
+                      <Button
                         onClick={() =>
                           setEditTicketTarget({
                             id: t.id,
@@ -802,11 +808,12 @@ export default function PublicSupportPortalPage() {
                         }
                         title="Edit Ticket"
                         aria-label={`Edit ${t.id}`}
-                        className="btn btn-secondary btn-sm"
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Pencil className="icon-sm" />}
                       >
-                        <Pencil className="icon-sm" />
-                        <span>Edit</span>
-                      </button>
+                        Edit
+                      </Button>
 
                       {cancellationPolicies.allowCustomerCancellation !== false &&
                         t.status !== 'cancelled' &&
@@ -816,8 +823,8 @@ export default function PublicSupportPortalPage() {
                           'in_progress',
                           'on_hold',
                         ]).includes(t.status) && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="plain"
                             onClick={() => {
                               setCancelReason('')
                               setCancelRemarks('')
@@ -826,11 +833,11 @@ export default function PublicSupportPortalPage() {
                             className="public-support-portal-cancel-ticket-button"
                           >
                             <span>Cancel Ticket</span>
-                          </button>
+                          </Button>
                         )}
 
-                      <button
-                        type="button"
+                      <Button
+                        variant="plain"
                         onClick={() => setConfirmDeleteTicket(t)}
                         title="Delete Ticket"
                         aria-label={`Delete ${t.id}`}
@@ -838,24 +845,24 @@ export default function PublicSupportPortalPage() {
                       >
                         <Trash2 className="icon-sm" />
                         <span>Delete</span>
-                      </button>
+                      </Button>
 
                       {isResolved && (
                         <>
-                          <button
-                            type="button"
+                          <Button
                             onClick={() => {
                               const actor = companyCustomers.find((c) => c.id === t.customerId)
                               dispatch(customerApproveReview(t.id, actor))
                               setFeedbackTicketId(t.id)
                             }}
-                            className="btn btn-primary btn-sm"
+                            variant="primary"
+                            size="sm"
+                            leftIcon={<CheckCircle2 className="icon-sm" />}
                           >
-                            <CheckCircle2 className="icon-sm" />
-                            <span>Approve Fix</span>
-                          </button>
-                          <button
-                            type="button"
+                            Approve Fix
+                          </Button>
+                          <Button
+                            variant="plain"
                             onClick={() => {
                               setDetailTicketId(t.id)
                               setReopenModalTicketId(t.id)
@@ -864,7 +871,7 @@ export default function PublicSupportPortalPage() {
                           >
                             <RotateCcw className="icon-sm" />
                             <span>Reopen</span>
-                          </button>
+                          </Button>
                         </>
                       )}
 
@@ -876,14 +883,14 @@ export default function PublicSupportPortalPage() {
                       )}
 
                       {isClosed && !rating && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="plain"
                           onClick={() => setFeedbackTicketId(t.id)}
                           className="inline-row text-small gap-1-5 text-semibold clickable public-support-portal-feedback-ticket-id-button-2"
                         >
                           <Star className="icon-sm" />
                           <span>Rate Experience</span>
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </motion.div>
@@ -941,16 +948,15 @@ export default function PublicSupportPortalPage() {
                 </div>
 
                 <div className="row gap-3 wrap pt-2">
-                  <button
-                    type="button"
+                  <Button
                     onClick={() => openRaiseModal()}
-                    className="btn btn-primary btn-md"
+                    variant="primary"
+                    leftIcon={<Ticket className="icon-md" />}
                   >
-                    <Ticket className="icon-md" />
-                    <span>Raise Ticket</span>
-                  </button>
-                  <button
-                    type="button"
+                    Raise Ticket
+                  </Button>
+                  <Button
+                    variant="plain"
                     onClick={() =>
                       document
                         .getElementById('support-topics-section')
@@ -960,9 +966,9 @@ export default function PublicSupportPortalPage() {
                   >
                     <LifeBuoy className="icon-md" />
                     <span>Find a topic</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="plain"
                     onClick={() => {
                       resetWhatsApp()
                       setWaOpen(true)
@@ -971,7 +977,7 @@ export default function PublicSupportPortalPage() {
                   >
                     <MessageCircle className="icon-md" />
                     <span>WhatsApp</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -996,14 +1002,14 @@ export default function PublicSupportPortalPage() {
                       { label: 'Bug Report', category: 'Bug', priority: 'high' },
                       { label: 'How-To Query', category: 'Query', priority: 'medium' },
                     ].map((chip) => (
-                      <button
+                      <Button
                         key={chip.label}
-                        type="button"
+                        variant="plain"
                         onClick={() => openRaiseModal(chip)}
                         className="text-11px text-semibold clickable smooth rounded-2 public-support-portal-open-raise-modal-button-3"
                       >
                         {chip.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
 
@@ -1043,13 +1049,13 @@ export default function PublicSupportPortalPage() {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={() => setFeedbackTicketId(pendingFeedbackTickets[0].id)}
                 className="text-small bold no-shrink-rounded-3 clickable p-2x4 public-support-portal-feedback-ticket-id-button"
               >
                 Rate Now
-              </button>
+              </Button>
             </div>
           )}
 
@@ -1063,9 +1069,9 @@ export default function PublicSupportPortalPage() {
                 {CATEGORIES.map((cat) => {
                   const active = selectedCategory === cat.key
                   return (
-                    <button
+                    <Button
                       key={cat.key}
-                      type="button"
+                      variant="plain"
                       onClick={() => setSelectedCategory(cat.key)}
                       className={cn(
                         'row text-small between text-semibold full-width public-support-portal-selected-category-button',
@@ -1083,7 +1089,7 @@ export default function PublicSupportPortalPage() {
                       >
                         {categoryCounts[cat.key] || 0}
                       </span>
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -1094,9 +1100,9 @@ export default function PublicSupportPortalPage() {
                 </div>
                 <div className="p-1 rounded-3 bg-surface-subtle grid-cols-3 gap-1">
                   {['All', 'Portal', 'WhatsApp'].map((mode) => (
-                    <button
+                    <Button
                       key={mode}
-                      type="button"
+                      variant="plain"
                       onClick={() => setSelectedChannel(mode)}
                       className={cn(
                         'text-11px text-semibold clickable smooth rounded-2 public-support-portal-selected-channel-button',
@@ -1106,7 +1112,7 @@ export default function PublicSupportPortalPage() {
                       )}
                     >
                       {mode}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -1139,12 +1145,13 @@ export default function PublicSupportPortalPage() {
                   </div>
                   <div className="relative-full-width search-box-narrow">
                     <Search className="icon-sm text-faint absolute-left-3 top-2-5" />
-                    <input
-                      type="text"
+                    <Input
+                      bare
+                      size="small"
                       value={topicSearch}
                       onChange={(e) => setTopicSearch(e.target.value)}
                       placeholder="Search topics..."
-                      className="input input-sm full-width-pl-8"
+                      className="full-width-pl-8"
                     />
                   </div>
                 </div>
@@ -1164,8 +1171,7 @@ export default function PublicSupportPortalPage() {
 
                       <div className="row between no-shrink-gap-2 public-support-portal-sla-label-bar">
                         <div className="text-body bold text-strong-2">{topic.slaLabel}</div>
-                        <button
-                          type="button"
+                        <Button
                           onClick={() =>
                             openRaiseModal({
                               title: topic.title,
@@ -1174,10 +1180,11 @@ export default function PublicSupportPortalPage() {
                               channel: topic.channel === 'whatsapp' ? 'whatsapp' : 'web',
                             })
                           }
-                          className="btn btn-secondary btn-sm"
+                          variant="secondary"
+                          size="sm"
                         >
                           Raise
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -1247,13 +1254,13 @@ export default function PublicSupportPortalPage() {
                       </div>
                       <div className="row between">
                         <span className="text-small text-semibold text-secondary">{g.meta}</span>
-                        <button
-                          type="button"
+                        <Button
                           onClick={() => navigate('/portal/tickets')}
-                          className="btn btn-secondary btn-sm"
+                          variant="secondary"
+                          size="sm"
                         >
                           View
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -1271,13 +1278,13 @@ export default function PublicSupportPortalPage() {
                       Track your ticket ID or start a WhatsApp support chat instantly.
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => openRaiseModal({ priority: 'critical', category: 'Bug' })}
                     className="text-small bold no-shrink-rounded-3 clickable p-2x4 public-support-portal-open-raise-modal-button-5"
                   >
                     Escalate Now
-                  </button>
+                  </Button>
                 </div>
               </section>
 
@@ -1331,16 +1338,16 @@ export default function PublicSupportPortalPage() {
                 </div>
 
                 <div className="stack-sm-tight">
-                  <button
-                    type="button"
+                  <Button
                     onClick={() => openRaiseModal()}
-                    className="btn btn-primary btn-md full-width"
+                    variant="primary"
+                    className="full-width"
+                    leftIcon={<Ticket className="icon-md" />}
                   >
-                    <Ticket className="icon-md" />
-                    <span>Raise a Ticket</span>
-                  </button>
-                  <button
-                    type="button"
+                    Raise a Ticket
+                  </Button>
+                  <Button
+                    variant="plain"
                     onClick={() => {
                       resetWhatsApp()
                       setWaOpen(true)
@@ -1349,7 +1356,7 @@ export default function PublicSupportPortalPage() {
                   >
                     <MessageCircle className="icon-md" />
                     <span>Raise via WhatsApp</span>
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="text-small-stack-2-5 pt-3-border-top-light text-secondary">
@@ -1412,14 +1419,14 @@ export default function PublicSupportPortalPage() {
               {/* Top Chat Header */}
               <div className="row border-bottom between gap-3 data-cell public-support-portal-whats-app-support-bar">
                 <div className="row gap-2-5 can-shrink">
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => setWaOpen(false)}
                     aria-label="Close WhatsApp assistant"
                     className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle"
                   >
                     <X className="icon-md" />
-                  </button>
+                  </Button>
                   <div className="row rounded-full size-8 keep-size text-primary-dark public-support-portal-icon-box-3">
                     <MessageCircle className="icon-md" />
                   </div>
@@ -1432,14 +1439,14 @@ export default function PublicSupportPortalPage() {
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
+                <Button
                   onClick={resetWhatsApp}
-                  className="btn btn-secondary btn-sm"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<RefreshCw className="icon-xs" />}
                 >
-                  <RefreshCw className="icon-xs" />
                   Restart
-                </button>
+                </Button>
               </div>
 
               {/* Chat History Area */}
@@ -1485,14 +1492,14 @@ export default function PublicSupportPortalPage() {
                           <span>•</span>
                           <StatusBadge status={msg.status} />
                         </div>
-                        <button
-                          type="button"
+                        <Button
+                          variant="plain"
                           onClick={() => setWaFlowView('myTickets')}
                           className="inline-row text-small text-bold-primary-dark hover-underline clickable public-support-portal-wa-flow-view-button"
                         >
                           <span>View My Tickets</span>
                           <ArrowRight className="icon-sm" />
-                        </button>
+                        </Button>
                       </div>
                     )
                   }
@@ -1508,14 +1515,14 @@ export default function PublicSupportPortalPage() {
                           </div>
                         </div>
                         {msg.showOptions && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="plain"
                             onClick={() => setWaFlowView('dashboard')}
                             className="row text-small text-bold-primary-dark gap-1-5 full-width public-support-portal-wa-flow-view-button-2"
                           >
                             <Ticket className="icon-sm" />
                             <span>Raise Ticket Options</span>
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -1539,9 +1546,9 @@ export default function PublicSupportPortalPage() {
                     </p>
                     <div className="row gap-1">
                       {[1, 2, 3, 4, 5].map((n) => (
-                        <button
+                        <Button
                           key={n}
-                          type="button"
+                          variant="plain"
                           onClick={() => setWaFeedbackStars(n)}
                           aria-label={`Rate ${n} stars`}
                           className="clickable p-0-5"
@@ -1554,11 +1561,11 @@ export default function PublicSupportPortalPage() {
                                 : 'text-pale'
                             )}
                           />
-                        </button>
+                        </Button>
                       ))}
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="plain"
                       onClick={() => {
                         const t = pendingFeedbackTickets[0]
                         const cust = companyCustomers.find((c) => c.id === t.customerId) || companyCustomers[0]
@@ -1586,31 +1593,32 @@ export default function PublicSupportPortalPage() {
                       className="text-small pt-2-pb-2 bold full-width clickable public-support-portal-submit-feedback-button"
                     >
                       Submit Feedback
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
 
               {/* Message Composer */}
-              <form
+              <Form
                 onSubmit={handleWaSendMessage}
                 className="row no-shrink-gap-2 p-3-bg-surface border-top"
               >
-                <input
-                  type="text"
+                <Input
+                  bare
                   value={waInput}
                   onChange={(e) => setWaInput(e.target.value)}
                   placeholder="Type a message..."
                   className="text-body rounded-full fill-space text-strong-2 focus-no-outline public-support-portal-type-message-input"
                 />
-                <button
+                <Button
+                  variant="plain"
                   type="submit"
                   className="row rounded-full clickable keep-size hover-bg-primary-dark public-support-portal-send-message-button"
                   aria-label="Send message"
                 >
                   <Send className="icon-md" />
-                </button>
-              </form>
+                </Button>
+              </Form>
 
               {/* LIGHT-THEME WHATSAPP FLOW OVERLAY (White background, Black text) */}
               <AnimatePresence>
@@ -1627,8 +1635,8 @@ export default function PublicSupportPortalPage() {
                       <div className="row between gap-2">
                         <div className="row-lg-shrink">
                           {waFlowView !== 'dashboard' && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="plain"
                               onClick={() =>
                                 setWaFlowView(waFlowView === 'process' ? 'myTickets' : 'dashboard')
                               }
@@ -1636,7 +1644,7 @@ export default function PublicSupportPortalPage() {
                               className="rounded-full p-1 clickable text-strong-2 hover-bg-surface-subtle"
                             >
                               <ArrowLeft className="icon-lg" />
-                            </button>
+                            </Button>
                           )}
                           <h3 className="text-large ellipsis bold text-strong-2 uppercase public-support-portal-ticket-dashboard-heading">
                             {waFlowView === 'dashboard'
@@ -1652,14 +1660,14 @@ export default function PublicSupportPortalPage() {
                           <span className="text-muted p-1">
                             <MoreVertical className="icon-md" />
                           </span>
-                          <button
-                            type="button"
+                          <Button
+                            variant="plain"
                             onClick={() => setWaFlowView('none')}
                             aria-label="Close Ticket Flow"
                             className="rounded-full p-1 clickable text-strong-2 hover-bg-surface-subtle"
                           >
                             <X className="icon-lg" />
-                          </button>
+                          </Button>
                         </div>
                       </div>
 
@@ -1677,8 +1685,8 @@ export default function PublicSupportPortalPage() {
                     {/* Step 1: TICKET DASHBOARD (White bg, Black text) */}
                     {waFlowView === 'dashboard' && (
                       <div className="overflow-y-auto fill-space bg-surface public-support-portal-raise-ticket-block">
-                        <button
-                          type="button"
+                        <Button
+                          variant="plain"
                           onClick={() => {
                             setWaFormDept(adminDepartments[0] || 'OH')
                             setWaFlowView('raise')
@@ -1694,10 +1702,10 @@ export default function PublicSupportPortalPage() {
                             </div>
                           </div>
                           <ChevronRight className="icon-lg text-faint keep-size" />
-                        </button>
+                        </Button>
 
-                        <button
-                          type="button"
+                        <Button
+                          variant="plain"
                           onClick={() => setWaFlowView('myTickets')}
                           className="row between gap-4 full-width clickable public-support-portal-raise-ticket-button"
                         >
@@ -1710,26 +1718,27 @@ export default function PublicSupportPortalPage() {
                             </div>
                           </div>
                           <ChevronRight className="icon-lg text-faint keep-size" />
-                        </button>
+                        </Button>
                       </div>
                     )}
 
                     {/* Step 2: RAISE A TICKET FORM (White bg, Black text, Admin departments only) */}
                     {waFlowView === 'raise' && (
-                      <form
+                      <Form
                         onSubmit={handleWaRaiseSubmit}
                         className="overflow-hidden fill-space stack-column bg-surface"
                       >
                         <div className="stack-md overflow-y-auto grow-p-4">
                           {/* Description */}
                           <div>
-                            <textarea
+                            <Textarea
+                              bare
                               rows={4}
                               maxLength={600}
                               value={waFormDesc}
                               onChange={(e) => setWaFormDesc(e.target.value)}
                               placeholder="Description"
-                              className="input input-area full-width"
+                              className="full-width"
                             />
                             <div className="text-right text-11px text-muted mt-1">
                               {waFormDesc.length} / 600
@@ -1738,12 +1747,12 @@ export default function PublicSupportPortalPage() {
 
                           {/* Subject */}
                           <div>
-                            <input
-                              type="text"
+                            <Input
+                              bare
                               value={waFormSubject}
                               onChange={(e) => setWaFormSubject(e.target.value)}
                               placeholder="Subject"
-                              className="input full-width"
+                              className="full-width"
                             />
                           </div>
 
@@ -1755,18 +1764,16 @@ export default function PublicSupportPortalPage() {
                             <p className="text-small text-muted">
                               Add up to 3 documents. Max file size 10 MB.
                             </p>
-                            <label className="public-support-portal-upload-document-field-label">
-                              <Upload className="icon-md" />
-                              <span>Upload document</span>
-                              <input
-                                type="file"
-                                multiple
-                                accept="image/*,.pdf,.doc,.docx,.txt"
-                                onChange={handleWaDocUpload}
-                                disabled={waFormDocs.length >= 3}
-                                className="is-hidden"
-                              />
-                            </label>
+                            <FilePicker
+                              size="sm"
+                              leftIcon={<Upload className="icon-md" />}
+                              multiple
+                              accept="image/*,.pdf,.doc,.docx,.txt"
+                              onChange={handleWaDocUpload}
+                              disabled={waFormDocs.length >= 3}
+                            >
+                              Upload document
+                            </FilePicker>
                             {waFormDocs.length > 0 && (
                               <div className="flex-gap-2 wrap-pt-1">
                                 {waFormDocs.map((doc, idx) => (
@@ -1776,15 +1783,15 @@ export default function PublicSupportPortalPage() {
                                   >
                                     <FileText className="icon-xs text-00a884" />
                                     <span className="ellipsis public-support-portal-name-label-2">{doc.name}</span>
-                                    <button
-                                      type="button"
+                                    <Button
+                                      variant="plain"
                                       onClick={() =>
                                         setWaFormDocs((prev) => prev.filter((_, i) => i !== idx))
                                       }
                                       className="text-muted hover-danger-600 clickable"
                                     >
                                       <X className="icon-xs" />
-                                    </button>
+                                    </Button>
                                   </span>
                                 ))}
                               </div>
@@ -1796,46 +1803,48 @@ export default function PublicSupportPortalPage() {
                             <label className="text-small block text-semibold text-body-2 mb-1">
                               Department
                             </label>
-                            <select
+                            <Select
+                              bare
                               value={waFormDept || adminDepartments[0] || ''}
                               onChange={(e) => setWaFormDept(e.target.value)}
                               aria-label="Department"
-                              className="input full-width"
+                              className="full-width"
                             >
                               {adminDepartments.map((dept) => (
                                 <option key={dept} value={dept}>
                                   {dept}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           </div>
 
                           {/* Test field */}
                           <div>
-                            <input
-                              type="text"
+                            <Input
+                              bare
                               value={waFormTestField}
                               onChange={(e) => setWaFormTestField(e.target.value)}
                               placeholder="Test field"
-                              className="input full-width"
+                              className="full-width"
                             />
                             <div className="text-11px text-muted mt-1 pl-1-pr-1">Test field</div>
                           </div>
 
                           {/* dept (Optional) */}
                           <div>
-                            <input
-                              type="text"
+                            <Input
+                              bare
                               value={waFormOptDept}
                               onChange={(e) => setWaFormOptDept(e.target.value)}
                               placeholder="dept (Optional)"
-                              className="input full-width"
+                              className="full-width"
                             />
                           </div>
                         </div>
 
                         <div className="p-4 keep-size bg-surface border-top">
-                          <button
+                          <Button
+                            variant="plain"
                             type="submit"
                             disabled={!waFormDesc.trim() || !waFormSubject.trim()}
                             className={cn(
@@ -1846,9 +1855,9 @@ export default function PublicSupportPortalPage() {
                             )}
                           >
                             Submit
-                          </button>
+                          </Button>
                         </div>
-                      </form>
+                      </Form>
                     )}
 
                     {/* Step 3: VIEW MY TICKETS (Numbers at top, NO status filter pills) */}
@@ -1895,9 +1904,9 @@ export default function PublicSupportPortalPage() {
                             .slice()
                             .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
                             .map((t) => (
-                              <button
+                              <Button
                                 key={t.id}
-                                type="button"
+                                variant="plain"
                                 onClick={() => {
                                   setWaSelectedTicketId(t.id)
                                   setWaFlowView('process')
@@ -1917,7 +1926,7 @@ export default function PublicSupportPortalPage() {
                                   {t.department || t.category || 'Support'} •{' '}
                                   <span className="capitalize">{t.source || 'web'}</span>
                                 </div>
-                              </button>
+                              </Button>
                             ))}
 
                           {companyTickets.length === 0 && (
@@ -2018,9 +2027,9 @@ export default function PublicSupportPortalPage() {
                               </div>
                               <div className="row gap-1">
                                 {[1, 2, 3, 4, 5].map((n) => (
-                                  <button
+                                  <Button
                                     key={n}
-                                    type="button"
+                                    variant="plain"
                                     onClick={() => setWaFeedbackStars(n)}
                                     className="clickable"
                                   >
@@ -2032,11 +2041,11 @@ export default function PublicSupportPortalPage() {
                                           : 'text-pale'
                                       )}
                                     />
-                                  </button>
+                                  </Button>
                                 ))}
                               </div>
-                              <button
-                                type="button"
+                              <Button
+                                variant="plain"
                                 onClick={() => {
                                   const cust = companyCustomers.find((c) => c.id === t.customerId) || companyCustomers[0]
                                   dispatch(submitFeedback(t.id, {
@@ -2048,7 +2057,7 @@ export default function PublicSupportPortalPage() {
                                 className="text-small pt-2-pb-2 bold full-width clickable public-support-portal-submit-rating-button"
                               >
                                 Submit Rating
-                              </button>
+                              </Button>
                             </div>
                           )}
                         </div>
@@ -2063,561 +2072,84 @@ export default function PublicSupportPortalPage() {
       </AnimatePresence>
 
       {/* RAISE TICKET MODAL */}
-      <Modal
-        open={raiseModalOpen}
-        onClose={() => setRaiseModalOpen(false)}
-        title={createdTicketId ? 'Ticket Raised Successfully' : 'Raise a Support Ticket'}
-        description={
-          createdTicketId
-            ? 'Save your reference ID to track live status anytime — no login needed.'
-            : `Create a support request for ${activeCompany.name}.`
-        }
-        size="md"
-      >
-        {createdTicketId ? (
-          <div className="stack-md pt-4 pb-4 text-center">
-            <div className="row rounded-full text-primary-dark justify-center push-right-mr-auto public-support-portal-icon-box-5">
-              <CheckCircle2 className="size-8" />
-            </div>
-            <div>
-              <div className="text-small text-muted bold caps">
-                Reference ID
-              </div>
-              <div className="mt-1 text-primary-dark code-text extrabold text-4xl">
-                {createdTicketId}
-              </div>
-            </div>
-            <p className="text-small text-secondary push-right-mr-auto max-w-96">
-              An automatic acknowledgement has been recorded and our team will respond based on your
-              priority SLA.
-            </p>
-            <div className="row gap-3 pt-2 justify-center">
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setRaiseModalOpen(false)
-                  setLookupId(createdTicketId)
-                  navigate('/portal/tickets')
-                }}
-              >
-                Track My Ticket
-              </Button>
-              <Button variant="secondary" onClick={() => setRaiseModalOpen(false)}>
-                Done
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleRaiseSubmit} className="stack-md">
-            <div>
-              <label className="text-small block text-semibold text-body-2 mb-1">
-                Description <span className="required-mark">*</span>
-              </label>
-              <textarea
-                rows={4}
-                maxLength={600}
-                value={formDescription}
-                onChange={(e) => setFormDescription(e.target.value)}
-                placeholder="Description"
-                required
-                className="input input-area full-width"
-              />
-              <div className="text-right text-11px text-muted mt-1">
-                {formDescription.length} / 600
-              </div>
-            </div>
-
-            <div>
-              <label className="text-small block text-semibold text-body-2 mb-1">
-                Subject <span className="required-mark">*</span>
-              </label>
-              <input
-                type="text"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="Subject"
-                required
-                className="input full-width"
-              />
-            </div>
-
-            {/* Document (Optional) */}
-            <div className="field-stack">
-              <div className="text-small text-semibold text-body-2">Document (Optional)</div>
-              <p className="text-11px text-muted">
-                Add up to 3 documents. Max file size 10 MB.
-              </p>
-              <label className="public-support-portal-upload-document-field-label-2">
-                <Upload className="icon-md" />
-                <span>Upload document</span>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*,.pdf,.doc,.docx,.txt"
-                  onChange={handlePortalDocUpload}
-                  disabled={formDocs.length >= 3}
-                  className="is-hidden"
-                />
-              </label>
-              {formDocs.length > 0 && (
-                <div className="flex-gap-2 wrap-pt-1">
-                  {formDocs.map((doc, idx) => (
-                    <span
-                      key={`${doc.name}-${idx}`}
-                      className="inline-row text-11px rounded-2-border gap-1-5 bg-surface-subtle public-support-portal-name-label"
-                    >
-                      <FileText className="icon-xs text-00a884" />
-                      <span className="ellipsis public-support-portal-name-label-2">{doc.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => setFormDocs((prev) => prev.filter((_, i) => i !== idx))}
-                        className="text-muted hover-danger-600 clickable"
-                      >
-                        <X className="icon-xs" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Department (Synced from Admin side, NO search/add) */}
-            <div>
-              <label className="text-small block text-semibold text-body-2 mb-1">Department</label>
-              <select
-                value={formDept || adminDepartments[0] || ''}
-                onChange={(e) => setFormDept(e.target.value)}
-                className="input full-width"
-              >
-                {adminDepartments.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid-1 gap-3 form-grid">
-              <div>
-                <label className="text-small block text-semibold text-body-2 mb-1">Test field</label>
-                <input
-                  type="text"
-                  value={formTestField}
-                  onChange={(e) => setFormTestField(e.target.value)}
-                  placeholder="Test field"
-                  className="input full-width"
-                />
-              </div>
-              <div>
-                <label className="text-small block text-semibold text-body-2 mb-1">
-                  dept (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={formOptDept}
-                  onChange={(e) => setFormOptDept(e.target.value)}
-                  placeholder="dept (Optional)"
-                  className="input full-width"
-                />
-              </div>
-            </div>
-
-            <div className="row justify-end pt-2 gap-2-5">
-              <Button variant="secondary" type="button" onClick={() => setRaiseModalOpen(false)}>
-                Cancel
-              </Button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="btn btn-primary btn-md"
-              >
-                <Sparkles className="icon-md keep-size" />
-                <span>{submitting ? 'Submitting...' : 'Submit Ticket'}</span>
-              </button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <PortalRaiseTicketModal
+        navigate={navigate}
+        activeCompany={activeCompany}
+        adminDepartments={adminDepartments}
+        setLookupId={setLookupId}
+        raiseModalOpen={raiseModalOpen}
+        setRaiseModalOpen={setRaiseModalOpen}
+        formTitle={formTitle}
+        setFormTitle={setFormTitle}
+        formDept={formDept}
+        setFormDept={setFormDept}
+        formTestField={formTestField}
+        setFormTestField={setFormTestField}
+        formOptDept={formOptDept}
+        setFormOptDept={setFormOptDept}
+        formDocs={formDocs}
+        setFormDocs={setFormDocs}
+        formDescription={formDescription}
+        setFormDescription={setFormDescription}
+        submitting={submitting}
+        createdTicketId={createdTicketId}
+        handlePortalDocUpload={handlePortalDocUpload}
+        handleRaiseSubmit={handleRaiseSubmit}
+      />
 
       {/* TICKET TRACK & REPLY MODAL */}
-      <Modal
-        open={Boolean(detailTicket)}
-        onClose={() => setDetailTicketId(null)}
-        title={detailTicket ? `${detailTicket.id} — ${detailTicket.title}` : ''}
-        description={
-          detailTicket
-            ? `Raised ${formatShortDate(detailTicket.createdAt)} • ${detailTicket.category}`
-            : ''
-        }
-        size="lg"
-      >
-        {detailTicket && (
-          <div className="stack-md">
-            {/* 4-Step Ticket Tracking Stepper (Image 7 style) */}
-            {(() => {
-              const stepIdx =
-                detailTicket.status === 'new'
-                  ? 0
-                  : detailTicket.status === 'assigned'
-                  ? 1
-                  : ['in_progress', 'on_hold', 'approval', 'jira_dev'].includes(detailTicket.status)
-                  ? 2
-                  : 3
-              const steps = [
-                { num: '01', label: 'Ticket Raised' },
-                { num: '02', label: 'Assigned / To Do' },
-                { num: '03', label: 'In Progress' },
-                { num: '04', label: 'Resolved / Complete' },
-              ]
-              return (
-                <div className="public-support-portal-block-2">
-                  <div className="row-top between gap-1">
-                    {steps.map((st, idx) => {
-                      const done = idx <= stepIdx
-                      return (
-                        <div key={st.num} className="row fill-space column-center anchor">
-                          {idx < steps.length - 1 && (
-                            <div
-                              className={cn(
-                                'full-width absolute public-support-portal-layer-2',
-                                idx < stepIdx ? 'border-28a735' : 'border-gray-300'
-                              )}
-                            />
-                          )}
-                          <div
-                            className={cn(
-                              'row text-small rounded-full size-8 bold public-support-portal-num-icon-box',
-                              done
-                                ? 'border-28a735 bg-28a735 on-primary'
-                                : 'text-muted border-gray-300 bg-surface'
-                            )}
-                          >
-                            {st.num}
-                          </div>
-                          <span
-                            className={cn(
-                              'text-11px text-semibold mt-1-5 leading-1-25',
-                              done ? 'text-strong' : 'text-faint'
-                            )}
-                          >
-                            {st.label}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )
-            })()}
-
-            <div className="row wrap-gap-2">
-              <StatusBadge status={detailTicket.status} />
-              <PriorityBadge priority={detailTicket.priority} />
-              {detailTicket.jiraKey && (
-                <Badge tone="purple">
-                  <span className="code-text">{detailTicket.jiraKey}</span>
-                </Badge>
-              )}
-            </div>
-
-            <div className="text-small-leading-1-625 rounded-3-border p-4-bg-surface-muted text-body-2">
-              {detailTicket.description}
-            </div>
-
-            <div className="overflow-y-auto stack-sm-tight public-support-portal-public-timeline-messages-stack">
-              <div className="text-tiny-faint bold caps">
-                Public Timeline &amp; Messages
-              </div>
-              {detailMessages.length === 0 ? (
-                <div className="text-small text-muted italic pt-3-pb-3">
-                  No messages yet. Add a reply below.
-                </div>
-              ) : (
-                detailMessages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={cn(
-                      'stack-tight text-small rounded-3 p-3 outlined',
-                      m.type === 'system'
-                        ? 'border-border text-secondary bg-surface-muted'
-                        : 'text-title public-support-portal-ask-eva-automation-panel-not-system'
-                    )}
-                  >
-                    <div className="row text-10px-muted between">
-                      <span className="text-semibold">
-                        {m.type === 'system'
-                          ? 'AskEva Automation'
-                          : users.find((u) => u.id === m.senderId)?.name || 'Customer'}
-                      </span>
-                      <span>{formatShortDateTime(m.createdAt)}</span>
-                    </div>
-                    <p>{m.body}</p>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <form onSubmit={handleSendPublicReply} className="row pt-2-border-top-light gap-2">
-              <input
-                type="text"
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Write a public reply..."
-                className="input fill-space"
-              />
-              <Button variant="primary" size="sm" type="submit">
-                <Send className="icon-sm" />
-                Reply
-              </Button>
-            </form>
-          </div>
-        )}
-      </Modal>
+      <PortalTicketDetailsModal
+        users={users}
+        setDetailTicketId={setDetailTicketId}
+        replyText={replyText}
+        setReplyText={setReplyText}
+        detailTicket={detailTicket}
+        detailMessages={detailMessages}
+        handleSendPublicReply={handleSendPublicReply}
+        formatShortDateTime={formatShortDateTime}
+      />
 
       {/* REOPEN REASON MODAL */}
-      <Modal
-        open={Boolean(reopenModalTicketId)}
-        onClose={() => setReopenModalTicketId(null)}
-        title="Reopen Ticket"
-        description="Tell us what is still not fixed so our team can continue working on it."
-        size="sm"
-      >
-        <div className="stack-md">
-          <textarea
-            rows={3}
-            value={reopenReason}
-            onChange={(e) => setReopenReason(e.target.value)}
-            placeholder="Mandatory reason for reopening..."
-            className="input input-area full-width"
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" onClick={() => setReopenModalTicketId(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              disabled={!reopenReason.trim()}
-              onClick={handleConfirmReopen}
-            >
-              Confirm Reopen
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      <PortalReopenModal
+        reopenModalTicketId={reopenModalTicketId}
+        setReopenModalTicketId={setReopenModalTicketId}
+        reopenReason={reopenReason}
+        setReopenReason={setReopenReason}
+        handleConfirmReopen={handleConfirmReopen}
+      />
 
       {/* FEEDBACK RATING MODAL */}
-      <Modal
-        open={Boolean(feedbackTicketId)}
-        onClose={() => setFeedbackTicketId(null)}
-        title="Rate Your Experience"
-        description="Help us improve our support quality."
-        size="sm"
-      >
-        <div className="stack-md">
-          <div className="row pt-2-pb-2 gap-2 justify-center">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => setFeedbackRating(n)}
-                className="p-1 clickable"
-                aria-label={`Rate ${n} stars`}
-              >
-                <Star
-                  className={cn(
-                    'size-8 smooth',
-                    n <= feedbackRating
-                      ? 'star-filled'
-                      : 'public-support-portal-star-icon-4-not-state'
-                  )}
-                />
-              </button>
-            ))}
-          </div>
-          <textarea
-            rows={3}
-            value={feedbackComment}
-            onChange={(e) => setFeedbackComment(e.target.value)}
-            placeholder="Optional comment..."
-            className="input input-area full-width"
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" onClick={() => setFeedbackTicketId(null)}>
-              Skip
-            </Button>
-            <Button variant="primary" onClick={handleSaveFeedback}>
-              <Headphones className="icon-md" />
-              Submit Rating
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      <PortalFeedbackModal
+        feedbackTicketId={feedbackTicketId}
+        setFeedbackTicketId={setFeedbackTicketId}
+        feedbackRating={feedbackRating}
+        setFeedbackRating={setFeedbackRating}
+        feedbackComment={feedbackComment}
+        setFeedbackComment={setFeedbackComment}
+        handleSaveFeedback={handleSaveFeedback}
+      />
 
       {/* EDIT TICKET MODAL */}
-      <Modal
-        open={Boolean(editTicketTarget)}
-        onClose={() => setEditTicketTarget(null)}
-        title={`Edit Ticket ${editTicketTarget?.id || ''}`}
-        description="Update ticket subject, department, priority, or description."
-        size="md"
-      >
-        {editTicketTarget && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!editTicketTarget.title.trim()) return
-              dispatch(updateTicket(editTicketTarget.id, {
-                title: editTicketTarget.title.trim(),
-                description: editTicketTarget.description.trim(),
-                department: editTicketTarget.department,
-                category: editTicketTarget.department,
-                priority: editTicketTarget.priority,
-              }))
-              setEditTicketTarget(null)
-            }}
-            className="stack-md"
-          >
-            <div>
-              <label className="text-small block text-semibold text-body-2 mb-1">Subject</label>
-              <input
-                type="text"
-                value={editTicketTarget.title}
-                onChange={(e) =>
-                  setEditTicketTarget({ ...editTicketTarget, title: e.target.value })
-                }
-                className="input full-width"
-                required
-              />
-            </div>
-            <div className="grid-1 gap-3 form-grid">
-              <div>
-                <label className="text-small block text-semibold text-body-2 mb-1">
-                  Department
-                </label>
-                <select
-                  value={editTicketTarget.department}
-                  onChange={(e) =>
-                    setEditTicketTarget({ ...editTicketTarget, department: e.target.value })
-                  }
-                  className="input full-width"
-                >
-                  {adminDepartments.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-small block text-semibold text-body-2 mb-1">Priority</label>
-                <select
-                  value={editTicketTarget.priority}
-                  onChange={(e) =>
-                    setEditTicketTarget({ ...editTicketTarget, priority: e.target.value })
-                  }
-                  className="input full-width"
-                >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label className="text-small block text-semibold text-body-2 mb-1">
-                Description
-              </label>
-              <textarea
-                rows={4}
-                value={editTicketTarget.description}
-                onChange={(e) =>
-                  setEditTicketTarget({ ...editTicketTarget, description: e.target.value })
-                }
-                className="input input-area full-width"
-              />
-            </div>
-            <div className="justify-end flex-gap-2">
-              <Button variant="secondary" type="button" onClick={() => setEditTicketTarget(null)}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit">
-                Save Changes
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <PortalEditTicketModal
+        dispatch={dispatch}
+        adminDepartments={adminDepartments}
+        editTicketTarget={editTicketTarget}
+        setEditTicketTarget={setEditTicketTarget}
+      />
 
       {/* CANCEL TICKET POLICY MODAL */}
-      <Modal
-        open={Boolean(cancelTicketTarget)}
-        onClose={() => setCancelTicketTarget(null)}
-        title={`Cancel Ticket ${cancelTicketTarget?.id || ''}`}
-        description={
-          cancellationPolicies.requireApproval && !cancellationPolicies.autoCancelWhenPermitted
-            ? 'Your cancellation request will be reviewed by the support team.'
-            : 'This will cancel the ticket and preserve it in your ticket timeline.'
-        }
-        size="sm"
-      >
-        {cancelTicketTarget && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              const actor =
-                currentUser && normalizeRole(currentUser.role, currentUser.tier) === 'CUSTOMER'
-                  ? currentUser
-                  : companyCustomers[0]
-              const res = dispatch(requestOrCancelTicket(
-                cancelTicketTarget.id,
-                { reason: cancelReason, remarks: cancelRemarks },
-                actor,
-                cancellationPolicies
-              ))
-              if (res?.ok) {
-                setCancelTicketTarget(null)
-              }
-            }}
-            className="stack-form"
-          >
-            <div>
-              <label className="text-small block text-semibold text-body-2 mb-1">
-                Cancellation Reason {cancellationPolicies.reasonMandatory !== false && '*'}
-              </label>
-              <textarea
-                rows={3}
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Explain why you want to cancel this ticket..."
-                required={cancellationPolicies.reasonMandatory !== false}
-                className="input input-sm input-area full-width"
-              />
-            </div>
-            {cancellationPolicies.allowCustomerRemarks !== false && (
-              <div>
-                <label className="text-small block text-semibold text-body-2 mb-1">
-                  Additional Remarks (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={cancelRemarks}
-                  onChange={(e) => setCancelRemarks(e.target.value)}
-                  placeholder="Optional remarks..."
-                  className="input input-sm full-width"
-                />
-              </div>
-            )}
-            <div className="justify-end flex-gap-2">
-              <Button variant="secondary" type="button" onClick={() => setCancelTicketTarget(null)}>
-                Close
-              </Button>
-              <Button variant="danger" type="submit">
-                Confirm Cancellation
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <PortalCancelTicketModal
+        dispatch={dispatch}
+        currentUser={currentUser}
+        cancellationPolicies={cancellationPolicies}
+        companyCustomers={companyCustomers}
+        cancelTicketTarget={cancelTicketTarget}
+        setCancelTicketTarget={setCancelTicketTarget}
+        cancelReason={cancelReason}
+        setCancelReason={setCancelReason}
+        cancelRemarks={cancelRemarks}
+        setCancelRemarks={setCancelRemarks}
+      />
 
       {/* DELETE TICKET CONFIRMATION */}
       <ConfirmDialog

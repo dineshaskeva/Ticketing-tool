@@ -1,3 +1,4 @@
+import { Card, Statistic } from 'antd'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useCountUp } from '@/hooks/useCountUp'
 import { cn } from '@/utils/helpers/cn'
@@ -14,14 +15,14 @@ const TONE_ICON = {
 }
 
 const WAVE_COLOR = {
-  indigo: '#2e9e2b',
-  green: '#2e9e2b',
-  emerald: '#10b981',
-  amber: '#f59e0b',
-  rose: '#e11d48',
-  sky: '#0ea5e9',
-  ink: '#7fd63b',
-  lime: '#237820',
+  indigo: 'var(--primary)',
+  green: 'var(--primary)',
+  emerald: 'var(--success)',
+  amber: 'var(--warning)',
+  rose: 'var(--danger-600)',
+  sky: 'var(--sky-500)',
+  ink: 'var(--primary-300)',
+  lime: 'var(--primary-dark)',
 }
 
 export function StatCard({
@@ -49,7 +50,7 @@ export function StatCard({
 
   const isInk = surface === 'ink' || tone === 'ink'
   const isLime = surface === 'lime' || tone === 'lime'
-  const waveHex = WAVE_COLOR[tone] || WAVE_COLOR.indigo
+  const waveColor = WAVE_COLOR[tone] || WAVE_COLOR.indigo
 
   return (
     <motion.div
@@ -69,91 +70,91 @@ export function StatCard({
             }
           : undefined
       }
-      className={cn(
-        'stat-card-click-panel',
-        isInk
-          ? 'stat-card-click-panel-ink'
-          : isLime
-          ? 'stat-card-click-panel-lime'
-          : 'stat-card-click-panel-not-lime',
-        onClick && 'stat-card-click-panel-click',
-        className
-      )}
+      className={className}
     >
-      <div className="relative-z-10 can-shrink">
-        <p
-          className={cn(
-            'text-11px text-semibold caps',
-            isInk ? 'stat-card-title-text-ink' : 'text-muted'
-          )}
-        >
-          {title}
-        </p>
-        <p
-          className={cn(
-            'text-3xl bold tabular mt-1-5',
-            isInk ? 'on-primary' : 'text-ink'
-          )}
-        >
-          {display}
-        </p>
-        {(trend || subtitle) && (
-          <div className="row text-small gap-2 mt-2">
-            {trend && (
-              <span
-                className={cn(
-                  'text-semibold p-0-5x1-5 rounded-1-5',
-                  isInk
-                    ? 'stat-card-tone-icon-ink'
-                    : trend.startsWith('-')
-                    ? 'bg-danger-50 text-danger-700'
-                    : 'tone-primary'
-                )}
-              >
-                {trend}
-              </span>
-            )}
-            {subtitle && (
-              <span
-                className={cn(
-                  'inline-row ellipsis gap-1-5',
-                  isInk ? 'text-pale' : 'text-muted'
-                )}
-              >
+      <Card
+        variant="borderless"
+        className="h-100 stat-card-shell"
+        classNames={{
+          body: cn(
+            'stat-card-click-panel h-100',
+            isInk
+              ? 'stat-card-click-panel-ink'
+              : isLime
+              ? 'stat-card-click-panel-lime'
+              : 'stat-card-click-panel-not-lime',
+            onClick && 'stat-card-click-panel-click'
+          ),
+        }}
+      >
+        <div className="relative-z-10 can-shrink">
+          <Statistic
+            title={title}
+            value={display}
+            formatter={(text) => text}
+            classNames={{
+              title: cn('text-11px text-semibold caps', isInk ? 'stat-card-title-text-ink' : 'text-muted'),
+              content: cn('text-3xl bold tabular mt-1-5', isInk ? 'on-primary' : 'text-ink'),
+            }}
+          />
+          {(trend || subtitle) && (
+            <div className="row text-small gap-2 mt-2">
+              {trend && (
                 <span
-                  className="rounded-full keep-size h-1-5 stat-card-label"
-                  style={{ backgroundColor: waveHex }}
-                />
-                <span className="ellipsis">{subtitle}</span>
-              </span>
+                  className={cn(
+                    'text-semibold p-0-5x1-5 rounded-1-5',
+                    isInk
+                      ? 'stat-card-tone-icon-ink'
+                      : trend.startsWith('-')
+                      ? 'bg-danger-50 text-danger-700'
+                      : 'tone-primary'
+                  )}
+                >
+                  {trend}
+                </span>
+              )}
+              {subtitle && (
+                <span
+                  className={cn(
+                    'inline-row ellipsis gap-1-5',
+                    isInk ? 'text-pale' : 'text-muted'
+                  )}
+                >
+                  <span
+                    className="rounded-full keep-size h-1-5 stat-card-label"
+                    style={{ backgroundColor: waveColor }}
+                  />
+                  <span className="ellipsis">{subtitle}</span>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {icon && (
+          <div
+            className={cn(
+              'stat-card-icon-box',
+              TONE_ICON[tone] || TONE_ICON.indigo
             )}
+          >
+            {icon}
           </div>
         )}
-      </div>
 
-      {icon && (
-        <div
-          className={cn(
-            'stat-card-icon-box',
-            TONE_ICON[tone] || TONE_ICON.indigo
-          )}
+        {/* Signature Askeva decorative SVG bottom wave */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 200 32"
+          preserveAspectRatio="none"
+          className="full-width pointer-events-none absolute stat-card-graphic"
         >
-          {icon}
-        </div>
-      )}
-
-      {/* Signature Askeva decorative SVG bottom wave */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 200 32"
-        preserveAspectRatio="none"
-        className="full-width pointer-events-none absolute stat-card-graphic"
-      >
-        <path
-          d="M0 24 C 45 6, 95 32, 145 14 C 170 5, 188 18, 200 10 L 200 32 L 0 32 Z"
-          fill={waveHex}
-        />
-      </svg>
+          <path
+            d="M0 24 C 45 6, 95 32, 145 14 C 170 5, 188 18, 200 10 L 200 32 L 0 32 Z"
+            fill={waveColor}
+          />
+        </svg>
+      </Card>
     </motion.div>
   )
 }

@@ -1,4 +1,4 @@
-import { safeRead, safeWrite } from '@/utils/storage/storageService'
+import { safeRead, safeWrite } from '@/store/storageService'
 
 /**
  * Persist configuration (one per slice):

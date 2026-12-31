@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Download, Search } from 'lucide-react'
-import { Button } from '@/components/elements'
+import { Button, Input, Table } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { exportToCsv } from '@/utils/helpers/formatters'
@@ -65,15 +65,16 @@ export default function PlatformAuditLogsPage() {
       <div className="row toolbar-box gap-3 wrap">
         <div className="fill-space anchor search-box-small">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search actor or description..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
       </div>
@@ -81,36 +82,36 @@ export default function PlatformAuditLogsPage() {
       {/* Activity Table */}
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="nowrap data-cell">Date &amp; Time</th>
-                <th className="nowrap data-cell">Actor</th>
-                <th className="data-cell">Description</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="text-center-muted pt-10-pb-10">
-                    No activity records match your search.
-                  </td>
-                </tr>
-              ) : (
-                paged.map((log) => (
-                  <tr key={log.id} className="hover-bg-surface-muted-70 smooth">
-                    <td className="nowrap data-cell-secondary">
-                      {log.timestamp}
-                    </td>
-                    <td className="nowrap text-semibold data-cell text-strong-2">
-                      {log.actor}
-                    </td>
-                    <td className="data-cell-body">{log.action}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              {
+                key: 'date_time',
+                label: <>Date &amp; Time</>,
+                headerClassName: 'nowrap data-cell',
+                className: 'nowrap data-cell-secondary',
+                render: (log) => log.timestamp,
+              },
+              {
+                key: 'actor',
+                label: 'Actor',
+                headerClassName: 'nowrap data-cell',
+                className: 'nowrap text-semibold data-cell text-strong-2',
+                render: (log) => log.actor,
+              },
+              {
+                key: 'description',
+                label: 'Description',
+                headerClassName: 'data-cell',
+                className: 'data-cell-body',
+                render: (log) => log.action,
+              },
+            ]}
+            data={paged}
+            rowKey="id"
+            emptyText="No activity records match your search."
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
 
         <div className="row text-small text-muted between p-3x5 table-footer">
@@ -120,7 +121,12 @@ export default function PlatformAuditLogsPage() {
               Previous
             </Button>
             <span className="medium text-body-2">Page {safePage} of {totalPages}</span>
-            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
               Next
             </Button>
           </div>

@@ -2,17 +2,16 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
-import { Button, Modal, SkeletonCard, SkeletonTable } from '@/components/elements'
+import { Button, SkeletonCard, SkeletonTable } from '@/components/elements'
 import { usePermission } from '@/hooks/usePermission'
 import {
-  DEMO_PERSONAS,
   getRoleLabel,
   isAgentRole,
   isInternalSupportRole,
   normalizeRole,
 } from '@/utils/domain/permissions'
 import { useDispatch, useSelector, useStore } from 'react-redux'
-import { logout, switchRole, updateCurrentUser } from '@/redux/slices/authSlice'
+import { logout, updateCurrentUser } from '@/redux/slices/authSlice'
 import { selectNotificationsForUser } from '@/redux/slices/notificationsSlice'
 import { recordModuleAccess } from '@/redux/slices/platformSlice'
 import { checkSlaRisks, runAutoReviewChecks } from '@/redux/slices/ticketsSlice'
@@ -23,6 +22,7 @@ import { NavBar } from '@/components/layout/NavBar'
 import { SideBar } from '@/components/layout/SideBar'
 import { buildNavItems } from '@/components/layout/navigation'
 import { applyTheme, useTheme } from '@/theme/theme.js'
+import { SwitchRoleModal } from '@/components/modals/layout/SwitchRoleModal'
 
 export function AppLayout() {
   const dispatch = useDispatch()
@@ -390,14 +390,14 @@ export function AppLayout() {
                   <span className="text-11px text-primary bold caps">
                     STEP {tourStep + 1} OF {TOUR_STEPS.length}
                   </span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => setTourOpen(false)}
                     aria-label="Close tour"
                     className="hover-body text-faint p-1 clickable hover-bg-surface-subtle app-layout-close-tour-button"
                   >
                     <X className="icon-md" />
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="field-stack">
@@ -444,40 +444,13 @@ export function AppLayout() {
       </AnimatePresence>
 
       {/* Quick Role Switch Modal */}
-      <Modal
-        open={roleModalOpen}
-        onClose={() => setRoleModalOpen(false)}
-        title="Switch Demo Role"
-        size="sm"
-      >
-        <div className="gap-2-5 grid half-grid-medium">
-          {DEMO_PERSONAS.map((item) => {
-            const active =
-              normalizeRole(currentUser?.role, currentUser?.tier) === item.role
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => {
-                  setRoleModalOpen(false)
-                  dispatch(switchRole(item.role, navigate, item.tier ? { tier: item.tier } : {}))
-                }}
-                className={cn(
-                  'smooth-all-p-3-outlined-rounded-3',
-                  active
-                    ? 'semibold-ink app-layout-label-button-active'
-                    : 'choice-idle hover-bg-primary-50-40 text-body-2'
-                )}
-              >
-                <div className="text-small-semibold">{item.label}</div>
-                <div className="text-10px-muted mt-0-5">
-                  {active ? 'Current role' : 'Click to switch'}
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      </Modal>
+      <SwitchRoleModal
+        dispatch={dispatch}
+        navigate={navigate}
+        currentUser={currentUser}
+        roleModalOpen={roleModalOpen}
+        setRoleModalOpen={setRoleModalOpen}
+      />
     </div>
   )
 }

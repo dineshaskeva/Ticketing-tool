@@ -10,12 +10,13 @@ import {
   User,
 } from 'lucide-react'
 import { images } from '@/assets/assets'
-import { Button, Input, Modal } from '@/components/elements'
 import { DEMO_PERSONAS, ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
-import { resetAllDemoStorage } from '@/utils/storage/storageService'
+import { resetAllDemoStorage } from '@/store/storageService'
 import { useDispatch } from 'react-redux'
 import { login, switchRole } from '@/redux/slices/authSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
+import { ResetPasswordModal } from '@/components/modals/authentication/ResetPasswordModal'
+import { Button, Checkbox, Form, Input } from '@/components/elements'
 
 export default function LoginPage() {
   const dispatch = useDispatch()
@@ -131,12 +132,13 @@ export default function LoginPage() {
           </div>
 
           {/* Sign In Form */}
-          <form onSubmit={handleSubmit} className="stack-md">
+          <Form onSubmit={handleSubmit} className="stack-md">
             <div className="field-stack">
               <label className="text-small block text-semibold login-work-email-field-label">Work Email</label>
               <div className="anchor">
                 <Mail className="icon-md absolute login-mail-icon" />
-                <input
+                <Input
+                  bare
                   type="email"
                   value={email}
                   onChange={(e) => {
@@ -153,7 +155,8 @@ export default function LoginPage() {
               <label className="text-small block text-semibold login-work-email-field-label">Password</label>
               <div className="anchor">
                 <Lock className="icon-md absolute login-mail-icon" />
-                <input
+                <Input
+                  bare
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => {
@@ -163,29 +166,27 @@ export default function LoginPage() {
                   placeholder="Enter password"
                   className="text-body full-width rounded-3 focus-no-outline on-primary login-enter-password-input"
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label="Toggle password visibility"
                   className="clickable hover-white absolute login-toggle-password-visibility-button"
                 >
                   {showPassword ? <Eye className="icon-md" /> : <EyeOff className="icon-md" />}
-                </button>
+                </Button>
               </div>
             </div>
 
             <div className="row text-small between pt-0-5">
-              <label className="inline-row clickable gap-2 text-success-100-80">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded-1 login-remember-me-input"
-                />
-                <span>Keep me signed in</span>
-              </label>
-              <button
-                type="button"
+              <Checkbox
+                className="text-success-100-80"
+                checked={rememberMe}
+                onChange={setRememberMe}
+              >
+                Keep me signed in
+              </Checkbox>
+              <Button
+                variant="plain"
                 onClick={() => {
                   setForgotEmail(email)
                   setForgotStep(1)
@@ -196,7 +197,7 @@ export default function LoginPage() {
                 className="text-semibold hover-underline clickable login-forgot-password-button"
               >
                 Forgot Password?
-              </button>
+              </Button>
             </div>
 
             {error && (
@@ -205,14 +206,15 @@ export default function LoginPage() {
               </div>
             )}
 
-            <button
+            <Button
+              variant="plain"
               type="submit"
               className="inline-row text-body bold full-width clickable login-sign-button"
             >
               <span>Sign In</span>
               <ArrowRight className="icon-md" />
-            </button>
-          </form>
+            </Button>
+          </Form>
 
           {/* Quick Demo Logins */}
           <div className="stack-sm-tight pt-4 login-quick-demo-login-stack">
@@ -220,8 +222,8 @@ export default function LoginPage() {
               <span className="row text-semibold caps gap-1">
                 <User className="icon-xs" /> Quick Demo Login
               </span>
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={() => {
                   resetAllDemoStorage()
                   window.location.reload()
@@ -229,7 +231,7 @@ export default function LoginPage() {
                 className="clickable hover-white"
               >
                 Reset demo data
-              </button>
+              </Button>
             </div>
             <div className="gap-1-5 wrap flex">
               {DEMO_PERSONAS.filter(
@@ -241,16 +243,16 @@ export default function LoginPage() {
                     'INTERNAL_SUPPORT_L2',
                   ].includes(item.role)
               ).map((item) => (
-                <button
+                <Button
                   key={item.key}
-                  type="button"
+                  variant="plain"
                   onClick={() =>
                     dispatch(switchRole(item.role, navigate, item.tier ? { tier: item.tier } : {}))
                   }
                   className="text-11px medium clickable smooth rounded-2 login-switch-role-button"
                 >
                   {item.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -258,74 +260,18 @@ export default function LoginPage() {
       </div>
 
       {/* Forgot Password Modal */}
-      <Modal
-        open={forgotOpen}
-        onClose={() => setForgotOpen(false)}
-        title="Reset Password"
-        description={
-          forgotStep === 1
-            ? 'Enter your registered email to receive a 6-digit OTP.'
-            : forgotStep === 2
-            ? 'Enter the 6-digit OTP sent to your email (demo: 123456).'
-            : forgotStep === 3
-            ? 'Set a new password for your account.'
-            : 'Password reset completed!'
-        }
-        size="sm"
-      >
-        {forgotStep === 4 ? (
-          <div className="stack-md pt-2-pb-2 text-center">
-            <p className="text-body text-secondary">
-              Your password has been updated. You can now sign in with your new credentials.
-            </p>
-            <Button variant="primary" onClick={() => setForgotOpen(false)}>
-              Back to Sign In
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={handleForgotSubmit} className="stack-md">
-            {forgotStep === 1 && (
-              <Input
-                label="Email Address"
-                type="email"
-                value={forgotEmail}
-                onChange={(e) => setForgotEmail(e.target.value)}
-                placeholder="you@company.in"
-                required
-              />
-            )}
-            {forgotStep === 2 && (
-              <Input
-                label="6-Digit OTP"
-                type="text"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                placeholder="123456"
-                required
-              />
-            )}
-            {forgotStep === 3 && (
-              <Input
-                label="New Password"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Enter new password"
-                required
-              />
-            )}
-            <div className="justify-end flex-gap-2">
-              <Button variant="secondary" type="button" onClick={() => setForgotOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit">
-                {forgotStep === 3 ? 'Update Password' : 'Continue'}
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <ResetPasswordModal
+        forgotOpen={forgotOpen}
+        setForgotOpen={setForgotOpen}
+        forgotStep={forgotStep}
+        forgotEmail={forgotEmail}
+        setForgotEmail={setForgotEmail}
+        otp={otp}
+        setOtp={setOtp}
+        newPassword={newPassword}
+        setNewPassword={setNewPassword}
+        handleForgotSubmit={handleForgotSubmit}
+      />
     </div>
   )
 }

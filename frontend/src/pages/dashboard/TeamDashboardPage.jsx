@@ -15,7 +15,7 @@ import {
   CheckCircle2,
   CheckSquare,
 } from 'lucide-react'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
 import {
   Badge,
   Button,
@@ -152,17 +152,18 @@ export default function TeamDashboardPage() {
           </p>
         </div>
         <div className="row gap-2-5">
-          <select
+          <Select
+            bare
+            size="small"
             aria-label="Dashboard date range"
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
-            className="input input-sm"
           >
             <option value="all">All Time</option>
             <option value="today">Today</option>
             <option value="7d">Last 7 Days</option>
             <option value="30d">Last 30 Days</option>
-          </select>
+          </Select>
           <Button size="sm" rightIcon={<ArrowRight className="icon-sm" />} onClick={() => navigate('/manager/tickets')}>
             Ticket Queue
           </Button>
@@ -196,11 +197,11 @@ export default function TeamDashboardPage() {
           <div className="manager-dashboard-block">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={workloadChartData} margin={{ top: 10, right: 10, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                 <RechartsTooltip />
-                <Bar dataKey="open" name="Open Tickets" fill="#28a735" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="open" name="Open Tickets" fill="var(--primary)" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -292,13 +293,13 @@ export default function TeamDashboardPage() {
         <div className="table-card-small manager-dashboard-recent-ticket-activities-box">
           <div className="row between border-bottom-light p-4x5">
             <h2 className="text-large text-semibold text-strong-2">Recent Ticket Activities</h2>
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => navigate('/manager/audit')}
               className="text-small text-semibold clickable text-primary-dark"
             >
               Audit Log
-            </button>
+            </Button>
           </div>
           {recentActivity.length === 0 ? (
             <div className="text-center-muted text-small p-8">No recent ticket activities recorded.</div>

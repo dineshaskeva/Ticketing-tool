@@ -17,7 +17,7 @@ import {
   Badge,
   Button,
   EmptyState,
-  Modal,
+  Form,
   SearchInput,
   Textarea,
 } from '@/components/elements'
@@ -30,6 +30,7 @@ import {
 } from '@/redux/slices/ticketsSlice'
 import { cn } from '@/utils/helpers/cn'
 import { formatDateTime, formatRelativeTime } from '@/utils/helpers/formatters'
+import { ReopenTrackedTicketModal } from '@/components/modals/ticketmanagement/ReopenTrackedTicketModal'
 
 function normalizeTicketId(raw) {
   if (!raw) return ''
@@ -174,7 +175,7 @@ export default function TrackTicketPage() {
               Enter your ticket ID (e.g., #ASK-101) to view status and messages.
             </p>
           </div>
-          <form onSubmit={handleLookup} className="row full-width gap-2 track-ticket-track-form">
+          <Form onSubmit={handleLookup} className="row full-width gap-2 track-ticket-track-form">
             <SearchInput
               value={queryId}
               onChange={setQueryId}
@@ -184,7 +185,7 @@ export default function TrackTicketPage() {
             <Button type="submit" size="sm" leftIcon={<Search className="icon-sm" />}>
               Track
             </Button>
-          </form>
+          </Form>
         </div>
       )}
 
@@ -417,7 +418,7 @@ export default function TrackTicketPage() {
             </div>
 
             {ticket.status !== 'closed' && (
-              <form
+              <Form
                 onSubmit={handleSendReply}
                 className="gap-3 p-4 align-bottom bg-surface flex track-ticket-send-form"
               >
@@ -436,46 +437,24 @@ export default function TrackTicketPage() {
                 >
                   Send
                 </Button>
-              </form>
+              </Form>
             )}
           </div>
         </div>
       )}
 
       {/* Reopen / Not Fixed Modal */}
-      <Modal
-        open={reopenOpen}
-        onClose={() => setReopenOpen(false)}
-        title={
-          reopenMode === 'not_fixed'
-            ? `Report Not Fixed (${ticket?.id || ''})`
-            : `Reopen ${ticket?.id || ''}`
-        }
-        description="Tell us what is still unresolved so your support engineer can resume work immediately."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setReopenOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleConfirmReopen}>
-              {reopenMode === 'not_fixed' ? 'Return to In Progress' : 'Confirm Reopen'}
-            </Button>
-          </>
-        }
-      >
-        <Textarea
-          label="Reason for reopening"
-          placeholder="e.g., The issue recurred after today's deployment..."
-          value={reopenReason}
-          onChange={(e) => {
-            setReopenReason(e.target.value)
-            setReopenError('')
-          }}
-          error={reopenError}
-          rows={3}
-          required
-        />
-      </Modal>
+      <ReopenTrackedTicketModal
+        reopenOpen={reopenOpen}
+        setReopenOpen={setReopenOpen}
+        reopenMode={reopenMode}
+        reopenReason={reopenReason}
+        setReopenReason={setReopenReason}
+        reopenError={reopenError}
+        setReopenError={setReopenError}
+        ticket={ticket}
+        handleConfirmReopen={handleConfirmReopen}
+      />
     </div>
   )
 }

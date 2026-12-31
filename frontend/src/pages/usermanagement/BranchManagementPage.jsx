@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Building2, CheckCircle2, Edit3, MapPin, Plus, Power, Shield, Star, Users } from 'lucide-react'
-import { Badge, Button, Checkbox, Input, Modal } from '@/components/elements'
+import { Building2, CheckCircle2, Edit3, MapPin, Plus, Power, Star, Users } from 'lucide-react'
+import { Badge, Button, Form, Input } from '@/components/elements'
 import { normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { selectTicketSettings, updateTenantSettingsGroup } from '@/redux/slices/financeSlice'
 import { assignUserScope, createBranch, toggleBranchStatus, updateBranch } from '@/redux/slices/usersSlice'
+import { BranchModal } from '@/components/modals/usermanagement/BranchModal'
+import { AssignAgentsModal } from '@/components/modals/usermanagement/AssignAgentsModal'
 
 export default function BranchManagementPage() {
   const dispatch = useDispatch()
@@ -193,18 +195,19 @@ export default function BranchManagementPage() {
               Manage organization departments used for branch mapping and ticket routing.
             </p>
           </div>
-          <form onSubmit={handleAddCompanyDept} className="row gap-2">
-            <input
-              type="text"
+          <Form onSubmit={handleAddCompanyDept} className="row gap-2">
+            <Input
+              bare
+              size="small"
               placeholder="New department name..."
               value={newDeptName}
               onChange={(e) => setNewDeptName(e.target.value)}
-              className="input input-sm branch-management-new-department-name-input"
+              className="branch-management-new-department-name-input"
             />
             <Button type="submit" size="sm" leftIcon={<Plus className="icon-sm" />} disabled={!newDeptName.trim()}>
               Add Department
             </Button>
-          </form>
+          </Form>
         </div>
         <div className="flex-gap-2 wrap">
           {companyDepts.map((dept) => (
@@ -214,14 +217,14 @@ export default function BranchManagementPage() {
             >
               {dept}
               {companyDepts.length > 1 && (
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => handleRemoveCompanyDept(dept)}
                   aria-label={`Remove ${dept}`}
                   className="delete-button"
                 >
                   ×
-                </button>
+                </Button>
               )}
             </span>
           ))}
@@ -340,20 +343,30 @@ export default function BranchManagementPage() {
                 </div>
 
                 <div className="row pt-2-border-top-light gap-2">
-                  <Button size="sm" variant="secondary" leftIcon={<Edit3 className="icon-sm" />} onClick={() => openEdit(b)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Edit3 className="icon-sm" />}
+                    onClick={() => openEdit(b)}
+                  >
                     Edit
                   </Button>
-                  <Button size="sm" variant="secondary" leftIcon={<Users className="icon-sm" />} onClick={() => openStaffMapping(b)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Users className="icon-sm" />}
+                    onClick={() => openStaffMapping(b)}
+                  >
                     Assign Agents
                   </Button>
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => dispatch(toggleBranchStatus(b.id))}
                     title={b.status === 'active' ? 'Deactivate Branch' : 'Activate Branch'}
                     className="rounded-2-border text-secondary clickable hover-bg-surface-muted p-2 branch-management-toggle-branch-status-button"
                   >
                     <Power className="icon-sm" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             )
@@ -362,123 +375,39 @@ export default function BranchManagementPage() {
       )}
 
       {/* Create / Edit Branch Modal */}
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editingBranch ? `Edit Branch — ${editingBranch.name}` : 'Create Branch'}
-        size="lg"
-      >
-        <form onSubmit={handleSave} className="stack-md">
-          {formError && (
-            <div className="text-small bg-danger-50 text-danger-700 rounded-3 p-3-border-danger-200">
-              {formError}
-            </div>
-          )}
-          <div className="grid-1 gap-3 form-grid">
-            <Input label="Branch Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Bengaluru South Hub" required />
-            <Input label="Branch Code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g., BLR-S" />
-          </div>
-          <div className="grid-1 gap-3 form-grid">
-            <Input label="City" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g., Bengaluru" />
-            <Input label="Address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Street / Area" />
-          </div>
-
-          <div className="field-stack">
-            <div className="row text-small gap-1-5 text-semibold text-body-2">
-              <Shield className="icon-sm text-primary" /> Branch Managers
-            </div>
-            {managers.length === 0 ? (
-              <div className="text-small text-muted">No active Managers found in Team Management.</div>
-            ) : (
-              <div className="grid-1 gap-2 form-grid-tight">
-                {managers.map((m) => (
-                  <label key={m.id} className="row text-small rounded-3-border p-2-5 clickable branch-management-name-field-label">
-                    <Checkbox
-                      checked={managerIds.includes(m.id)}
-                      onChange={() =>
-                        setManagerIds((prev) =>
-                          prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id]
-                        )
-                      }
-                    />
-                    <span className="medium text-title">{m.name}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="field-stack">
-            <div className="text-small text-semibold text-body-2">Assigned Departments</div>
-            <div className="half-grid-tight branch-management-grid-2">
-              {companyDepts.map((dept) => (
-                <label key={dept} className="row text-small rounded-3-border clickable gap-2 branch-management-dept-field-label">
-                  <Checkbox
-                    checked={departments.includes(dept)}
-                    onChange={() =>
-                      setDepartments((prev) =>
-                        prev.includes(dept) ? prev.filter((d) => d !== dept) : [...prev, dept]
-                      )
-                    }
-                  />
-                  <span className="text-body-2">{dept}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <label className="row text-small rounded-3-border clickable bg-surface-muted-70 branch-management-set-default-branch-field-label">
-            <Checkbox checked={isDefault} onChange={() => setIsDefault((v) => !v)} />
-            <span className="text-semibold-title">
-              Set as Default Branch (used when a customer has no explicit branch mapping)
-            </span>
-          </label>
-
-          <div className="justify-end flex-gap-2 pt-2">
-            <Button variant="secondary" type="button" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">{editingBranch ? 'Save Branch' : 'Create Branch'}</Button>
-          </div>
-        </form>
-      </Modal>
+      <BranchModal
+        managers={managers}
+        companyDepts={companyDepts}
+        modalOpen={modalOpen}
+        setModalOpen={setModalOpen}
+        editingBranch={editingBranch}
+        formError={formError}
+        name={name}
+        setName={setName}
+        code={code}
+        setCode={setCode}
+        city={city}
+        setCity={setCity}
+        address={address}
+        setAddress={setAddress}
+        managerIds={managerIds}
+        setManagerIds={setManagerIds}
+        departments={departments}
+        setDepartments={setDepartments}
+        isDefault={isDefault}
+        setIsDefault={setIsDefault}
+        handleSave={handleSave}
+      />
 
       {/* Assign Agents Modal */}
-      <Modal
-        open={Boolean(staffBranch)}
-        onClose={() => setStaffBranch(null)}
-        title={staffBranch ? `Assign Agents — ${staffBranch.name}` : 'Assign Agents'}
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setStaffBranch(null)}>
-              Cancel
-            </Button>
-            <Button onClick={saveStaffMapping}>Save Agent Mapping</Button>
-          </>
-        }
-      >
-        <div className="stack-xs overflow-y-auto max-h-72">
-          {agents.map((a) => (
-            <label key={a.id} className="row text-small rounded-3-border between p-2-5 branch-management-name-field-label-2">
-              <div className="row gap-2-5">
-                <Checkbox
-                  checked={selectedAgentIds.includes(a.id)}
-                  onChange={() =>
-                    setSelectedAgentIds((prev) =>
-                      prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id]
-                    )
-                  }
-                />
-                <span className="text-semibold text-strong-2">{a.name}</span>
-              </div>
-              <Badge tone={normalizeRole(a.role, a.tier) === 'L1_AGENT' ? 'rose' : 'sky'}>
-                {normalizeRole(a.role, a.tier) === 'L1_AGENT' ? 'L1' : 'L2'}
-              </Badge>
-            </label>
-          ))}
-        </div>
-      </Modal>
+      <AssignAgentsModal
+        agents={agents}
+        staffBranch={staffBranch}
+        setStaffBranch={setStaffBranch}
+        selectedAgentIds={selectedAgentIds}
+        setSelectedAgentIds={setSelectedAgentIds}
+        saveStaffMapping={saveStaffMapping}
+      />
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowLeftRight, Eye, MoreVertical, Search } from 'lucide-react'
-import { Dropdown } from '@/components/elements'
+import { Button, Dropdown, Input, Select, Table } from '@/components/elements'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { getTrialStatus } from '@/services/tenantService'
 import { useSelector } from 'react-redux'
@@ -110,9 +110,9 @@ export default function UsageMonitoringPage() {
           { key: 'subscriptions', label: `Subscriptions (${tabCounts.subscriptions})` },
           { key: 'trials', label: `Trials (${tabCounts.trials})` },
         ].map((tab) => (
-          <button
+          <Button
             key={tab.key}
-            type="button"
+            variant="plain"
             onClick={() => setActiveTab(tab.key)}
             className={cn(
               'text-body text-semibold clickable smooth tab-button',
@@ -122,7 +122,7 @@ export default function UsageMonitoringPage() {
             )}
           >
             {tab.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -139,155 +139,176 @@ export default function UsageMonitoringPage() {
         <div className="row border-bottom gap-3 wrap p-3-5">
           <div className="relative-full-width search-box-fixed">
             <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-            <input
-              type="text"
+            <Input
+              bare
+              size="small"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search business or plan..."
-              className="input input-sm full-width-pl-9"
+              className="full-width-pl-9"
             />
           </div>
-          <select
+          <Select
+            bare
+            size="small"
             value={alertFilter}
             onChange={(e) => setAlertFilter(e.target.value)}
-            className="input input-sm"
           >
             <option value="all">All Quota States</option>
             <option value="Healthy">Healthy</option>
             <option value="Near Limit (≥80%)">Near Limit (&ge;80%)</option>
             <option value="Quota Exceeded">Quota Exceeded</option>
-          </select>
+          </Select>
         </div>
 
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">Business</th>
-                <th className="data-cell">Depts / Agents / Queues</th>
-                <th className="data-cell usage-monitoring-monthly-tickets-live-table-heading">Monthly Tickets (Live)</th>
-                <th className="data-cell usage-monitoring-monthly-tickets-live-table-heading">Messaging Quota (Live)</th>
-                <th className="data-cell">Alert State</th>
-                <th className="text-right data-cell">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center-muted pt-10-pb-10">
-                    No {activeTab} records match your filters.
-                  </td>
-                </tr>
-              ) : (
-                rows.map((r) => (
-                  <tr key={r.t.id} className="hover-bg-surface-muted-70 smooth">
-                    <td className="p-4">
-                      <div className="card-title-soft">{r.t.name}</div>
-                      <div className="text-11px text-muted mt-0-5">
-                        {r.isTrialAccount
-                          ? `14-Day Trial (${r.trial.daysRemaining}d left)`
-                          : `${r.plan?.name || r.t.plan} Plan`}
+          <Table
+            columns={[
+              {
+                key: 'business',
+                label: 'Business',
+                headerClassName: 'data-cell',
+                className: 'p-4',
+                render: (r) => (
+                  <><div className="card-title-soft">{r.t.name}</div>
+                  <div className="text-11px text-muted mt-0-5">
+                    {r.isTrialAccount
+                      ? `14-Day Trial (${r.trial.daysRemaining}d left)`
+                      : `${r.plan?.name || r.t.plan} Plan`}
+                  </div></>
+                ),
+              },
+              {
+                key: 'depts_agents_queues',
+                label: 'Depts / Agents / Queues',
+                headerClassName: 'data-cell',
+                className: 'nowrap p-4 text-body-2',
+                render: (r) => (
+                  <><div>
+                    <strong>{r.deptsUsed}/{r.maxDepts}</strong> depts · <strong>{r.agents}/{r.maxAgents}</strong> agents
+                  </div>
+                  <div className="text-muted mt-0-5">
+                    <strong>{r.queuesUsed}/{r.maxQueues}</strong> queues · <strong>{r.customers}</strong> customers
+                  </div></>
+                ),
+              },
+              {
+                key: 'monthly_tickets_live',
+                label: 'Monthly Tickets (Live)',
+                headerClassName: 'data-cell usage-monitoring-monthly-tickets-live-table-heading',
+                className: 'p-4',
+                render: (r) => (
+                  <div className="field-stack">
+                    <div className="text-semibold-title">
+                      {r.tenantTicketsCount.toLocaleString()} / {r.maxTicketsPerMonth.toLocaleString()}
+                    </div>
+                    <div className="row gap-2">
+                      <div className="rounded-full overflow-hidden fill-space bg-surface-subtle h-1-5">
+                        <div
+                          className={`usage-monitoring-block ${
+                            r.ticketPct >= 100
+                              ? 'bar-danger'
+                              : r.ticketPct >= 80
+                              ? 'bar-warning'
+                              : 'bar-primary'
+                          }`}
+                          style={{ width: `${r.ticketPct}%` }}
+                        />
                       </div>
-                    </td>
-                    <td className="nowrap p-4 text-body-2">
-                      <div>
-                        <strong>{r.deptsUsed}/{r.maxDepts}</strong> depts · <strong>{r.agents}/{r.maxAgents}</strong> agents
-                      </div>
-                      <div className="text-muted mt-0-5">
-                        <strong>{r.queuesUsed}/{r.maxQueues}</strong> queues · <strong>{r.customers}</strong> customers
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="field-stack">
-                        <div className="text-semibold-title">
-                          {r.tenantTicketsCount.toLocaleString()} / {r.maxTicketsPerMonth.toLocaleString()}
-                        </div>
-                        <div className="row gap-2">
-                          <div className="rounded-full overflow-hidden fill-space bg-surface-subtle h-1-5">
-                            <div
-                              className={`usage-monitoring-block ${
-                                r.ticketPct >= 100
-                                  ? 'bar-danger'
-                                  : r.ticketPct >= 80
-                                  ? 'bar-warning'
-                                  : 'bar-primary'
-                              }`}
-                              style={{ width: `${r.ticketPct}%` }}
-                            />
-                          </div>
-                          <span className="text-right text-11px text-muted medium usage-monitoring-ticket-pct-label">
-                            {r.ticketPct}%
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="field-stack">
-                        <div className="text-semibold-title">
-                          {r.messagesSent.toLocaleString()} / {r.maxMessagesPerMonth.toLocaleString()}
-                        </div>
-                        <div className="row gap-2">
-                          <div className="rounded-full overflow-hidden fill-space bg-surface-subtle h-1-5">
-                            <div
-                              className={`usage-monitoring-block ${
-                                r.msgPct >= 100
-                                  ? 'bar-danger'
-                                  : r.msgPct >= 80
-                                  ? 'bar-warning'
-                                  : 'bar-primary'
-                              }`}
-                              style={{ width: `${r.msgPct}%` }}
-                            />
-                          </div>
-                          <span className="text-right text-11px text-muted medium usage-monitoring-ticket-pct-label">
-                            {r.msgPct}%
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="nowrap p-4">
-                      <span
-                        className={cn(
-                          'inline-row text-11px text-semibold rounded-2 p-1x2-5',
-                          r.alertState === 'Quota Exceeded'
-                            ? 'bg-danger-50 text-danger-700 outlined usage-monitoring-alert-state-label-quota-exceeded'
-                            : r.alertState === 'Near Limit (≥80%)'
-                            ? 'text-warning-700 bg-warning-50 outlined usage-monitoring-alert-state-label-near-limit'
-                            : 'text-success-700 outlined usage-monitoring-alert-state-label-not-near-limit'
-                        )}
-                      >
-                        {r.alertState}
+                      <span className="text-right text-11px text-muted medium usage-monitoring-ticket-pct-label">
+                        {r.ticketPct}%
                       </span>
-                    </td>
-                    <td className="text-right nowrap p-4">
-                      <Dropdown
-                        trigger={
-                          <button
-                            type="button"
-                            className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
-                          >
-                            <MoreVertical className="icon-md" />
-                          </button>
-                        }
-                        items={[
-                          {
-                            label: 'View Business Details',
-                            icon: <Eye className="icon-md" />,
-                            onClick: () => navigate(`/superadmin/companies?tenant=${r.t.id}`),
-                          },
-                          {
-                            label: 'Manage Subscription',
-                            icon: <ArrowLeftRight className="icon-md" />,
-                            onClick: () => navigate('/superadmin/subscriptions'),
-                          },
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'messaging_quota_live',
+                label: 'Messaging Quota (Live)',
+                headerClassName: 'data-cell usage-monitoring-monthly-tickets-live-table-heading',
+                className: 'p-4',
+                render: (r) => (
+                  <div className="field-stack">
+                    <div className="text-semibold-title">
+                      {r.messagesSent.toLocaleString()} / {r.maxMessagesPerMonth.toLocaleString()}
+                    </div>
+                    <div className="row gap-2">
+                      <div className="rounded-full overflow-hidden fill-space bg-surface-subtle h-1-5">
+                        <div
+                          className={`usage-monitoring-block ${
+                            r.msgPct >= 100
+                              ? 'bar-danger'
+                              : r.msgPct >= 80
+                              ? 'bar-warning'
+                              : 'bar-primary'
+                          }`}
+                          style={{ width: `${r.msgPct}%` }}
+                        />
+                      </div>
+                      <span className="text-right text-11px text-muted medium usage-monitoring-ticket-pct-label">
+                        {r.msgPct}%
+                      </span>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'alert_state',
+                label: 'Alert State',
+                headerClassName: 'data-cell',
+                className: 'nowrap p-4',
+                render: (r) => (
+                  <span
+                    className={cn(
+                      'inline-row text-11px text-semibold rounded-2 p-1x2-5',
+                      r.alertState === 'Quota Exceeded'
+                        ? 'bg-danger-50 text-danger-700 outlined usage-monitoring-alert-state-label-quota-exceeded'
+                        : r.alertState === 'Near Limit (≥80%)'
+                        ? 'text-warning-700 bg-warning-50 outlined usage-monitoring-alert-state-label-near-limit'
+                        : 'text-success-700 outlined usage-monitoring-alert-state-label-not-near-limit'
+                    )}
+                  >
+                    {r.alertState}
+                  </span>
+                ),
+              },
+              {
+                key: 'action',
+                label: 'Action',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right nowrap p-4',
+                render: (r) => (
+                  <Dropdown
+                    trigger={
+                      <Button
+                        variant="plain"
+                        className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
+                      >
+                        <MoreVertical className="icon-md" />
+                      </Button>
+                    }
+                    items={[
+                      {
+                        label: 'View Business Details',
+                        icon: <Eye className="icon-md" />,
+                        onClick: () => navigate(`/superadmin/companies?tenant=${r.t.id}`),
+                      },
+                      {
+                        label: 'Manage Subscription',
+                        icon: <ArrowLeftRight className="icon-md" />,
+                        onClick: () => navigate('/superadmin/subscriptions'),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+            data={rows}
+            rowKey={(r) => r.t.id}
+            emptyText={<>No {activeTab} records match your filters.</>}
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
       </div>
     </div>

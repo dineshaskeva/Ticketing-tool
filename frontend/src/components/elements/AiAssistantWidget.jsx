@@ -6,6 +6,10 @@ import { useSelector } from 'react-redux'
 import { images } from '@/assets/assets'
 import { cn } from '@/utils/helpers/cn'
 import { getAssistantTranslations } from '@/utils/entities/portalUtils'
+import { Button } from '@/components/elements/Button'
+import { Select } from '@/components/elements/Select'
+import { Form } from '@/components/elements/Form'
+import { Input } from '@/components/elements/Input'
 
 const TRANSLATIONS = getAssistantTranslations()
 
@@ -129,39 +133,41 @@ export function AiAssistantWidget() {
                 <span className="text-large ellipsis text-semibold">AskEva Connect</span>
               </div>
               <div className="row gap-1-5 keep-size">
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={handleReset}
                   aria-label="Reset conversation"
                   title="Reset chat"
                   className="p-1-5-rounded-2 clickable hover-white smooth hover-bg-white-15 customer-ai-widget-reset-conversation-button"
                 >
                   <RotateCcw className="icon-md" />
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="plain"
                   onClick={() => setOpen(false)}
                   aria-label="Close AI assistant"
                   title="Close"
                   className="p-1-5-rounded-2 clickable hover-white smooth hover-bg-white-15 customer-ai-widget-reset-conversation-button"
                 >
                   <X className="icon-md" />
-                </button>
+                </Button>
               </div>
             </div>
 
             {/* Language Selector Strip */}
             <div className="row justify-end p-2x4 customer-ai-widget-english-actions">
-              <select
+              <Select
+                bare
+                size="small"
                 value={lang}
                 onChange={(e) => setLang(e.target.value)}
                 aria-label="Select assistant language"
-                className="input input-sm clickable"
+                className="clickable"
               >
                 <option value="en">English</option>
                 <option value="ta">தமிழ் (Tamil)</option>
                 <option value="hi">हिन्दी (Hindi)</option>
-              </select>
+              </Select>
             </div>
 
             {/* Conversation Body */}
@@ -180,14 +186,15 @@ export function AiAssistantWidget() {
                   </div>
                   <div className="stack-xs">
                     {t.suggestions.map((item) => (
-                      <button
+                      <Button
                         key={item}
-                        type="button"
                         onClick={() => handleAsk(item)}
-                        className="btn btn-secondary btn-sm full-width"
+                        variant="secondary"
+                        size="sm"
+                        className="full-width"
                       >
                         {item}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -212,8 +219,8 @@ export function AiAssistantWidget() {
                   >
                     <p>{msg.text}</p>
                     {msg.action && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="plain"
                         onClick={() => {
                           navigate(msg.action.to)
                           setOpen(false)
@@ -221,7 +228,7 @@ export function AiAssistantWidget() {
                         className="inline-row text-11px hover-bg-primary-100 text-semibold clickable customer-ai-widget-label-button"
                       >
                         {msg.action.label} →
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -229,42 +236,45 @@ export function AiAssistantWidget() {
             </div>
 
             {/* Footer Query Input + Ask Button */}
-            <form
+            <Form
               onSubmit={(e) => {
                 e.preventDefault()
                 handleAsk()
               }}
               className="row gap-2 p-3 customer-ai-widget-ask-btn-form"
             >
-              <input
-                type="text"
+              <Input
+                bare
+                size="small"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={t.placeholder}
-                className="input input-sm fill-space"
+                className="fill-space"
               />
-              <button
+              <Button
                 type="submit"
                 disabled={!input.trim()}
-                className="btn btn-primary btn-sm keep-size"
+                variant="primary"
+                size="sm"
+                className="keep-size"
               >
                 {t.askBtn}
-              </button>
-            </form>
+              </Button>
+            </Form>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Floating Circular Launcher (matching Image 4) */}
-      <button
-        type="button"
+      <Button
+        variant="plain"
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Chat With AskEva AI"
         className="row rounded-full clickable column-center hover-bg-primary-dark customer-ai-widget-chat-ask-eva-button"
       >
         <span className="text-10px medium customer-ai-widget-chat-label">Chat With</span>
         <span className="text-body mt-0-5 tracking-0-025em extrabold">AskEva</span>
-      </button>
+      </Button>
     </div>
   )
 }

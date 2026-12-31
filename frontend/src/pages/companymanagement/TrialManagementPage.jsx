@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Eye, History, MessageSquareQuote, MoreVertical, Search, ShieldCheck } from 'lucide-react'
-import { Badge, Button, Drawer, Dropdown } from '@/components/elements'
+import { Badge, Button, Drawer, Dropdown, Input, Select, Table } from '@/components/elements'
 import { getTrialStatus } from '@/services/tenantService'
 import { useSelector } from 'react-redux'
 import { formatDate, formatINR } from '@/utils/helpers/formatters'
@@ -86,147 +86,167 @@ export default function TrialManagementPage() {
       <div className="row toolbar-box gap-3 wrap">
         <div className="fill-space anchor search-box">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search business or Business Owner..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={filter}
           onChange={(e) => {
             setFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="all">All Trials</option>
           <option value="active">Active Trials</option>
           <option value="expiring">Expiring Soon (&le;3 days)</option>
           <option value="expired">Expired Trials</option>
           <option value="converted">Converted Trials</option>
-        </select>
+        </Select>
       </div>
 
       {/* Table */}
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">Business &amp; Owner</th>
-                <th className="data-cell">Trial Start &rarr; End</th>
-                <th className="data-cell">Remaining Days</th>
-                <th className="data-cell">Trial Status</th>
-                <th className="data-cell">Feedback</th>
-                <th className="data-cell">Conversion Status</th>
-                <th className="text-right data-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-center-muted pt-10-pb-10">
-                    No trial records match your filters.
-                  </td>
-                </tr>
-              ) : (
-                paged.map((row) => (
-                  <tr key={row.t.id} className="hover-bg-surface-muted-70 smooth">
-                    <td className="data-cell">
-                      <div className="card-title-soft">{row.t.name}</div>
-                      <div className="text-muted">{row.t.ownerName} ({row.t.ownerEmail})</div>
-                    </td>
-                    <td className="nowrap data-cell text-body-2">
-                      {formatDate(row.t.trialStartedAt || row.t.joinedAt)} &rarr;{' '}
-                      {formatDate(row.trial.trialEndsAt)}
-                    </td>
-                    <td className="text-semibold-title nowrap data-cell">
-                      {row.category === 'converted' ? 'Converted' : `${row.trial.daysRemaining} day(s)`}
-                    </td>
-                    <td className="nowrap data-cell">
-                      <Badge
-                        tone={
-                          row.category === 'converted'
-                            ? 'emerald'
-                            : row.category === 'expired'
-                            ? 'rose'
-                            : row.category === 'expiring'
-                            ? 'amber'
-                            : 'sky'
-                        }
+          <Table
+            columns={[
+              {
+                key: 'business_owner',
+                label: <>Business &amp; Owner</>,
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (row) => (
+                  <><div className="card-title-soft">{row.t.name}</div>
+                  <div className="text-muted">{row.t.ownerName} ({row.t.ownerEmail})</div></>
+                ),
+              },
+              {
+                key: 'trial_start_end',
+                label: 'Trial Start → End',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell text-body-2',
+                render: (row) => (
+                  <>{formatDate(row.t.trialStartedAt || row.t.joinedAt)} &rarr;{' '}
+                  {formatDate(row.trial.trialEndsAt)}</>
+                ),
+              },
+              {
+                key: 'remaining_days',
+                label: 'Remaining Days',
+                headerClassName: 'data-cell',
+                className: 'text-semibold-title nowrap data-cell',
+                render: (row) => row.category === 'converted' ? 'Converted' : `${row.trial.daysRemaining} day(s)`,
+              },
+              {
+                key: 'trial_status',
+                label: 'Trial Status',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (row) => (
+                  <Badge
+                    tone={
+                      row.category === 'converted'
+                        ? 'emerald'
+                        : row.category === 'expired'
+                        ? 'rose'
+                        : row.category === 'expiring'
+                        ? 'amber'
+                        : 'sky'
+                    }
+                  >
+                    {row.category === 'converted'
+                      ? 'Converted'
+                      : row.category === 'expired'
+                      ? 'Expired'
+                      : row.category === 'expiring'
+                      ? 'Expiring Soon'
+                      : 'Active Trial'}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'feedback',
+                label: 'Feedback',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (row) => row.feedback.length > 0 ? (
+                    <Badge tone="emerald">Submitted ({row.feedback[0].rating}/5)</Badge>
+                  ) : (
+                    <span className="text-faint">Pending</span>
+                  ),
+              },
+              {
+                key: 'conversion_status',
+                label: 'Conversion Status',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (row) => row.category === 'converted' ? (
+                    <Badge tone="emerald">Paid Active</Badge>
+                  ) : row.convReq ? (
+                    <Badge tone={row.convReq.status === 'pending' ? 'amber' : 'slate'}>
+                      Request {row.convReq.status}
+                    </Badge>
+                  ) : (
+                    <span className="text-faint">Not Requested</span>
+                  ),
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right nowrap data-cell',
+                render: (row) => (
+                  <Dropdown
+                    trigger={
+                      <Button
+                        variant="plain"
+                        className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
                       >
-                        {row.category === 'converted'
-                          ? 'Converted'
-                          : row.category === 'expired'
-                          ? 'Expired'
-                          : row.category === 'expiring'
-                          ? 'Expiring Soon'
-                          : 'Active Trial'}
-                      </Badge>
-                    </td>
-                    <td className="nowrap data-cell">
-                      {row.feedback.length > 0 ? (
-                        <Badge tone="emerald">Submitted ({row.feedback[0].rating}/5)</Badge>
-                      ) : (
-                        <span className="text-faint">Pending</span>
-                      )}
-                    </td>
-                    <td className="nowrap data-cell">
-                      {row.category === 'converted' ? (
-                        <Badge tone="emerald">Paid Active</Badge>
-                      ) : row.convReq ? (
-                        <Badge tone={row.convReq.status === 'pending' ? 'amber' : 'slate'}>
-                          Request {row.convReq.status}
-                        </Badge>
-                      ) : (
-                        <span className="text-faint">Not Requested</span>
-                      )}
-                    </td>
-                    <td className="text-right nowrap data-cell">
-                      <Dropdown
-                        trigger={
-                          <button
-                            type="button"
-                            className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
-                          >
-                            <MoreVertical className="icon-md" />
-                          </button>
-                        }
-                        items={[
-                          {
-                            label: 'View Trial Details',
-                            icon: <Eye className="icon-md" />,
-                            onClick: () => setDrawer({ row, tab: 'details' }),
-                          },
-                          {
-                            label: 'View Trial Feedback',
-                            icon: <MessageSquareQuote className="icon-md" />,
-                            onClick: () => setDrawer({ row, tab: 'feedback' }),
-                          },
-                          {
-                            label: 'View Conversion Request',
-                            icon: <ShieldCheck className="icon-md" />,
-                            onClick: () => setDrawer({ row, tab: 'conversion' }),
-                          },
-                          {
-                            label: 'View Subscription History',
-                            icon: <History className="icon-md" />,
-                            onClick: () => setDrawer({ row, tab: 'history' }),
-                          },
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                        <MoreVertical className="icon-md" />
+                      </Button>
+                    }
+                    items={[
+                      {
+                        label: 'View Trial Details',
+                        icon: <Eye className="icon-md" />,
+                        onClick: () => setDrawer({ row, tab: 'details' }),
+                      },
+                      {
+                        label: 'View Trial Feedback',
+                        icon: <MessageSquareQuote className="icon-md" />,
+                        onClick: () => setDrawer({ row, tab: 'feedback' }),
+                      },
+                      {
+                        label: 'View Conversion Request',
+                        icon: <ShieldCheck className="icon-md" />,
+                        onClick: () => setDrawer({ row, tab: 'conversion' }),
+                      },
+                      {
+                        label: 'View Subscription History',
+                        icon: <History className="icon-md" />,
+                        onClick: () => setDrawer({ row, tab: 'history' }),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+            data={paged}
+            rowKey={(row) => row.t.id}
+            emptyText="No trial records match your filters."
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
 
         {/* Pagination */}
@@ -237,7 +257,12 @@ export default function TrialManagementPage() {
               Previous
             </Button>
             <span className="medium text-body-2">Page {safePage} of {totalPages}</span>
-            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
               Next
             </Button>
           </div>
@@ -262,16 +287,16 @@ export default function TrialManagementPage() {
                   ['conversion', 'Conversion Request'],
                   ['history', 'Sub History'],
                 ].map(([k, l]) => (
-                  <button
+                  <Button
                     key={k}
-                    type="button"
+                    variant="plain"
                     onClick={() => setDrawer({ row, tab: k })}
                     className={`trial-management-drawer-button ${
                       tab === k ? 'fill-primary' : 'tone-neutral'
                     }`}
                   >
                     {l}
-                  </button>
+                  </Button>
                 ))}
               </div>
 

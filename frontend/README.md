@@ -1,6 +1,6 @@
 # AskEva Ticketing Tool
 
-A multi-tenant SaaS technical support ticketing UI built with **React 18**, **Vite**, plain CSS (`src/global.css`), **Framer Motion**, **React Router v6**, **Redux Toolkit**, **Recharts**, and **@dnd-kit**.
+A multi-tenant SaaS technical support ticketing UI built with **React 18**, **Vite**, **Ant Design 6**, plain CSS (`src/global.css`), **Framer Motion**, **React Router v6**, **Redux Toolkit**, **Recharts**, and **@dnd-kit**.
 
 > **Frontend-only demo:** All data lives in Redux Toolkit slices seeded with demo data and persisted to browser storage (`localStorage` for workspace/ticket data across refreshes + `sessionStorage` for the active session, with a **Reset demo data** button on `/login`).
 
@@ -25,24 +25,27 @@ src/
 ├── components
 │   ├── elements    shared UI pieces (Button, Modal, DataTable, ...)
 │   ├── layout      AppLayout, SideBar, NavBar, PortalLayout
-│   ├── modals
+│   ├── modals      every pop-up modal, one folder per feature
 │   └── tabs
-├── context
 ├── data            all demo and page data
 ├── hooks
 ├── pages           one folder per feature, never per role
 ├── redux
 │   ├── apis        RTK Query base API
 │   ├── slices      state and actions
-│   ├── persistence.js
 │   └── store.js
 ├── routes          TicketingRouter (all pages and role access), Guard (403 page)
 ├── services
+├── store           everything for localStorage: storageService (keys, read / write), persistence
 ├── theme           theme.js + theme.jsx (light / dark mode)
 └── utils           helpers; utils/entities exports the data
 ```
 
-**Styles:** everything is in `src/global.css`. Use `input` (with `input-sm` or `input-area`) for fields and `btn btn-primary btn-sm` for buttons.
+**UI components:** built on Ant Design. Import `Button`, `Input`, `Select`, `Form`, `Table`, `Modal`, ... from
+`@/components/elements`, not raw `<button>`, `<input>` or `<table>` tags. Colours come from `src/global.css`
+(`:root` and `html.dark`), and `src/theme/theme.js` passes them to Ant Design.
+
+**Styles:** layout classes are in `src/global.css`, and they win over Ant Design's own styles.
 Reuse the shared classes (`row`, `text-small`, `text-muted`, ...) before adding a new page class.
 
 **Role-based access:** `src/routes/TicketingRouter.jsx` lists every page with the roles that can open it, and
@@ -51,7 +54,7 @@ Reuse the shared classes (`row`, `text-small`, `text-muted`, ...) before adding 
 ### Scripts
 - `npm run dev` — Start Vite development server
 - `npm run build` — Build production bundle (`dist/`)
-- `npm run lint` — Run ESLint across `src/`
+- `npm run lint` — Run oxlint across `src/`
 - `npm run preview` — Preview production build locally
 
 ---

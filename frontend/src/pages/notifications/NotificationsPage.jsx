@@ -13,7 +13,7 @@ import {
   Ticket,
   Trash2,
 } from 'lucide-react'
-import { Badge, Button, Checkbox, EmptyState, Tabs } from '@/components/elements'
+import { Badge, Button, Checkbox, EmptyState, Input, Table, Tabs } from '@/components/elements'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import {
   archiveNotification,
@@ -26,6 +26,7 @@ import {
 import { addToast } from '@/redux/slices/toastsSlice'
 import { normalizeRole } from '@/utils/domain/permissions'
 import { cn } from '@/utils/helpers/cn'
+import { safeRead, safeWrite, STORAGE_KEYS } from '@/store/storageService'
 import { formatDateTime, formatRelativeTime } from '@/utils/helpers/formatters'
 import {
   getDefaultNotificationPrefs,
@@ -33,7 +34,6 @@ import {
 } from '@/utils/entities/notificationUtils'
 
 const CATEGORIES = getNotificationCategories()
-const PREFS_KEY = 'askeva-notification-prefs-v1'
 const DEFAULT_PREFS = getDefaultNotificationPrefs()
 
 function inferCategory(n) {
@@ -45,6 +45,12 @@ function inferCategory(n) {
   if (text.includes('system') || text.includes('maintenance') || text.includes('permission')) return 'System Updates'
   return 'Ticket Updates'
 }
+
+const PREF_CHANNELS = [
+  { key: 'inApp', label: 'In-App' },
+  { key: 'email', label: 'Email' },
+  { key: 'whatsapp', label: 'WhatsApp' },
+]
 
 export default function NotificationsPage() {
   const dispatch = useDispatch()
@@ -58,14 +64,8 @@ export default function NotificationsPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [prefsOpen, setPrefsOpen] = useState(false)
-  const [prefs, setPrefs] = useState(() => {
-    try {
-      const raw = localStorage.getItem(`${PREFS_KEY}-${currentUser?.id || 'default'}`)
-      return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : DEFAULT_PREFS
-    } catch {
-      return DEFAULT_PREFS
-    }
-  })
+  const prefsKey = `${STORAGE_KEYS.NOTIFICATION_PREFS}-${currentUser?.id || 'default'}`
+  const [prefs, setPrefs] = useState(() => ({ ...DEFAULT_PREFS, ...safeRead(prefsKey, {}) }))
 
   const pageSize = 8
 
@@ -112,11 +112,7 @@ export default function NotificationsPage() {
         ...prev,
         [cat]: { ...(prev[cat] || {}), [channel]: !prev[cat]?.[channel] },
       }
-      try {
-        localStorage.setItem(`${PREFS_KEY}-${currentUser?.id || 'default'}`, JSON.stringify(next))
-      } catch {
-        // ignore
-      }
+      safeWrite(prefsKey, next)
       return next
     })
     dispatch(addToast({ title: 'Notification preference saved', message: `${cat} (${channel}) updated.`, type: 'success' }))
@@ -159,15 +155,16 @@ export default function NotificationsPage() {
         <div className="row wrap-gap-2">
           <div className="anchor notifications-block">
             <Search className="icon-sm text-faint pointer-events-none absolute-left-3 top-2-5" />
-            <input
-              type="text"
+            <Input
+              bare
+              size="small"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
                 setPage(1)
               }}
               placeholder="Search notifications..."
-              className="input input-sm full-width-pl-8"
+              className="full-width-pl-8"
             />
           </div>
           {unreadList.length > 0 && (
@@ -200,9 +197,9 @@ export default function NotificationsPage() {
 
         <div className="wrap-row-sm">
           {CATEGORIES.map((cat) => (
-            <button
+            <Button
               key={cat}
-              type="button"
+              variant="plain"
               onClick={() => {
                 setCategoryFilter(cat)
                 setPage(1)
@@ -215,7 +212,7 @@ export default function NotificationsPage() {
               )}
             >
               {cat === 'all' ? 'All Categories' : cat}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -235,31 +232,33 @@ export default function NotificationsPage() {
 
         {prefsOpen && (
           <div className="pt-3-border-top-light table-scroll">
-            <table className="text-small full-width text-left">
-              <thead>
-                <tr className="text-muted border-bottom-light">
-                  <th className="pt-2-pb-2 text-semibold pr-4">Event Category</th>
-                  <th className="text-semibold p-2x4">In-App</th>
-                  <th className="text-semibold p-2x4">Email</th>
-                  <th className="text-semibold p-2x4">WhatsApp</th>
-                </tr>
-              </thead>
-              <tbody className="divided-list">
-                {CATEGORIES.filter((c) => c !== 'all').map((cat) => (
-                  <tr key={cat}>
-                    <td className="pt-2-pb-2 medium text-title pr-4">{cat}</td>
-                    {['inApp', 'email', 'whatsapp'].map((ch) => (
-                      <td key={ch} className="p-2x4">
-                        <Checkbox
-                          checked={Boolean(prefs[cat]?.[ch])}
-                          onChange={() => togglePref(cat, ch)}
-                        />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Table
+              columns={[
+                {
+                  key: 'category',
+                  label: 'Event Category',
+                  headerClassName: 'pt-2-pb-2 text-semibold pr-4',
+                  className: 'pt-2-pb-2 medium text-title pr-4',
+                },
+                ...PREF_CHANNELS.map((ch) => ({
+                  key: ch.key,
+                  label: ch.label,
+                  headerClassName: 'text-semibold p-2x4',
+                  className: 'p-2x4',
+                  render: ({ category }) => (
+                    <Checkbox
+                      aria-label={`${category} ${ch.label}`}
+                      checked={Boolean(prefs[category]?.[ch.key])}
+                      onChange={() => togglePref(category, ch.key)}
+                    />
+                  ),
+                })),
+              ]}
+              data={CATEGORIES.filter((c) => c !== 'all').map((category) => ({ category }))}
+              rowKey="category"
+              headerRowClassName="text-muted border-bottom-light"
+              className="text-small"
+            />
           </div>
         )}
       </div>
@@ -332,8 +331,8 @@ export default function NotificationsPage() {
                     </Button>
                   )}
                   {!n.archived && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="plain"
                       onClick={() => {
                         dispatch(snoozeNotification(n.id, 2))
                         dispatch(addToast({ title: 'Notification snoozed', message: 'Snoozed for 2 hours.', type: 'info' }))
@@ -343,26 +342,26 @@ export default function NotificationsPage() {
                       className="p-1-5-rounded-2 text-faint clickable smooth notifications-snooze-notification-button"
                     >
                       <AlarmClock className="icon-md" />
-                    </button>
+                    </Button>
                   )}
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => dispatch(archiveNotification(n.id, !n.archived))}
                     title={n.archived ? 'Unarchive' : 'Archive'}
                     aria-label={n.archived ? 'Unarchive notification' : 'Archive notification'}
                     className="p-1-5-rounded-2 text-faint clickable hover-bg-surface-subtle smooth notifications-archive-notification-button"
                   >
                     <Archive className="icon-md" />
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="plain"
                     onClick={() => dispatch(deleteNotification(n.id))}
                     title="Delete notification"
                     aria-label="Delete notification"
                     className="p-1-5-rounded-2 delete-button hover-bg-danger-50 smooth"
                   >
                     <Trash2 className="icon-md" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             )

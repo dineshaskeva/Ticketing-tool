@@ -11,7 +11,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { Badge, Button, Input, Select } from '@/components/elements'
+import { Badge, Button, FilePicker, Form, Input, Select } from '@/components/elements'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import {
   resetTenantSettingsGroup,
@@ -19,6 +19,7 @@ import {
   updateTenantSettingsGroup,
 } from '@/redux/slices/financeSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
+import { safeRead, safeRemove, safeWrite, STORAGE_KEYS } from '@/store/storageService'
 import { formatDateTime } from '@/utils/helpers/formatters'
 import { getAddressSuggestions, getGstStateCodes } from '@/utils/entities/settingsUtils'
 
@@ -30,8 +31,8 @@ const ADDRESS_SUGGESTIONS = getAddressSuggestions()
 
 const GST_STATE_CODES = getGstStateCodes()
 
-const DRAFT_KEY = 'askeva-business-profile-draft'
-const HISTORY_KEY = 'askeva-business-profile-history'
+const draftKey = (companyId) => `${STORAGE_KEYS.BUSINESS_PROFILE_DRAFT}-${companyId}`
+const historyKey = (companyId) => `${STORAGE_KEYS.BUSINESS_PROFILE_HISTORY}-${companyId}`
 
 export default function BusinessProfileSettingsPage({ embedded = false }) {
   const dispatch = useDispatch()
@@ -66,13 +67,7 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
       taxContactEmail: saved.taxContactEmail || tenant?.ownerEmail || '',
       taxContactPhone: saved.taxContactPhone || tenant?.phone || '',
     }
-    try {
-      const draftRaw = localStorage.getItem(`${DRAFT_KEY}-${companyId}`)
-      if (draftRaw) return { ...base, ...JSON.parse(draftRaw) }
-    } catch {
-      // ignore
-    }
-    return base
+    return { ...base, ...safeRead(draftKey(companyId), {}) }
   }, [companyId])
 
   const [form, setForm] = useState(initialForm)
@@ -82,21 +77,8 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
   const [logoMeta, setLogoMeta] = useState(null)
   const [logoError, setLogoError] = useState('')
   const [taxVerified, setTaxVerified] = useState(null)
-  const [hasDraft, setHasDraft] = useState(() => {
-    try {
-      return Boolean(localStorage.getItem(`${DRAFT_KEY}-${companyId}`))
-    } catch {
-      return false
-    }
-  })
-  const [changeHistory, setChangeHistory] = useState(() => {
-    try {
-      const raw = localStorage.getItem(`${HISTORY_KEY}-${companyId}`)
-      return raw ? JSON.parse(raw) : []
-    } catch {
-      return []
-    }
-  })
+  const [hasDraft, setHasDraft] = useState(() => Boolean(safeRead(draftKey(companyId))))
+  const [changeHistory, setChangeHistory] = useState(() => safeRead(historyKey(companyId), []))
 
   const isDirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(savedSnapshot),
@@ -219,16 +201,13 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
   }
 
   const handleSaveDraft = () => {
-    try {
-      localStorage.setItem(`${DRAFT_KEY}-${companyId}`, JSON.stringify(form))
+    if (safeWrite(draftKey(companyId), form)) {
       setHasDraft(true)
       dispatch(addToast({
         title: 'Draft saved',
         message: 'Business profile draft saved locally.',
         type: 'info',
       }))
-    } catch {
-      // ignore
     }
   }
 
@@ -267,21 +246,13 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
       }
       const nextHistory = [entry, ...changeHistory].slice(0, 25)
       setChangeHistory(nextHistory)
-      try {
-        localStorage.setItem(`${HISTORY_KEY}-${companyId}`, JSON.stringify(nextHistory))
-      } catch {
-        // ignore
-      }
+      safeWrite(historyKey(companyId), nextHistory)
     }
 
     dispatch(updateTenantSettingsGroup(companyId, 'businessProfile', normalized, 'Business Profile & Tax saved'))
     setSavedSnapshot(normalized)
-    try {
-      localStorage.removeItem(`${DRAFT_KEY}-${companyId}`)
-      setHasDraft(false)
-    } catch {
-      // ignore
-    }
+    safeRemove(draftKey(companyId))
+    setHasDraft(false)
   }
 
   const handleReset = () => {
@@ -293,16 +264,12 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
     setForm((prev) => ({ ...prev, ...fresh }))
     setSavedSnapshot((prev) => ({ ...prev, ...fresh }))
     setErrors({})
-    try {
-      localStorage.removeItem(`${DRAFT_KEY}-${companyId}`)
-      setHasDraft(false)
-    } catch {
-      // ignore
-    }
+    safeRemove(draftKey(companyId))
+    setHasDraft(false)
   }
 
   return (
-    <form onSubmit={handleSave} noValidate className="stack-xl">
+    <Form onSubmit={handleSave} noValidate className="stack-xl">
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
@@ -321,7 +288,12 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
           </div>
 
           <div className="row gap-2-5">
-            <Button type="button" variant="secondary" leftIcon={<RotateCcw className="icon-md" />} onClick={handleReset}>
+            <Button
+              type="button"
+              variant="secondary"
+              leftIcon={<RotateCcw className="icon-md" />}
+              onClick={handleReset}
+            >
               Reset
             </Button>
             <Button type="button" variant="secondary" onClick={handleSaveDraft}>
@@ -357,22 +329,26 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
               {logoMeta && ` • Uploaded: ${logoMeta.width}×${logoMeta.height}px (${logoMeta.sizeKb} KB)`}
             </div>
             <div className="row wrap-gap-2">
-              <label className="inline-row text-small rounded-2-border gap-1-5 text-semibold business-profile-settings-replace-logo-field-label">
-                <Upload className="icon-sm" />
-                <span>{form.logoUrl ? 'Replace Logo' : 'Upload Logo'}</span>
-                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={handleLogoUpload} className="is-hidden" />
-              </label>
+              <FilePicker
+                size="sm"
+                leftIcon={<Upload className="icon-sm" />}
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                onChange={handleLogoUpload}
+              >
+                {form.logoUrl ? 'Replace Logo' : 'Upload Logo'}
+</FilePicker>
               {form.logoUrl && (
-                <button
-                  type="button"
+                <Button
                   onClick={() => {
                     setForm((p) => ({ ...p, logoUrl: '' }))
                     setLogoMeta(null)
                   }}
-                  className="btn btn-danger-outline btn-sm"
+                  variant="danger-outline"
+                  size="sm"
+                  leftIcon={<Trash2 className="icon-sm" />}
                 >
-                  <Trash2 className="icon-sm" /> Remove
-                </button>
+                  Remove
+                </Button>
               )}
             </div>
             {logoError && (
@@ -437,9 +413,9 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
             {addressQueryOpen && matchingAddresses.length > 0 && (
               <div className="overflow-y-auto rounded-3-border mt-1 bg-surface absolute business-profile-settings-box">
                 {matchingAddresses.map((s) => (
-                  <button
+                  <Button
                     key={s.label}
-                    type="button"
+                    variant="plain"
                     onMouseDown={() => {
                       setForm((prev) => ({
                         ...prev,
@@ -453,7 +429,7 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
                     className="text-small full-width clickable text-body-2 p-2x3 business-profile-settings-label-button"
                   >
                     {s.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -651,6 +627,6 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
           </div>
         )}
       </div>
-    </form>
+    </Form>
   )
 }

@@ -7,15 +7,11 @@ import {
   CheckCircle2,
   Clock,
   Eye,
-  FileText,
   Mail,
   MessageCircle,
   MessageSquareQuote,
-  Rocket,
-  Upload,
-  X,
 } from 'lucide-react'
-import { Badge, Button, Input, Modal, Select, Textarea } from '@/components/elements'
+import { Badge, Button, Form, Input, Select, Table } from '@/components/elements'
 import { getTenantEntitlements } from '@/services/entitlementService'
 import { isAgentRole, isStaffRole, normalizeRole } from '@/utils/domain/permissions'
 import { getTrialStatus } from '@/services/tenantService'
@@ -30,8 +26,14 @@ import {
 } from '@/redux/slices/platformSlice'
 import { getDefaultIntegrations } from '@/utils/entities/platformUtils'
 import { cn } from '@/utils/helpers/cn'
+import { safeReadText, safeWriteText, STORAGE_KEYS } from '@/store/storageService'
 import { formatDate, formatINR } from '@/utils/helpers/formatters'
 import { getCompareModules } from '@/utils/entities/subscriptionUtils'
+import { TrialFeedbackModal } from '@/components/modals/subscriptionmanagement/TrialFeedbackModal'
+import { ComparePlanModal } from '@/components/modals/subscriptionmanagement/ComparePlanModal'
+import { PlanChangeModal } from '@/components/modals/subscriptionmanagement/PlanChangeModal'
+import { ViewInvoiceModal } from '@/components/modals/subscriptionmanagement/ViewInvoiceModal'
+import { UploadProofModal } from '@/components/modals/subscriptionmanagement/UploadProofModal'
 
 const DEFAULT_INTEGRATIONS = getDefaultIntegrations()
 
@@ -156,19 +158,14 @@ export default function SubscriptionPage() {
     const milestones = [7, 3, 1]
     const matched = milestones.find((d) => trial.daysRemaining <= d)
     if (!matched) return
-    const key = `askeva-trial-rem-${tenant.id}-${matched}d`
-    try {
-      if (localStorage.getItem(key)) return
-      localStorage.setItem(key, new Date().toISOString())
-      dispatch(addNotification({
-        companyId: tenant.id,
-        category: 'Subscription',
-        title: `Trial expires in ${trial.daysRemaining} day(s)`,
-        message: `Automated ${matched}-day trial expiry reminder dispatched via In-App, Email, and WhatsApp.`,
-      }))
-    } catch {
-      // ignore
-    }
+    const key = `${STORAGE_KEYS.TRIAL_REMINDER}-${tenant.id}-${matched}d`
+    if (safeReadText(key) || !safeWriteText(key, new Date().toISOString())) return
+    dispatch(addNotification({
+      companyId: tenant.id,
+      category: 'Subscription',
+      title: `Trial expires in ${trial.daysRemaining} day(s)`,
+      message: `Automated ${matched}-day trial expiry reminder dispatched via In-App, Email, and WhatsApp.`,
+    }))
   }, [tenant, trial.isTrial, trial.isExpired, trial.daysRemaining, dispatch])
 
   if (!tenant) return null
@@ -463,58 +460,49 @@ export default function SubscriptionPage() {
 
         {showSideBySideCompare && (
           <div className="rounded-3-border table-scroll">
-            <table className="text-small data-table">
-              <thead>
-                <tr className="border-bottom bg-surface-muted-body">
-                  <th className="text-semibold p-2-5x4">Feature / Limit</th>
-                  {plans.map((p) => (
-                    <th key={p.id} className="text-semibold p-2-5x4 text-strong-2">
-                      {p.name} ({formatINR(p.monthlyPrice)}/mo)
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divided-list">
-                <tr>
-                  <td className="medium text-body-2 p-2x4">Agent Capacity</td>
-                  {plans.map((p) => <td key={p.id} className="text-semibold p-2x4">{p.maxAgents}</td>)}
-                </tr>
-                <tr>
-                  <td className="medium text-body-2 p-2x4">Monthly Ticket Limit</td>
-                  {plans.map((p) => <td key={p.id} className="text-semibold p-2x4">{p.maxTicketsPerMonth}/mo</td>)}
-                </tr>
-                <tr>
-                  <td className="medium text-body-2 p-2x4">Departments / Queues</td>
-                  {plans.map((p) => <td key={p.id} className="text-semibold p-2x4">{p.maxDepartments} / {p.maxQueues}</td>)}
-                </tr>
-                <tr>
-                  <td className="medium text-body-2 p-2x4">SLA Features</td>
-                  {plans.map((p) => (
-                    <td key={p.id} className="p-2x4">
-                      {(p.enabledModules || []).includes('SLA Escalations & Alerts') ? (
-                        <Badge tone="emerald">Included</Badge>
-                      ) : (
-                        <Badge tone="slate">Basic</Badge>
-                      )}
-                    </td>
-                  ))}
-                </tr>
-                {COMPARE_MODULES.map((mod) => (
-                  <tr key={mod}>
-                    <td className="medium text-body-2 p-2x4">{mod}</td>
-                    {plans.map((p) => (
-                      <td key={p.id} className="p-2x4">
-                        {(p.enabledModules || []).includes(mod) ? (
-                          <span className="text-semibold text-success-700">Included</span>
-                        ) : (
-                          <span className="text-faint">—</span>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Table
+              columns={[
+                {
+                  key: 'label',
+                  label: 'Feature / Limit',
+                  headerClassName: 'text-semibold p-2-5x4',
+                  className: 'medium text-body-2 p-2x4',
+                },
+                ...plans.map((p) => ({
+                  key: p.id,
+                  label: `${p.name} (${formatINR(p.monthlyPrice)}/mo)`,
+                  headerClassName: 'text-semibold p-2-5x4 text-strong-2',
+                  className: 'text-semibold p-2x4',
+                  render: (row) => row.show(p),
+                })),
+              ]}
+              data={[
+                { label: 'Agent Capacity', show: (p) => p.maxAgents },
+                { label: 'Monthly Ticket Limit', show: (p) => `${p.maxTicketsPerMonth}/mo` },
+                { label: 'Departments / Queues', show: (p) => `${p.maxDepartments} / ${p.maxQueues}` },
+                {
+                  label: 'SLA Features',
+                  show: (p) =>
+                    (p.enabledModules || []).includes('SLA Escalations & Alerts') ? (
+                      <Badge tone="emerald">Included</Badge>
+                    ) : (
+                      <Badge tone="slate">Basic</Badge>
+                    ),
+                },
+                ...COMPARE_MODULES.map((mod) => ({
+                  label: mod,
+                  show: (p) =>
+                    (p.enabledModules || []).includes(mod) ? (
+                      <span className="text-success-700">Included</span>
+                    ) : (
+                      <span className="text-faint">—</span>
+                    ),
+                })),
+              ]}
+              rowKey="label"
+              headerRowClassName="border-bottom bg-surface-muted-body"
+              className="text-small"
+            />
           </div>
         )}
         <div className="grid-1 gap-4 subscription-grid-2">
@@ -560,31 +548,31 @@ export default function SubscriptionPage() {
                 </div>
 
                 {isCurrent ? (
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     disabled
                     className="text-small text-faint text-semibold full-width rounded-3 subscription-active-plan-button"
                   >
                     Active Plan
-                  </button>
+                  </Button>
                 ) : isUpgrade ? (
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => openCompareModal(p)}
                     className="inline-row text-small gap-1-5 text-semibold full-width subscription-open-compare-modal-button"
                   >
                     <ArrowUp className="icon-sm" />
                     Upgrade to {p.name}
-                  </button>
+                  </Button>
                 ) : (
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => openCompareModal(p)}
                     className="subscription-open-compare-modal-button-2"
                   >
                     <ArrowDown className="icon-sm" />
                     Downgrade to {p.name}
-                  </button>
+                  </Button>
                 )}
               </div>
             )
@@ -712,74 +700,105 @@ export default function SubscriptionPage() {
           </div>
         ) : (
           <div className="table-scroll">
-            <table className="text-small data-table">
-              <thead>
-                <tr className="text-muted border-bottom-light bg-surface-muted-70">
-                  <th className="text-semibold p-3x5">Invoice / Ref #</th>
-                  <th className="text-semibold data-cell-compact">Plan</th>
-                  <th className="text-semibold data-cell-compact">Type</th>
-                  <th className="text-semibold data-cell-compact">Cycle</th>
-                  <th className="text-semibold data-cell-compact">Amount</th>
-                  <th className="text-semibold data-cell-compact">Date</th>
-                  <th className="text-semibold p-3x5">Status</th>
-                  <th className="text-right text-semibold p-3x5">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divided-list">
-                {historyRows.map((row, idx) => (
-                  <tr key={`${row.id}-${idx}`} className="subscription-id-table-row">
-                    <td className="mono-bold text-strong-2 data-cell-wide">{row.id}</td>
-                    <td className="data-cell">
-                      <Badge tone="emerald">{row.plan}</Badge>
-                    </td>
-                    <td className="data-cell-secondary">{row.type}</td>
-                    <td className="data-cell-body">{row.cycle}</td>
-                    <td className="text-semibold data-cell text-strong-2">
-                      {formatINR(row.amount)}
-                    </td>
-                    <td className="data-cell-secondary">{row.date}</td>
-                    <td className="data-cell-wide">
-                      <Badge tone={row.tone}>{row.status}</Badge>
-                    </td>
-                    <td className="text-right nowrap data-cell-wide">
-                      <div className="inline-row-wide">
-                        {row.invoiceObj && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            leftIcon={<Eye className="icon-sm" />}
-                            onClick={() => setViewInvoiceTarget(row)}
-                          >
-                            View Invoice
-                          </Button>
-                        )}
-                        {row.canPay && (
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setProofError('')
-                              setTxRef('')
-                              setProofName('')
-                              setProofImageUrl('')
-                              setProofTarget({
-                                requestId: row.requestId,
-                                invoiceId: row.rawInvoiceId || row.id,
-                                planName: row.plan,
-                                cycle: row.cycle,
-                                amount: row.amount,
-                              })
-                            }}
-                          >
-                            Approve &amp; Pay
-                          </Button>
-                        )}
-                        {!row.invoiceObj && !row.canPay && <span className="text-faint">—</span>}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Table
+              columns={[
+                {
+                  key: 'invoice_ref',
+                  label: 'Invoice / Ref #',
+                  headerClassName: 'text-semibold p-3x5',
+                  className: 'mono-bold text-strong-2 data-cell-wide',
+                  render: (row) => row.id,
+                },
+                {
+                  key: 'plan',
+                  label: 'Plan',
+                  headerClassName: 'text-semibold data-cell-compact',
+                  className: 'data-cell',
+                  render: (row) => <Badge tone="emerald">{row.plan}</Badge>,
+                },
+                {
+                  key: 'type',
+                  label: 'Type',
+                  headerClassName: 'text-semibold data-cell-compact',
+                  className: 'data-cell-secondary',
+                  render: (row) => row.type,
+                },
+                {
+                  key: 'cycle',
+                  label: 'Cycle',
+                  headerClassName: 'text-semibold data-cell-compact',
+                  className: 'data-cell-body',
+                  render: (row) => row.cycle,
+                },
+                {
+                  key: 'amount',
+                  label: 'Amount',
+                  headerClassName: 'text-semibold data-cell-compact',
+                  className: 'text-semibold data-cell text-strong-2',
+                  render: (row) => formatINR(row.amount),
+                },
+                {
+                  key: 'date',
+                  label: 'Date',
+                  headerClassName: 'text-semibold data-cell-compact',
+                  className: 'data-cell-secondary',
+                  render: (row) => row.date,
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  headerClassName: 'text-semibold p-3x5',
+                  className: 'data-cell-wide',
+                  render: (row) => <Badge tone={row.tone}>{row.status}</Badge>,
+                },
+                {
+                  key: 'action',
+                  label: 'Action',
+                  headerClassName: 'text-right text-semibold p-3x5',
+                  className: 'text-right nowrap data-cell-wide',
+                  render: (row) => (
+                    <div className="inline-row-wide">
+                      {row.invoiceObj && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<Eye className="icon-sm" />}
+                          onClick={() => setViewInvoiceTarget(row)}
+                        >
+                          View Invoice
+                        </Button>
+                      )}
+                      {row.canPay && (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setProofError('')
+                            setTxRef('')
+                            setProofName('')
+                            setProofImageUrl('')
+                            setProofTarget({
+                              requestId: row.requestId,
+                              invoiceId: row.rawInvoiceId || row.id,
+                              planName: row.plan,
+                              cycle: row.cycle,
+                              amount: row.amount,
+                            })
+                          }}
+                        >
+                          Approve &amp; Pay
+                        </Button>
+                      )}
+                      {!row.invoiceObj && !row.canPay && <span className="text-faint">—</span>}
+                    </div>
+                  ),
+                },
+              ]}
+              data={historyRows}
+              rowKey={(row, idx) => `${row.id}-${idx}`}
+              headerRowClassName="text-muted border-bottom-light bg-surface-muted-70"
+              rowClassName="subscription-id-table-row"
+              className="text-small"
+            />
           </div>
         )}
       </div>
@@ -792,7 +811,7 @@ export default function SubscriptionPage() {
             Request additional platform integrations for your organization.
           </div>
         </div>
-        <form
+        <Form
           onSubmit={(e) => {
             e.preventDefault()
             if (!tenant) return
@@ -823,44 +842,55 @@ export default function SubscriptionPage() {
           <Button type="submit" className="keep-size">
             Request Add-on
           </Button>
-        </form>
+        </Form>
 
         {integrationRequests.filter((r) => r.tenantId === tenant?.id).length > 0 && (
           <div className="rounded-3-border table-scroll">
-            <table className="text-small data-table">
-              <thead>
-                <tr className="border-bottom text-muted bg-surface-muted">
-                  <th className="text-semibold p-2-5x4">Requested Integration</th>
-                  <th className="text-semibold p-2-5x4">Submission Date</th>
-                  <th className="text-semibold p-2-5x4">Approval Status</th>
-                  <th className="text-semibold p-2-5x4">Admin Remarks</th>
-                </tr>
-              </thead>
-              <tbody className="divided-list">
-                {integrationRequests
-                  .filter((r) => r.tenantId === tenant?.id)
-                  .map((r) => (
-                    <tr key={r.id}>
-                      <td className="text-semibold p-2-5x4 text-strong-2">{r.integrationName}</td>
-                      <td className="text-secondary p-2-5x4">
-                        {formatDate(r.createdAt || r.submittedAt || new Date().toISOString())}
-                      </td>
-                      <td className="p-2-5x4">
-                        <Badge
-                          tone={
-                            r.status === 'approved' ? 'emerald' : r.status === 'rejected' ? 'rose' : 'amber'
-                          }
-                        >
-                          {r.status}
-                        </Badge>
-                      </td>
-                      <td className="text-secondary p-2-5x4">
-                        {r.adminRemarks || r.notes || 'Pending Super Admin review'}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+            <Table
+              columns={[
+                {
+                  key: 'requested_integration',
+                  label: 'Requested Integration',
+                  headerClassName: 'text-semibold p-2-5x4',
+                  className: 'text-semibold p-2-5x4 text-strong-2',
+                  render: (r) => r.integrationName,
+                },
+                {
+                  key: 'submission_date',
+                  label: 'Submission Date',
+                  headerClassName: 'text-semibold p-2-5x4',
+                  className: 'text-secondary p-2-5x4',
+                  render: (r) => formatDate(r.createdAt || r.submittedAt || new Date().toISOString()),
+                },
+                {
+                  key: 'approval_status',
+                  label: 'Approval Status',
+                  headerClassName: 'text-semibold p-2-5x4',
+                  className: 'p-2-5x4',
+                  render: (r) => (
+                    <Badge
+                      tone={
+                        r.status === 'approved' ? 'emerald' : r.status === 'rejected' ? 'rose' : 'amber'
+                      }
+                    >
+                      {r.status}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: 'admin_remarks',
+                  label: 'Admin Remarks',
+                  headerClassName: 'text-semibold p-2-5x4',
+                  className: 'text-secondary p-2-5x4',
+                  render: (r) => r.adminRemarks || r.notes || 'Pending Super Admin review',
+                },
+              ]}
+              data={integrationRequests
+                  .filter((r) => r.tenantId === tenant?.id)}
+              rowKey="id"
+              headerRowClassName="border-bottom text-muted bg-surface-muted"
+              className="text-small"
+            />
           </div>
         )}
       </div>
@@ -899,437 +929,78 @@ export default function SubscriptionPage() {
       )}
 
       {/* Submit Trial Feedback Modal */}
-      <Modal
-        open={feedbackOpen}
-        onClose={() => setFeedbackOpen(false)}
-        title="Submit 14-Day Trial Feedback"
-      >
-        <form onSubmit={handleFeedbackSubmit} className="stack-md">
-          {feedbackError && (
-            <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{feedbackError}</div>
-          )}
-          <Select
-            label="Rating"
-            value={rating}
-            onChange={(e) => setRating(e.target.value)}
-            options={[
-              { value: '5', label: '5 — Excellent' },
-              { value: '4', label: '4 — Good' },
-              { value: '3', label: '3 — Average' },
-              { value: '2', label: '2 — Needs Improvement' },
-              { value: '1', label: '1 — Poor' },
-            ]}
-          />
-          <Textarea
-            label="Your Feedback"
-            value={feedbackText}
-            onChange={(e) => setFeedbackText(e.target.value)}
-            placeholder="Share your experience with ASKEVA Ticketing Tool..."
-            rows={3}
-            required
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setFeedbackOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit">
-              Submit Feedback
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <TrialFeedbackModal
+        feedbackOpen={feedbackOpen}
+        setFeedbackOpen={setFeedbackOpen}
+        rating={rating}
+        setRating={setRating}
+        feedbackText={feedbackText}
+        setFeedbackText={setFeedbackText}
+        feedbackError={feedbackError}
+        handleFeedbackSubmit={handleFeedbackSubmit}
+      />
 
       {/* Step 1: Plan Comparison Modal (Image 3 style — Pay button removed, Request Plan added) */}
-      <Modal
-        open={Boolean(comparePlan)}
-        onClose={() => setComparePlan(null)}
-        title={
-          <span className="inline-row-wide">
-            <Rocket className="icon-md text-28a735" />
-            <span>
-              {comparePlan && comparePlan.monthlyPrice < (currentPlan?.monthlyPrice || 0) && !trial.isTrial
-                ? 'Downgrade Plan'
-                : 'Upgrade Plan'}
-              : {trial.isTrial ? '14-Day Trial' : currentPlan?.name || tenant.plan} &rarr;{' '}
-              {comparePlan?.name}
-            </span>
-          </span>
-        }
-        size="lg"
-      >
-        {comparePlan && (
-          <div className="stack-md">
-            <div>
-              <div className="text-small text-semibold text-body-2 mb-2">Billing Cycle</div>
-              <div className="half-grid-tight">
-                <button
-                  type="button"
-                  onClick={() => setCompareCycle('Monthly')}
-                  className={cn(
-                    'text-small text-semibold clickable rounded-3 smooth subscription-compare-cycle-button',
-                    compareCycle === 'Monthly'
-                      ? 'text-28a735 border-28a735 subscription-compare-cycle-button-monthly'
-                      : 'border-border bg-surface-body'
-                  )}
-                >
-                  Monthly ({formatINR(comparePlan.monthlyPrice)}/mo)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCompareCycle('Annual')}
-                  className={cn(
-                    'text-small text-semibold clickable rounded-3 smooth subscription-compare-cycle-button',
-                    compareCycle === 'Annual'
-                      ? 'text-28a735 border-28a735 subscription-compare-cycle-button-monthly'
-                      : 'border-border bg-surface-body'
-                  )}
-                >
-                  Annual ({formatINR(comparePlan.annualPrice)}/yr — Save ~16%)
-                </button>
-              </div>
-            </div>
-
-            <div className="rounded-3-border overflow-hidden">
-              <table className="text-small data-table">
-                <thead>
-                  <tr className="border-bottom text-body-2 subscription-entitlement-limit-table-row">
-                    <th className="text-semibold p-2-5x4">Entitlement / Limit</th>
-                    <th className="text-semibold p-2-5x4">
-                      Current ({trial.isTrial ? 'Trial' : currentPlan?.name})
-                    </th>
-                    <th className="text-28a735 text-semibold p-2-5x4">
-                      New ({comparePlan.name})
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divided-list">
-                  <tr>
-                    <td className="medium p-2-5x4 text-title">Support Agents</td>
-                    <td className="text-muted p-2-5x4">{maxAgents}</td>
-                    <td className="text-semibold p-2-5x4 text-strong-2">{comparePlan.maxAgents}</td>
-                  </tr>
-                  <tr>
-                    <td className="medium p-2-5x4 text-title">Monthly Tickets</td>
-                    <td className="text-muted p-2-5x4">{maxTickets}</td>
-                    <td className="text-semibold p-2-5x4 text-strong-2">
-                      {comparePlan.maxTicketsPerMonth}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="medium p-2-5x4 text-title">Departments &amp; Queues</td>
-                    <td className="text-muted p-2-5x4">
-                      {maxDepartments} / {maxQueues}
-                    </td>
-                    <td className="text-semibold p-2-5x4 text-strong-2">
-                      {comparePlan.maxDepartments} / {comparePlan.maxQueues}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="medium p-2-5x4 text-title">Messages / mo</td>
-                    <td className="text-muted p-2-5x4">{maxMessages}</td>
-                    <td className="text-semibold p-2-5x4 text-strong-2">
-                      {comparePlan.maxMessagesPerMonth}
-                    </td>
-                  </tr>
-                  {COMPARE_MODULES.map((mod) => {
-                    const hasCurr = (entitlement.enabledModules || []).includes(mod)
-                    const hasNext = (comparePlan.enabledModules || []).includes(mod)
-                    return (
-                      <tr key={mod}>
-                        <td className="medium p-2-5x4 text-title">{mod}</td>
-                        <td className="text-muted p-2-5x4">
-                          {hasCurr ? 'Enabled' : 'Disabled'}
-                        </td>
-                        <td
-                          className={cn(
-                            'text-semibold p-2-5x4',
-                            hasNext ? 'text-28a735' : 'text-faint'
-                          )}
-                        >
-                          {hasNext ? 'Enabled' : 'Disabled'}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="row text-small between rounded-3 data-cell-compact subscription-name-panel-2">
-              <span className="text-semibold-title">
-                {comparePlan.name} ({compareCycle}) price
-              </span>
-              <span className="text-large text-28a735 bold">
-                {formatINR(
-                  compareCycle === 'Annual' ? comparePlan.annualPrice : comparePlan.monthlyPrice
-                )}
-              </span>
-            </div>
-
-            <div className="justify-end flex-gap-2 pt-2-border-top-light">
-              <Button variant="secondary" type="button" onClick={() => setComparePlan(null)}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="button" onClick={proceedToRequestPlan}>
-                Request Plan
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <ComparePlanModal
+        tenant={tenant}
+        currentPlan={currentPlan}
+        trial={trial}
+        entitlement={entitlement}
+        comparePlan={comparePlan}
+        setComparePlan={setComparePlan}
+        compareCycle={compareCycle}
+        setCompareCycle={setCompareCycle}
+        maxAgents={maxAgents}
+        maxTickets={maxTickets}
+        maxDepartments={maxDepartments}
+        maxQueues={maxQueues}
+        maxMessages={maxMessages}
+        proceedToRequestPlan={proceedToRequestPlan}
+      />
 
       {/* Step 2: Request Plan Change Modal (Image 4) */}
-      <Modal
-        open={requestOpen}
-        onClose={() => setRequestOpen(false)}
-        title="Request Plan Change"
-        description="Your plan change request will be reviewed by ASKEVA Super Admin before activation."
-      >
-        <form onSubmit={handlePlanRequestSubmit} className="stack-md">
-          {reqError && (
-            <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{reqError}</div>
-          )}
-          <div className="grid-1 gap-3 form-grid">
-            <Select
-              label="Select Plan"
-              value={reqPlanId}
-              onChange={(e) => setReqPlanId(e.target.value)}
-              options={plans.map((p) => ({
-                value: p.id,
-                label: `${p.name} (${formatINR(p.monthlyPrice)}/mo)`,
-              }))}
-            />
-            <Select
-              label="Billing Cycle"
-              value={reqCycle}
-              onChange={(e) => setReqCycle(e.target.value)}
-              options={[
-                { value: 'Monthly', label: 'Monthly' },
-                { value: 'Annual', label: 'Annual' },
-              ]}
-            />
-          </div>
-          <Textarea
-            label="Notes (Optional)"
-            value={reqNotes}
-            onChange={(e) => setReqNotes(e.target.value)}
-            rows={2}
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setRequestOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit">
-              Submit for Approval
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <PlanChangeModal
+        plans={plans}
+        requestOpen={requestOpen}
+        setRequestOpen={setRequestOpen}
+        reqPlanId={reqPlanId}
+        setReqPlanId={setReqPlanId}
+        reqCycle={reqCycle}
+        setReqCycle={setReqCycle}
+        reqNotes={reqNotes}
+        setReqNotes={setReqNotes}
+        reqError={reqError}
+        handlePlanRequestSubmit={handlePlanRequestSubmit}
+      />
 
       {/* View Proforma Invoice Modal (Business Owner) */}
-      <Modal
-        open={Boolean(viewInvoiceTarget)}
-        onClose={() => setViewInvoiceTarget(null)}
-        title={`Proforma Invoice — ${viewInvoiceTarget?.id || ''}`}
-        description="Review the invoice sent by ASKEVA Super Admin."
-      >
-        {viewInvoiceTarget?.invoiceObj && (
-          <div className="stack-md text-small">
-            <div className="stack-xs rounded-3-border p-4-bg-surface-muted">
-              <div className="between flex">
-                <span className="text-muted">Organization:</span>
-                <strong className="text-strong">{tenant.name}</strong>
-              </div>
-              <div className="between flex">
-                <span className="text-muted">Item / Plan:</span>
-                <strong className="text-strong">
-                  {viewInvoiceTarget.plan} ({viewInvoiceTarget.cycle})
-                </strong>
-              </div>
-              <div className="between flex">
-                <span className="text-muted">Issued Date:</span>
-                <strong className="text-strong">{viewInvoiceTarget.date}</strong>
-              </div>
-              <div className="between flex">
-                <span className="text-muted">Due Date:</span>
-                <strong className="text-strong">
-                  {formatDate(viewInvoiceTarget.invoiceObj.dueDate)}
-                </strong>
-              </div>
-              {viewInvoiceTarget.invoiceObj.subtotal !== undefined && (
-                <>
-                  <div className="between pt-2-border-top flex">
-                    <span className="text-muted">Subtotal:</span>
-                    <span>{formatINR(viewInvoiceTarget.invoiceObj.subtotal)}</span>
-                  </div>
-                  <div className="between flex">
-                    <span className="text-muted">
-                      GST ({viewInvoiceTarget.invoiceObj.taxRate ?? 18}%):
-                    </span>
-                    <span>{formatINR(viewInvoiceTarget.invoiceObj.taxAmount || 0)}</span>
-                  </div>
-                </>
-              )}
-              <div className="text-body between pt-2-border-top flex">
-                <strong className="text-strong">Total Amount:</strong>
-                <strong className="text-28a735">{formatINR(viewInvoiceTarget.amount)}</strong>
-              </div>
-              {viewInvoiceTarget.invoiceObj.notes && (
-                <div className="text-secondary pt-2-border-top">
-                  <span className="text-faint block subscription-notes-label">Notes:</span>
-                  {viewInvoiceTarget.invoiceObj.notes}
-                </div>
-              )}
-            </div>
-            <div className="justify-end flex-gap-2">
-              <Button variant="secondary" type="button" onClick={() => setViewInvoiceTarget(null)}>
-                Close
-              </Button>
-              {viewInvoiceTarget.canPay && (
-                <Button
-                  type="button"
-                  onClick={() => {
-                    const row = viewInvoiceTarget
-                    setViewInvoiceTarget(null)
-                    setProofError('')
-                    setTxRef('')
-                    setProofName('')
-                    setProofImageUrl('')
-                    setProofTarget({
-                      requestId: row.requestId,
-                      invoiceId: row.rawInvoiceId || row.id,
-                      planName: row.plan,
-                      cycle: row.cycle,
-                      amount: row.amount,
-                    })
-                  }}
-                >
-                  Approve &amp; Pay
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </Modal>
+      <ViewInvoiceModal
+        tenant={tenant}
+        viewInvoiceTarget={viewInvoiceTarget}
+        setViewInvoiceTarget={setViewInvoiceTarget}
+        setProofTarget={setProofTarget}
+        setTxRef={setTxRef}
+        setProofName={setProofName}
+        setProofImageUrl={setProofImageUrl}
+        setProofError={setProofError}
+      />
 
       {/* Step 3: Approve Invoice & Upload Payment Proof Modal */}
-      <Modal
-        open={Boolean(proofTarget)}
-        onClose={() => setProofTarget(null)}
-        title="Approve Invoice & Upload Payment Proof"
-        description="Confirm your invoice payment and send proof to ASKEVA Super Admin for plan activation."
-      >
-        {proofTarget && (
-          <form onSubmit={handleProofSubmit} className="stack-md">
-            {proofError && (
-              <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{proofError}</div>
-            )}
-            <div className="stack-tight text-small rounded-3-border p-3-5 bg-surface-muted">
-              <div className="between flex">
-                <span className="text-muted">Invoice #:</span>
-                <strong className="mono-strong">{proofTarget.invoiceId || '—'}</strong>
-              </div>
-              <div className="between flex">
-                <span className="text-muted">Plan:</span>
-                <strong className="text-strong">
-                  {proofTarget.planName} ({proofTarget.cycle})
-                </strong>
-              </div>
-              <div className="between flex">
-                <span className="text-muted">Amount Paid:</span>
-                <strong className="text-28a735">{formatINR(proofTarget.amount)}</strong>
-              </div>
-            </div>
-
-            <Input
-              label="Transaction / UTR Reference *"
-              value={txRef}
-              onChange={(e) => setTxRef(e.target.value)}
-              placeholder="e.g., UTR-ABC-9823410"
-              required
-            />
-
-            <div>
-              <label className="text-small block text-semibold mb-1-5-body">
-                Payment Proof File (PNG, JPG, WEBP, or PDF · Max 5 MB)
-              </label>
-              {proofImageUrl ? (
-                <div className="row rounded-3-border between gap-3 p-3-bg-surface-muted">
-                  <div className="row-lg-shrink">
-                    {proofName.toLowerCase().endsWith('.pdf') ? (
-                      <div className="row rounded-2-border keep-size bg-surface justify-center subscription-icon-box">
-                        <FileText className="icon-lg text-danger-600" />
-                      </div>
-                    ) : (
-                      <img
-                        src={proofImageUrl}
-                        alt="Payment proof"
-                        className="rounded-2-border keep-size fit-cover subscription-image"
-                      />
-                    )}
-                    <div className="can-shrink">
-                      <div className="text-small ellipsis text-semibold text-strong-2">{proofName}</div>
-                      <div className="text-11px text-success-700">
-                        Validated &amp; ready ({proofFileSizeKb} KB)
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProofName('')
-                      setProofImageUrl('')
-                      setProofFileSizeKb(0)
-                    }}
-                    aria-label="Remove payment proof"
-                    className="p-1-5-rounded-2 delete-button hover-bg-danger-50"
-                  >
-                    <X className="icon-md" />
-                  </button>
-                </div>
-              ) : (
-                <label className="row text-small border-secondary text-semibold clickable subscription-upload-payment-proof-field-label">
-                  <Upload className="icon-md" />
-                  <span>Upload Payment Proof (PNG, JPG, WEBP, PDF · Max 5 MB)</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,application/pdf"
-                    className="is-hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      setProofError('')
-                      const allowed = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
-                      if (!allowed.includes(file.type)) {
-                        setProofError('Invalid file format. Please upload PNG, JPG, WEBP, or PDF.')
-                        return
-                      }
-                      if (file.size > 5 * 1024 * 1024) {
-                        setProofError('File exceeds 5 MB maximum upload size.')
-                        return
-                      }
-                      setProofName(file.name)
-                      setProofFileSizeKb(Math.max(1, Math.round(file.size / 1024)))
-                      const reader = new FileReader()
-                      reader.onload = () => setProofImageUrl(String(reader.result || ''))
-                      reader.readAsDataURL(file)
-                    }}
-                  />
-                </label>
-              )}
-            </div>
-
-            <div className="justify-end flex-gap-2 pt-2-border-top-light">
-              <Button variant="secondary" type="button" onClick={() => setProofTarget(null)}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit">
-                Approve, Pay &amp; Send Proof
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <UploadProofModal
+        proofTarget={proofTarget}
+        setProofTarget={setProofTarget}
+        txRef={txRef}
+        setTxRef={setTxRef}
+        proofName={proofName}
+        setProofName={setProofName}
+        proofImageUrl={proofImageUrl}
+        setProofImageUrl={setProofImageUrl}
+        proofFileSizeKb={proofFileSizeKb}
+        setProofFileSizeKb={setProofFileSizeKb}
+        proofError={proofError}
+        setProofError={setProofError}
+        handleProofSubmit={handleProofSubmit}
+      />
     </div>
   )
 }

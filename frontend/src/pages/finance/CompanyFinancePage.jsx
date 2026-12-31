@@ -15,6 +15,7 @@ import {
   Button,
   DataTable,
   Drawer,
+  Form,
   Input,
   Select,
   SkeletonCard,
@@ -205,10 +206,10 @@ export default function CompanyFinancePage() {
         <div className="full-width company-finance-block">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ top: 10, right: 12, left: 10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-              <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748B' }} tickLine={false} axisLine={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'var(--text-muted)' }} tickLine={false} axisLine={false} />
               <YAxis
-                tick={{ fontSize: 11, fill: '#64748B' }}
+                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(v) => `₹${Math.round(v / 100000)}L`}
@@ -217,19 +218,19 @@ export default function CompanyFinancePage() {
                 formatter={(value, name) => [formatINR(value), name]}
                 contentStyle={{
                   borderRadius: '10px',
-                  border: '1px solid #E2E8F0',
+                  border: '1px solid var(--border)',
                   fontSize: '12px',
                 }}
               />
-              <Bar dataKey="income" name="Income" fill="#10B981" radius={[6, 6, 0, 0]} maxBarSize={26} />
-              <Bar dataKey="expense" name="Expense" fill="#F43F5E" radius={[6, 6, 0, 0]} maxBarSize={26} />
+              <Bar dataKey="income" name="Income" fill="var(--success)" radius={[6, 6, 0, 0]} maxBarSize={26} />
+              <Bar dataKey="expense" name="Expense" fill="var(--danger)" radius={[6, 6, 0, 0]} maxBarSize={26} />
               <Line
                 type="monotone"
                 dataKey="net"
                 name="Net Profit"
-                stroke="#16A34A"
+                stroke="var(--green-600)"
                 strokeWidth={2.5}
-                dot={{ r: 3, fill: '#16A34A' }}
+                dot={{ r: 3, fill: 'var(--green-600)' }}
               />
             </ComposedChart>
           </ResponsiveContainer>
@@ -322,7 +323,7 @@ export default function CompanyFinancePage() {
           </>
         }
       >
-        <form id="add-tx-form" onSubmit={handleAddTx} className="stack-md">
+        <Form id="add-tx-form" onSubmit={handleAddTx} className="stack-md">
           <Select
             label="Transaction Type"
             value={txType}
@@ -372,7 +373,7 @@ export default function CompanyFinancePage() {
               { value: 'pending', label: 'Pending' },
             ]}
           />
-        </form>
+        </Form>
       </Drawer>
     </div>
   )

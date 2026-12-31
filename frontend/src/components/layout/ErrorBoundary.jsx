@@ -1,4 +1,5 @@
 import { Component } from 'react'
+import { Button } from '@/components/elements'
 
 export class ErrorBoundary extends Component {
   constructor(props) {
@@ -22,13 +23,12 @@ export class ErrorBoundary extends Component {
             <p className="text-body text-secondary">
               {this.state.error?.message || 'An unexpected UI error occurred.'}
             </p>
-            <button
-              type="button"
+            <Button
               onClick={() => window.location.reload()}
-              className="btn btn-primary btn-md"
+              variant="primary"
             >
               Reload Application
-            </button>
+            </Button>
           </div>
         </div>
       )

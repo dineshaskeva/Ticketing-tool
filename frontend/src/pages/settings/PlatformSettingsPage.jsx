@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Save, Users } from 'lucide-react'
-import { Button, Toggle } from '@/components/elements'
+import { Button, Input, Select, Toggle } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { updateSettings } from '@/redux/slices/platformSlice'
 
@@ -57,11 +57,11 @@ export default function PlatformSettingsPage() {
                 <label className="text-small block text-semibold mb-1-5-body">
                   <span className="required-mark mr-1">*</span>Platform Brand Name
                 </label>
-                <input
-                  type="text"
+                <Input
+                  bare
                   value={brandName}
                   onChange={(e) => setBrandName(e.target.value)}
-                  className="input full-width"
+                  className="full-width"
                 />
               </div>
 
@@ -70,29 +70,31 @@ export default function PlatformSettingsPage() {
                   <label className="text-small block text-semibold mb-1-5-body">
                     Default Currency
                   </label>
-                  <select
+                  <Select
+                    bare
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="input full-width"
+                    className="full-width"
                   >
                     <option>INR (₹) — India-First</option>
                     <option>USD ($) — Global</option>
                     <option>AED (د.إ) — UAE</option>
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="text-small block text-semibold mb-1-5-body">
                     Default Timezone
                   </label>
-                  <select
+                  <Select
+                    bare
                     value={timezone}
                     onChange={(e) => setTimezone(e.target.value)}
-                    className="input full-width"
+                    className="full-width"
                   >
                     <option>Asia/Kolkata (IST)</option>
                     <option>UTC</option>
                     <option>Asia/Dubai (GST)</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
 
@@ -100,11 +102,12 @@ export default function PlatformSettingsPage() {
                 <label className="text-small block text-semibold mb-1-5-body">
                   Free Trial Duration (Days)
                 </label>
-                <input
+                <Input
+                  bare
                   type="number"
                   value={trialDays}
                   onChange={(e) => setTrialDays(e.target.value)}
-                  className="input full-width"
+                  className="full-width"
                 />
               </div>
 
@@ -185,13 +188,14 @@ export default function PlatformSettingsPage() {
           </div>
 
           <div className="row gap-3 wrap">
-            <button
-              type="button"
+            <Button
               onClick={handleSave}
-              className="btn btn-primary btn-sm"
+              variant="primary"
+              size="sm"
+              leftIcon={<Save className="icon-md" />}
             >
-              <Save className="icon-md" /> Save Platform Settings
-            </button>
+              Save Platform Settings
+            </Button>
           </div>
       </div>
     </div>

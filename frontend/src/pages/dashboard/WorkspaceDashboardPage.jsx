@@ -27,11 +27,14 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { CreateTicketModal } from '@/components/modals/CreateTicketModal'
+import { CreateTicketModal } from '@/components/modals/ticketmanagement/CreateTicketModal'
 import {
   Avatar,
   Badge,
   Button,
+  Form,
+  Input,
+  Select,
   SkeletonCard,
   StatCard,
 } from '@/components/elements'
@@ -44,14 +47,14 @@ import { getSlaStatus } from '@/utils/domain/sla'
 import { getSystemAnnouncements } from '@/utils/entities/dashboardUtils'
 
 const STATUS_COLORS = {
-  new: '#3B82F6',
-  assigned: '#0EA5E9',
-  in_progress: '#F59E0B',
-  on_hold: '#F97316',
-  approval: '#8B5CF6',
-  jira_dev: '#A855F7',
-  resolved: '#16A34A',
-  closed: '#059669',
+  new: 'var(--info)',
+  assigned: 'var(--sky-500)',
+  in_progress: 'var(--warning)',
+  on_hold: 'var(--orange-500)',
+  approval: 'var(--violet-500)',
+  jira_dev: 'var(--purple-500)',
+  resolved: 'var(--green-600)',
+  closed: 'var(--success-600)',
 }
 
 const SYSTEM_ANNOUNCEMENTS = getSystemAnnouncements()
@@ -190,7 +193,7 @@ export default function WorkspaceDashboardPage() {
       name: STATUS_LABELS[status] || status,
       status,
       value,
-      color: STATUS_COLORS[status] || '#64748B',
+      color: STATUS_COLORS[status] || 'var(--text-muted)',
     }))
   }, [companyTickets])
 
@@ -393,9 +396,9 @@ export default function WorkspaceDashboardPage() {
             </div>
             <div className="row gap-1-5">
               {[7, 14, 30].map((d) => (
-                <button
+                <Button
                   key={d}
-                  type="button"
+                  variant="plain"
                   onClick={() => setTrendRange(d)}
                   className={cn(
                     'text-small text-semibold clickable rounded-2 p-1x2-5',
@@ -405,7 +408,7 @@ export default function WorkspaceDashboardPage() {
                   )}
                 >
                   {d}d
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -414,21 +417,21 @@ export default function WorkspaceDashboardPage() {
               <AreaChart data={trendData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gradCreated" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#16A34A" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#16A34A" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--green-600)" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="var(--green-600)" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="gradResolved" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--success)" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="var(--success)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickLine={false} axisLine={false} allowDecimals={false} />
                 <RechartsTooltip
                   contentStyle={{
                     borderRadius: '10px',
-                    border: '1px solid #E2E8F0',
+                    border: '1px solid var(--border)',
                     fontSize: '12px',
                   }}
                 />
@@ -436,7 +439,7 @@ export default function WorkspaceDashboardPage() {
                   type="monotone"
                   dataKey="created"
                   name="Created"
-                  stroke="#16A34A"
+                  stroke="var(--green-600)"
                   strokeWidth={2}
                   fill="url(#gradCreated)"
                 />
@@ -444,7 +447,7 @@ export default function WorkspaceDashboardPage() {
                   type="monotone"
                   dataKey="resolved"
                   name="Resolved"
-                  stroke="#10B981"
+                  stroke="var(--success)"
                   strokeWidth={2}
                   fill="url(#gradResolved)"
                 />
@@ -479,7 +482,7 @@ export default function WorkspaceDashboardPage() {
                 <RechartsTooltip
                   contentStyle={{
                     borderRadius: '10px',
-                    border: '1px solid #E2E8F0',
+                    border: '1px solid var(--border)',
                     fontSize: '12px',
                   }}
                 />
@@ -488,9 +491,9 @@ export default function WorkspaceDashboardPage() {
           </div>
           <div className="half-grid-tight pt-2 admin-dashboard-grid">
             {statusBreakdown.map((s) => (
-              <button
+              <Button
                 key={s.status}
-                type="button"
+                variant="plain"
                 onClick={() => navigate(`/owner/tickets?status=${encodeURIComponent(s.status)}`)}
                 className="row text-small between clickable p-0-5x1-5 admin-dashboard-navigate-button"
               >
@@ -502,7 +505,7 @@ export default function WorkspaceDashboardPage() {
                   <span className="ellipsis">{s.name}</span>
                 </span>
                 <span className="text-semibold text-strong-2">{s.value}</span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -514,11 +517,12 @@ export default function WorkspaceDashboardPage() {
           <div className="row between wrap-gap-2">
             <h2 className="text-large text-semibold text-strong-2">Recent Activity</h2>
             <div className="row gap-2">
-              <select
+              <Select
+                bare
+                size="small"
                 aria-label="Filter recent activity"
                 value={activityTypeFilter}
                 onChange={(e) => setActivityTypeFilter(e.target.value)}
-                className="input input-sm"
               >
                 <option value="all">All Activity</option>
                 <option value="created">Created</option>
@@ -526,7 +530,7 @@ export default function WorkspaceDashboardPage() {
                 <option value="status_change">Status Change</option>
                 <option value="resolved">Resolved</option>
                 <option value="sla_risk">SLA Risk</option>
-              </select>
+              </Select>
               <Button
                 variant="ghost"
                 size="sm"
@@ -582,9 +586,9 @@ export default function WorkspaceDashboardPage() {
                 { key: 'pending', label: 'Pending' },
                 { key: 'resolved', label: 'Resolved' },
               ].map((m) => (
-                <button
+                <Button
                   key={m.key}
-                  type="button"
+                  variant="plain"
                   onClick={() => setWorkloadMode(m.key)}
                   className={cn(
                     'text-11px text-semibold clickable rounded-2 p-1x2-5',
@@ -594,7 +598,7 @@ export default function WorkspaceDashboardPage() {
                   )}
                 >
                   {m.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -664,14 +668,14 @@ export default function WorkspaceDashboardPage() {
                 <Bot className="icon-md" />
                 <span>ASKEVA Dashboard Assistant</span>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={() => setAiOpen(false)}
                 aria-label="Close AI Assistant"
                 className="p-1 clickable rounded-2 hover-bg-white-15"
               >
                 <X className="icon-md" />
-              </button>
+              </Button>
             </div>
             <div className="overflow-y-auto stack-sm-tight p-3-bg-surface-muted max-h-72">
               {aiMessages.map((m) => (
@@ -690,9 +694,9 @@ export default function WorkspaceDashboardPage() {
             </div>
             <div className="gap-1-5 pt-2-border-top-light wrap bg-surface flex admin-dashboard-row">
               {['Ticket counts?', 'SLA status?', 'Team workload?'].map((q) => (
-                <button
+                <Button
                   key={q}
-                  type="button"
+                  variant="plain"
                   onClick={() => {
                     const reply = answerDashboardQuestion(q)
                     setAiMessages((prev) => [
@@ -704,35 +708,36 @@ export default function WorkspaceDashboardPage() {
                   className="text-11px rounded-full medium clickable text-body-2 admin-dashboard-button"
                 >
                   {q}
-                </button>
+                </Button>
               ))}
             </div>
-            <form onSubmit={handleAiSend} className="row p-2-5 gap-2 bg-surface">
-              <input
-                type="text"
+            <Form onSubmit={handleAiSend} className="row p-2-5 gap-2 bg-surface">
+              <Input
+                bare
                 value={aiInput}
                 onChange={(e) => setAiInput(e.target.value)}
                 placeholder="Ask about tickets, SLA, workload..."
                 className="text-small rounded-full fill-space focus-no-outline focus-shadow-ring admin-dashboard-ask-about-tickets-input"
               />
-              <button
+              <Button
+                variant="plain"
                 type="submit"
                 aria-label="Send question"
                 className="row rounded-full size-8 clickable hover-bg-primary-dark admin-dashboard-send-question-button"
               >
                 <Send className="icon-sm" />
-              </button>
-            </form>
+              </Button>
+            </Form>
           </div>
         ) : (
-          <button
-            type="button"
+          <Button
+            variant="plain"
             onClick={() => setAiOpen(true)}
             className="row text-small rounded-full text-semibold clickable admin-dashboard-ai-open-button"
           >
             <Bot className="icon-md" />
             <span>AskEva AI</span>
-          </button>
+          </Button>
         )}
       </div>
 

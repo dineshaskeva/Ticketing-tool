@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { ColorPicker } from 'antd'
 import { Check, Palette, RotateCcw, Save, Upload } from 'lucide-react'
-import { Button, Input } from '@/components/elements'
+import { Button, FilePicker, Form, Input } from '@/components/elements'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import {
   resetTenantSettingsGroup,
@@ -74,7 +75,7 @@ export default function BrandingAppearancePage({ embedded = false }) {
   }
 
   return (
-    <form onSubmit={handleSave} noValidate className="stack-xl">
+    <Form onSubmit={handleSave} noValidate className="stack-xl">
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
@@ -91,7 +92,12 @@ export default function BrandingAppearancePage({ embedded = false }) {
           </div>
 
           <div className="row gap-2-5">
-            <Button type="button" variant="secondary" leftIcon={<RotateCcw className="icon-md" />} onClick={handleReset}>
+            <Button
+              type="button"
+              variant="secondary"
+              leftIcon={<RotateCcw className="icon-md" />}
+              onClick={handleReset}
+            >
               Reset
             </Button>
             <Button type="button" leftIcon={<Save className="icon-md" />} onClick={handleSave}>
@@ -122,18 +128,22 @@ export default function BrandingAppearancePage({ embedded = false }) {
               />
             </div>
             <div className="row gap-3 pad-top">
-              <label className="inline-row text-small rounded-2-border gap-1-5 text-semibold branding-appearance-upload-workspace-logo-field-label">
-                <Upload className="icon-sm" /> Upload Workspace Logo
-                <input type="file" accept="image/*" onChange={handleLogoUpload} className="is-hidden" />
-              </label>
+              <FilePicker
+                size="sm"
+                leftIcon={<Upload className="icon-sm" />}
+                accept="image/*"
+                onChange={handleLogoUpload}
+              >
+                Upload Workspace Logo
+              </FilePicker>
               {form.logoUrl && (
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => setForm({ ...form, logoUrl: '' })}
                   className="text-small text-semibold hover-underline clickable text-danger-600"
                 >
                   Remove Logo
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -144,9 +154,9 @@ export default function BrandingAppearancePage({ embedded = false }) {
               {COLOR_PRESETS.map((preset) => {
                 const active = form.presetId === preset.id
                 return (
-                  <button
+                  <Button
                     key={preset.id}
-                    type="button"
+                    variant="plain"
                     onClick={() => applyPreset(preset)}
                     className={cn(
                       'stack-xs smooth-all-p-3-outlined-rounded-3',
@@ -161,7 +171,7 @@ export default function BrandingAppearancePage({ embedded = false }) {
                       {active && <Check className="icon-md text-primary" />}
                     </div>
                     <div className="text-small text-semibold-title">{preset.name}</div>
-                  </button>
+                  </Button>
                 )
               })}
             </div>
@@ -179,17 +189,17 @@ export default function BrandingAppearancePage({ embedded = false }) {
                 <div key={field.key} className="field-stack">
                   <label className="text-small block text-semibold text-body-2">{field.label}</label>
                   <div className="row gap-2">
-                    <input
-                      type="color"
+                    <ColorPicker
                       value={form[field.key]}
-                      onChange={(e) => setForm({ ...form, presetId: 'custom', [field.key]: e.target.value })}
-                      className="rounded-2-border clickable bg-surface w-10 p-0-5 branding-appearance-form-input"
+                      disabledAlpha
+                      onChange={(picked) => setForm({ ...form, presetId: 'custom', [field.key]: picked.toHexString() })}
                     />
-                    <input
-                      type="text"
+                    <Input
+                      bare
+                      size="small"
                       value={form[field.key]}
                       onChange={(e) => setForm({ ...form, presetId: 'custom', [field.key]: e.target.value })}
-                      className="input input-sm fill-space code-text"
+                      className="fill-space code-text"
                     />
                   </div>
                 </div>
@@ -244,6 +254,6 @@ export default function BrandingAppearancePage({ embedded = false }) {
           </div>
         </div>
       </div>
-    </form>
+    </Form>
   )
 }

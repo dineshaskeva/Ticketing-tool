@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Edit3, MoreVertical, Plus, Power, Search } from 'lucide-react'
-import { Avatar, Badge, Button, ConfirmDialog, Dropdown, Input, Modal, Select } from '@/components/elements'
+import { Avatar, Badge, Button, ConfirmDialog, Dropdown, Input, Table } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { createEmployee, toggleEmployeeStatus, updateEmployee } from '@/redux/slices/internalSupportSlice'
+import { AddInternalEmployeeModal } from '@/components/modals/usermanagement/AddInternalEmployeeModal'
+import { EditInternalEmployeeModal } from '@/components/modals/usermanagement/EditInternalEmployeeModal'
 
 export default function InternalTeamPage({ filterMode = 'all' }) {
   const dispatch = useDispatch()
@@ -90,127 +92,113 @@ export default function InternalTeamPage({ filterMode = 'all' }) {
       <div className="toolbar-box">
         <div className="anchor max-w-96">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search employee name or email..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
       </div>
 
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">Employee</th>
-                <th className="data-cell">Role</th>
-                <th className="data-cell">Team Assignment</th>
-                <th className="data-cell">Workload</th>
-                <th className="data-cell">Status</th>
-                <th className="text-right data-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {employees.map(({ user, open, resolved }) => (
-                <tr key={user.id} className="hover-bg-surface-muted-70 smooth">
-                  <td className="data-cell">
-                    <div className="row gap-2-5">
-                      <Avatar name={user.name} size="sm" />
-                      <div>
-                        <div className="card-title-soft">{user.name}</div>
-                        <div className="text-muted">{user.email}</div>
-                      </div>
+          <Table
+            columns={[
+              {
+                key: 'employee',
+                label: 'Employee',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: ({ user }) => (
+                  <div className="row gap-2-5">
+                    <Avatar name={user.name} size="sm" />
+                    <div>
+                      <div className="card-title-soft">{user.name}</div>
+                      <div className="text-muted">{user.email}</div>
                     </div>
-                  </td>
-                  <td className="data-cell">
-                    <Badge tone="indigo">{user.role.replace('INTERNAL_SUPPORT_', 'Internal ')}</Badge>
-                  </td>
-                  <td className="data-cell-body">{user.team || 'ASKEVA Products Core'}</td>
-                  <td className="data-cell">
-                    <strong>{open}</strong> open · {resolved} resolved
-                  </td>
-                  <td className="data-cell">
-                    <Badge tone={user.status === 'active' ? 'emerald' : 'slate'}>{user.status}</Badge>
-                  </td>
-                  <td className="text-right data-cell">
-                    <Dropdown
-                      trigger={
-                        <button type="button" className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle">
-                          <MoreVertical className="icon-md" />
-                        </button>
-                      }
-                      items={[
-                        { label: 'Edit Employee', icon: <Edit3 className="icon-md" />, onClick: () => setEditTarget({ ...user }) },
-                        {
-                          label: user.status === 'active' ? 'Deactivate' : 'Activate',
-                          icon: <Power className="icon-md" />,
-                          danger: user.status === 'active',
-                          onClick: () => setToggleTarget(user),
-                        },
-                      ]}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                ),
+              },
+              {
+                key: 'role',
+                label: 'Role',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: ({ user }) => <Badge tone="indigo">{user.role.replace('INTERNAL_SUPPORT_', 'Internal ')}</Badge>,
+              },
+              {
+                key: 'team_assignment',
+                label: 'Team Assignment',
+                headerClassName: 'data-cell',
+                className: 'data-cell-body',
+                render: ({ user }) => user.team || 'ASKEVA Products Core',
+              },
+              {
+                key: 'workload',
+                label: 'Workload',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: ({ open, resolved }) => <><strong>{open}</strong> open · {resolved} resolved</>,
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: ({ user }) => <Badge tone={user.status === 'active' ? 'emerald' : 'slate'}>{user.status}</Badge>,
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right data-cell',
+                render: ({ user }) => (
+                  <Dropdown
+                    trigger={
+                      <Button variant="plain" className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle">
+                        <MoreVertical className="icon-md" />
+                      </Button>
+                    }
+                    items={[
+                      { label: 'Edit Employee', icon: <Edit3 className="icon-md" />, onClick: () => setEditTarget({ ...user }) },
+                      {
+                        label: user.status === 'active' ? 'Deactivate' : 'Activate',
+                        icon: <Power className="icon-md" />,
+                        danger: user.status === 'active',
+                        onClick: () => setToggleTarget(user),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+            data={employees}
+            rowKey={({ user }) => user.id}
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
       </div>
 
       {/* Add Employee Modal */}
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Create Internal Support Employee">
-        <form onSubmit={handleAdd} className="stack-md">
-          {addError && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{addError}</div>}
-          <Input label="Full Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <Input label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-          <div className="grid-1 gap-3 form-grid">
-            <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            <Select
-              label="Role"
-              value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value })}
-              options={[
-                { value: 'INTERNAL_SUPPORT_MANAGER', label: 'Internal Support Manager' },
-                { value: 'INTERNAL_SUPPORT_L1', label: 'Internal Support L1' },
-                { value: 'INTERNAL_SUPPORT_L2', label: 'Internal Support L2' },
-              ]}
-            />
-          </div>
-          <Input label="Team Assignment" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">Create Employee</Button>
-          </div>
-        </form>
-      </Modal>
+      <AddInternalEmployeeModal
+        addOpen={addOpen}
+        setAddOpen={setAddOpen}
+        addError={addError}
+        form={form}
+        setForm={setForm}
+        handleAdd={handleAdd}
+      />
 
       {/* Edit Employee Modal */}
-      <Modal open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title="Edit Internal Employee">
-        {editTarget && (
-          <form onSubmit={handleEdit} className="stack-md">
-            <Input label="Full Name" value={editTarget.name} onChange={(e) => setEditTarget({ ...editTarget, name: e.target.value })} required />
-            <Input label="Phone" value={editTarget.phone || ''} onChange={(e) => setEditTarget({ ...editTarget, phone: e.target.value })} />
-            <Select
-              label="Role"
-              value={editTarget.role}
-              onChange={(e) => setEditTarget({ ...editTarget, role: e.target.value })}
-              options={[
-                { value: 'INTERNAL_SUPPORT_MANAGER', label: 'Internal Support Manager' },
-                { value: 'INTERNAL_SUPPORT_L1', label: 'Internal Support L1' },
-                { value: 'INTERNAL_SUPPORT_L2', label: 'Internal Support L2' },
-              ]}
-            />
-            <Input label="Team Assignment" value={editTarget.team || ''} onChange={(e) => setEditTarget({ ...editTarget, team: e.target.value })} />
-            <div className="justify-end flex-gap-2">
-              <Button variant="secondary" type="button" onClick={() => setEditTarget(null)}>Cancel</Button>
-              <Button variant="primary" type="submit">Save Changes</Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <EditInternalEmployeeModal
+        editTarget={editTarget}
+        setEditTarget={setEditTarget}
+        handleEdit={handleEdit}
+      />
 
       <ConfirmDialog
         open={Boolean(toggleTarget)}

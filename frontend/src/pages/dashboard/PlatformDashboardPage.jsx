@@ -24,6 +24,7 @@ import {
 import { getTrialStatus } from '@/services/tenantService'
 import { useSelector } from 'react-redux'
 import { formatINR } from '@/utils/helpers/formatters'
+import { Button } from '@/components/elements'
 
 function StatusPill({ status, isExpired }) {
   if (isExpired) {
@@ -176,20 +177,22 @@ export default function PlatformDashboardPage() {
         </div>
 
         <div className="row gap-2-5">
-          <button
-            type="button"
+          <Button
             onClick={() => navigate('/superadmin/companies')}
-            className="btn btn-primary btn-sm"
+            variant="primary"
+            size="sm"
+            leftIcon={<Plus className="icon-sm" />}
           >
-            <Plus className="icon-sm" /> Onboard Business
-          </button>
-          <button
-            type="button"
+            Onboard Business
+          </Button>
+          <Button
             onClick={() => navigate('/superadmin/analytics')}
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
+            leftIcon={<TrendingUp className="icon-sm" />}
           >
-            <TrendingUp className="icon-sm" /> Platform Analytics
-          </button>
+            Platform Analytics
+          </Button>
         </div>
       </div>
 
@@ -227,18 +230,18 @@ export default function PlatformDashboardPage() {
           <div className="full-width superadmin-dashboard-block">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={mrrSeries} margin={{ top: 20, right: 12, left: -12, bottom: 4 }}>
-                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--gray-400)' }} />
                 <Tooltip
                   formatter={(v) => [formatINR(v), 'Platform MRR']}
-                  contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }}
+                  contentStyle={{ borderRadius: 12, border: '1px solid var(--border)', fontSize: 12 }}
                 />
-                <Bar dataKey="mrr" fill="#28a735" radius={[8, 8, 4, 4]} barSize={44}>
+                <Bar dataKey="mrr" fill="var(--primary)" radius={[8, 8, 4, 4]} barSize={44}>
                   <LabelList
                     dataKey="mrr"
                     position="top"
                     formatter={(v) => formatINR(v)}
-                    style={{ fontSize: 10, fill: '#1e293b', fontWeight: 600 }}
+                    style={{ fontSize: 10, fill: 'var(--text-title)', fontWeight: 600 }}
                   />
                 </Bar>
               </BarChart>
@@ -290,13 +293,13 @@ export default function PlatformDashboardPage() {
               <h2 className="text-large bold text-strong-2">Recent Businesses &amp; Trials</h2>
               <p className="text-small text-muted">Organization onboarding and trial windows</p>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => navigate('/superadmin/companies')}
               className="inline-row text-small text-semibold clickable gap-1-primary-dark superadmin-dashboard-navigate-button-3"
             >
               View all <ArrowRight className="icon-sm" />
-            </button>
+            </Button>
           </div>
           <div className="divided-list">
             {tenants.slice(0, 5).map((t) => {
@@ -328,13 +331,13 @@ export default function PlatformDashboardPage() {
               <h2 className="text-large bold text-strong-2">Recent Platform Activities</h2>
               <p className="text-small text-muted">Latest audited platform events</p>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => navigate('/superadmin/audit')}
               className="inline-row text-small text-semibold clickable gap-1-primary-dark superadmin-dashboard-navigate-button-3"
             >
               Audit Logs <ArrowRight className="icon-sm" />
-            </button>
+            </Button>
           </div>
           <div className="divided-list">
             {auditLogs.slice(0, 5).map((log) => (

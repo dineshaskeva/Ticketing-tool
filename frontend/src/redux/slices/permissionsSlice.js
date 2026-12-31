@@ -1,6 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit'
 import { getSeedCompanyPermissions } from '@/utils/entities/permissionUtils'
-import { STORAGE_KEYS } from '@/utils/storage/storageService'
+import { STORAGE_KEYS } from '@/store/storageService'
 
 const permissionsSlice = createSlice({
   name: 'permissions',

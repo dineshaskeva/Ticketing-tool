@@ -7,6 +7,7 @@ import { useDispatch, useSelector, useStore } from 'react-redux'
 import { selectTicketSettings } from '@/redux/slices/financeSlice'
 import { resetDemoData } from '@/redux/slices/platformSlice'
 import { cn } from '@/utils/helpers/cn'
+import { Button } from '@/components/elements'
 
 export function SideBar({
   isMobile = false,
@@ -83,14 +84,14 @@ export function SideBar({
           )}
         </div>
         {isMobile && (
-          <button
-            type="button"
+          <Button
+            variant="plain"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation"
             className="p-1-5-rounded-2 hover-white hover-bg-white-10 app-layout-close-navigation-button"
           >
             <X className="icon-lg" />
-          </button>
+          </Button>
         )}
       </div>
 
@@ -133,8 +134,8 @@ export function SideBar({
             }
             return (
               <div key={item.id} className="pad-top">
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => toggleGroup(item.id)}
                   className={cn(
                     'app-layout-toggle-group-button',
@@ -151,7 +152,7 @@ export function SideBar({
                   ) : (
                     <ChevronRight className="icon-sm-fixed" />
                   )}
-                </button>
+                </Button>
                 {isOpen && (
                   <div className="stack-0-5 mt-1 app-layout-stack-2">
                     {item.children.map((child) => {
@@ -265,14 +266,14 @@ export function SideBar({
       {/* Bottom Actions */}
       {!isIconOnly && isSuper ? (
         <div className={cn('stack-xs keep-size p-3-5 app-layout-reset-demo-data-stack', !isMobile && 'is-hidden app-layout-block-not-mobile')}>
-          <button
-            type="button"
+          <Button
+            variant="plain"
             onClick={() => dispatch(resetDemoData())}
             className="row text-small text-semibold full-width clickable app-layout-reset-demo-data-button"
           >
             <RefreshCw className="icon-sm" />
             <span>Reset Demo Data</span>
-          </button>
+          </Button>
         </div>
       ) : !isIconOnly && normalizeRole(currentUser?.role) === 'BUSINESS_OWNER' ? null : (
         !isIconOnly && (

@@ -18,14 +18,15 @@ import {
 } from 'lucide-react'
 import { images } from '@/assets/assets'
 import { AiAssistantWidget } from '@/components/elements/AiAssistantWidget'
-import { Avatar, Badge, Dropdown, Modal, SkeletonCard, SkeletonTable } from '@/components/elements'
+import { Avatar, Badge, Button, Dropdown, SkeletonCard, SkeletonTable } from '@/components/elements'
 import { NotificationBell } from '@/components/elements/NotificationBell'
-import { DEMO_PERSONAS, getRoleLabel } from '@/utils/domain/permissions'
+import { getRoleLabel } from '@/utils/domain/permissions'
 import { useDispatch, useSelector, useStore } from 'react-redux'
-import { logout, switchRole } from '@/redux/slices/authSlice'
+import { logout } from '@/redux/slices/authSlice'
 import { selectNotificationsForUser } from '@/redux/slices/notificationsSlice'
 import { runAutoReviewChecks } from '@/redux/slices/ticketsSlice'
 import { cn } from '@/utils/helpers/cn'
+import { PortalSwitchRoleModal } from '@/components/modals/layout/PortalSwitchRoleModal'
 
 function getGreeting() {
   const hr = new Date().getHours()
@@ -123,14 +124,14 @@ export function PortalLayout() {
             )}
           </NavLink>
           {isMobile && (
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
               className="p-1-5-rounded-2 hover-white hover-bg-white-10 customer-layout-close-navigation-button"
             >
               <X className="icon-lg" />
-            </button>
+            </Button>
           )}
         </div>
 
@@ -273,22 +274,22 @@ export function PortalLayout() {
       <div className="fill-shrink stack-column">
         <header className="row between gap-4 pr-4 customer-layout-first-name-header">
           <div className="row-lg-shrink">
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
               className="rounded-2-border text-secondary hover-bg-surface-subtle p-2 customer-layout-open-menu-button"
             >
               <Menu className="icon-md" />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="plain"
               onClick={() => setCollapsed((c) => !c)}
               aria-label="Toggle sidebar width"
               className="is-hidden rounded-2-border size-8 text-secondary clickable customer-layout-toggle-sidebar-width-button"
             >
               <PanelLeft className="icon-md" />
-            </button>
+            </Button>
             <div className="can-shrink">
               <h1 className="ellipsis bold text-ink leading-1-25 customer-layout-first-name-title">
                 {getGreeting()}, <span className="text-primary">{firstName}</span>
@@ -311,22 +312,22 @@ export function PortalLayout() {
               <span>{getFormattedToday()}</span>
             </div>
 
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => setRoleModalOpen(true)}
               title="Switch Demo Role"
               aria-label="Switch Demo Role"
               className="text-muted smooth rounded-2 hover-ink hover-bg-primary-50 customer-layout-switch-demo-role-button"
             >
               <ArrowLeftRight className="icon-md" />
-            </button>
+            </Button>
 
             <NotificationBell />
 
             <Dropdown
               trigger={
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   className="row rounded-3 gap-2 smooth hover-bg-primary-50 customer-layout-customer-account-menu-button"
                   aria-label="Customer account menu"
                 >
@@ -340,7 +341,7 @@ export function PortalLayout() {
                     </div>
                   </div>
                   <ChevronDown className="is-hidden icon-sm text-faint customer-layout-chevron-down-icon" />
-                </button>
+                </Button>
               }
               items={[
                 {
@@ -391,42 +392,13 @@ export function PortalLayout() {
       </div>
 
       {/* Quick Role Switch Modal */}
-      <Modal
-        open={roleModalOpen}
-        onClose={() => setRoleModalOpen(false)}
-        title="Switch Demo Role"
-        description="Jump immediately into any role workspace while preserving your active account state."
-        size="sm"
-      >
-        <div className="gap-2-5 grid half-grid-medium">
-          {DEMO_PERSONAS.map((item) => {
-            const active =
-              currentUser?.role === item.role &&
-              (!item.tier || currentUser?.tier === item.tier)
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => {
-                  setRoleModalOpen(false)
-                  dispatch(switchRole(item.role, navigate, item.tier ? { tier: item.tier } : {}))
-                }}
-                className={cn(
-                  'smooth-all-p-3-outlined-rounded-3',
-                  active
-                    ? 'semibold-ink customer-layout-label-button-active'
-                    : 'choice-idle hover-bg-primary-50-40 text-body-2'
-                )}
-              >
-                <div className="text-small-semibold">{item.label}</div>
-                <div className="text-10px-muted mt-0-5">
-                  {active ? 'Current role' : 'Click to switch'}
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      </Modal>
+      <PortalSwitchRoleModal
+        dispatch={dispatch}
+        navigate={navigate}
+        currentUser={currentUser}
+        roleModalOpen={roleModalOpen}
+        setRoleModalOpen={setRoleModalOpen}
+      />
       <AiAssistantWidget />
     </div>
   )

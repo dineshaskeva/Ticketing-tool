@@ -1,5 +1,5 @@
 import { CheckCircle2, Clock, Download, Printer } from 'lucide-react'
-import { Button, Dropdown, Modal } from '@/components/elements'
+import { Button, Dropdown, Modal, Table } from '@/components/elements'
 import { formatINR } from '@/utils/helpers/formatters'
 
 export function TaxInvoiceModal({ open, onClose, invoice, tenant = null }) {
@@ -146,22 +146,22 @@ export function TaxInvoiceModal({ open, onClose, invoice, tenant = null }) {
 
         {/* Line Items Table */}
         <div className="rounded-3-border overflow-hidden">
-          <table className="text-small data-table">
-            <thead>
-              <tr className="tax-invoice-modal-description-table-row askeva-table-head">
-                <th className="data-cell-compact">Description</th>
-                <th className="data-cell-compact">Cycle</th>
-                <th className="text-right data-cell-compact">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="text-title">
-                <td className="medium data-cell">{description}</td>
-                <td className="data-cell">{cycle}</td>
-                <td className="text-right text-semibold data-cell">{formatINR(amount)}</td>
-              </tr>
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              { key: 'description', label: 'Description', headerClassName: 'data-cell-compact', className: 'medium data-cell' },
+              { key: 'cycle', label: 'Cycle', headerClassName: 'data-cell-compact', className: 'data-cell' },
+              {
+                key: 'amount',
+                label: 'Amount',
+                headerClassName: 'text-right data-cell-compact',
+                className: 'text-right text-semibold data-cell',
+                render: (row) => formatINR(row.amount),
+              },
+            ]}
+            data={[{ id: 'line-1', description, cycle, amount }]}
+            headerRowClassName="tax-invoice-modal-description-table-row askeva-table-head"
+            className="text-small text-title"
+          />
         </div>
 
         {/* Totals */}

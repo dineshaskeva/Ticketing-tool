@@ -1,6 +1,17 @@
 import { useMemo, useState } from 'react'
 import { CheckCircle2, Eye, Lock, Search, Send } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, Drawer, Select, Textarea } from '@/components/elements'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  Drawer,
+  Form,
+  Input,
+  Select,
+  Table,
+  Textarea,
+} from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   addSupportTicketReply,
@@ -86,115 +97,142 @@ export default function SupportTicketsPage({ historyOnly = false }) {
       <div className="row toolbar-box gap-3 wrap">
         <div className="fill-space anchor search-box">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search ID, business, owner, or subject..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={scopeFilter}
           onChange={(e) => {
             setScopeFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="all">All Platform Tickets</option>
           <option value="mine">Assigned to Me</option>
-        </select>
+        </Select>
         {!historyOnly && (
-          <select
+          <Select
+            bare
+            size="small"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value)
               setPage(1)
             }}
-            className="input input-sm"
           >
             <option value="All">All Statuses</option>
             <option value="Open">Open</option>
             <option value="In Progress">In Progress</option>
             <option value="Resolved">Resolved</option>
-          </select>
+          </Select>
         )}
       </div>
 
       {/* Table */}
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">Ticket ID</th>
-                <th className="data-cell">Business &amp; Owner</th>
-                <th className="data-cell">Subject</th>
-                <th className="data-cell">Priority</th>
-                <th className="data-cell">Assigned</th>
-                <th className="data-cell">Status</th>
-                <th className="text-right data-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-center-muted pt-10-pb-10">
-                    No ASKEVA platform support tickets found.
-                  </td>
-                </tr>
-              ) : (
-                paged.map((tk) => (
-                  <tr key={tk.id} className="hover-bg-surface-muted-70 smooth">
-                    <td className="nowrap text-semibold data-cell text-primary-dark">{tk.id}</td>
-                    <td className="data-cell">
-                      <div className="text-semibold text-strong-2">{tk.business}</div>
-                      <div className="text-muted">{tk.requestedBy}</div>
-                    </td>
-                    <td className="data-cell">
-                      <div className="text-medium-weight-strong">{tk.subject}</div>
-                      <div className="text-muted">{tk.createdAt}</div>
-                    </td>
-                    <td className="nowrap data-cell">
-                      <Badge tone={tk.priority === 'HIGH' ? 'rose' : tk.priority === 'MEDIUM' ? 'amber' : 'sky'}>
-                        {tk.priority}
-                      </Badge>
-                    </td>
-                    <td className="nowrap data-cell text-body-2">{tk.assignedEmployee || 'Unassigned'}</td>
-                    <td className="nowrap data-cell">
-                      <Badge tone={tk.status === 'Resolved' ? 'emerald' : tk.status === 'In Progress' ? 'indigo' : 'amber'}>
-                        {tk.status}
-                      </Badge>
-                    </td>
-                    <td className="text-right nowrap data-cell platform-support-tickets-open-table-cell">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        leftIcon={<Eye className="icon-sm" />}
-                        onClick={() => setActiveTicketId(tk.id)}
-                      >
-                        Open
-                      </Button>
-                      {tk.status !== 'Resolved' && (
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          leftIcon={<CheckCircle2 className="icon-sm" />}
-                          onClick={() => setResolveTarget(tk)}
-                        >
-                          Resolve
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              {
+                key: 'ticket_id',
+                label: 'Ticket ID',
+                headerClassName: 'data-cell',
+                className: 'nowrap text-semibold data-cell text-primary-dark',
+                render: (tk) => tk.id,
+              },
+              {
+                key: 'business_owner',
+                label: <>Business &amp; Owner</>,
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (tk) => (
+                  <><div className="text-semibold text-strong-2">{tk.business}</div>
+                  <div className="text-muted">{tk.requestedBy}</div></>
+                ),
+              },
+              {
+                key: 'subject',
+                label: 'Subject',
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (tk) => (
+                  <><div className="text-medium-weight-strong">{tk.subject}</div>
+                  <div className="text-muted">{tk.createdAt}</div></>
+                ),
+              },
+              {
+                key: 'priority',
+                label: 'Priority',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (tk) => (
+                  <Badge tone={tk.priority === 'HIGH' ? 'rose' : tk.priority === 'MEDIUM' ? 'amber' : 'sky'}>
+                    {tk.priority}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'assigned',
+                label: 'Assigned',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell text-body-2',
+                render: (tk) => tk.assignedEmployee || 'Unassigned',
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (tk) => (
+                  <Badge tone={tk.status === 'Resolved' ? 'emerald' : tk.status === 'In Progress' ? 'indigo' : 'amber'}>
+                    {tk.status}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right nowrap data-cell platform-support-tickets-open-table-cell',
+                render: (tk) => (
+                  <><Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Eye className="icon-sm" />}
+                    onClick={() => setActiveTicketId(tk.id)}
+                  >
+                    Open
+                  </Button>
+                  {tk.status !== 'Resolved' && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      leftIcon={<CheckCircle2 className="icon-sm" />}
+                      onClick={() => setResolveTarget(tk)}
+                    >
+                      Resolve
+                    </Button>
+                  )}</>
+                ),
+              },
+            ]}
+            data={paged}
+            rowKey="id"
+            emptyText="No ASKEVA platform support tickets found."
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
 
         <div className="row text-small text-muted between p-3x5 table-footer">
@@ -204,7 +242,12 @@ export default function SupportTicketsPage({ historyOnly = false }) {
               Previous
             </Button>
             <span className="medium text-body-2">Page {safePage} of {totalPages}</span>
-            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
               Next
             </Button>
           </div>
@@ -272,16 +315,14 @@ export default function SupportTicketsPage({ historyOnly = false }) {
                 ))}
               </div>
 
-              <form onSubmit={handleReply} className="stack-xs pt-2">
-                <label className="row text-small clickable text-body-2 gap-2">
-                  <input
-                    type="checkbox"
-                    checked={isInternalNote}
-                    onChange={(e) => setIsInternalNote(e.target.checked)}
-                    className="border-gray-300 rounded-1"
-                  />
-                  <span>Add as internal note (hidden from Business Owner)</span>
-                </label>
+              <Form onSubmit={handleReply} className="stack-xs pt-2">
+                <Checkbox
+                  className="text-small text-body-2"
+                  checked={isInternalNote}
+                  onChange={setIsInternalNote}
+                >
+                  Add as internal note (hidden from Business Owner)
+                </Checkbox>
                 <Textarea
                   value={replyBody}
                   onChange={(e) => setReplyBody(e.target.value)}
@@ -291,7 +332,7 @@ export default function SupportTicketsPage({ historyOnly = false }) {
                 <Button type="submit" size="sm" leftIcon={<Send className="icon-sm" />}>
                   {isInternalNote ? 'Save Internal Note' : 'Send Reply & Notify Owner'}
                 </Button>
-              </form>
+              </Form>
             </div>
           </div>
         )}

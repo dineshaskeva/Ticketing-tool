@@ -1,34 +1,15 @@
-import { Check } from 'lucide-react'
-import { cn } from '@/utils/helpers/cn'
+import { Checkbox as AntCheckbox } from 'antd'
 
-export function Checkbox({ checked = false, onChange, label, disabled = false, className = '' }) {
+/** `onChange` gets true or false. */
+export function Checkbox({ checked = false, onChange, label, children, ...props }) {
   return (
-    <label
-      className={cn(
-        'checkbox-field-label',
-        disabled ? 'checkbox-field-label-disabled' : 'clickable',
-        className
-      )}
+    <AntCheckbox
+      checked={checked}
+      onChange={(e) => onChange?.(e.target.checked)}
+      onClick={(e) => e.stopPropagation()}
+      {...props}
     >
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={checked}
-        disabled={disabled}
-        onClick={(e) => {
-          e.stopPropagation()
-          if (!disabled) onChange?.(!checked)
-        }}
-        className={cn(
-          'row icon-md smooth justify-center rounded-1 checkbox-button',
-          checked
-            ? 'fill-primary-outlined'
-            : 'border-gray-300 bg-surface checkbox-button-not-checked'
-        )}
-      >
-        {checked && <Check className="icon-xs checkbox-check-icon" />}
-      </button>
-      {label && <span className="text-body text-body-2">{label}</span>}
-    </label>
+      {label || children}
+    </AntCheckbox>
   )
 }

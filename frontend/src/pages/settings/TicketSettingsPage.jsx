@@ -108,8 +108,8 @@ const SECTIONS = getTicketSettingsSections()
 function SettingCard({ item, onClick }) {
   const Icon = item.icon
   return (
-    <button
-      type="button"
+    <Button
+      variant="plain"
       onClick={() => onClick(item)}
       className={cn(
         'ticket-settings-click-button',
@@ -153,7 +153,7 @@ function SettingCard({ item, onClick }) {
           {item.description}
         </p>
       </div>
-    </button>
+    </Button>
   )
 }
 
@@ -294,13 +294,13 @@ export default function TicketSettingsPage() {
                 <h1 className="page-title-ink">Ticket Settings</h1>
                 <span className="is-hidden text-pale dot-separator-wide">|</span>
                 <div className="row text-small text-muted gap-1-5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => setActiveKey(null)}
                     className="text-primary medium hover-underline clickable"
                   >
                     Ticket Settings
-                  </button>
+                  </Button>
                   <span>&gt;</span>
                   <span className="text-semibold text-primary-dark">{activeMeta?.title}</span>
                 </div>
@@ -363,8 +363,8 @@ export default function TicketSettingsPage() {
                     {bh.isDefault ? 'Active Default Schedule' : 'Secondary Schedule'}
                   </Badge>
                   {!bh.isDefault && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="plain"
                       onClick={() =>
                         setBhDraft(
                           bhDraft.map((item) => ({ ...item, isDefault: item.id === bh.id }))
@@ -373,7 +373,7 @@ export default function TicketSettingsPage() {
                       className="text-small text-semibold hover-underline clickable text-primary-dark"
                     >
                       Set as Active Default
-                    </button>
+                    </Button>
                   )}
                 </div>
                 <div className="grid-1 gap-3 three-column-grid-tight">
@@ -431,20 +431,21 @@ export default function TicketSettingsPage() {
                       <span className="text-11px text-semibold caps text-primary-dark">
                         Rotational Shift Schedule
                       </span>
-                      <select
+                      <Select
+                        bare
+                        size="small"
                         value={bh.rotationCycle || 'Weekly'}
                         onChange={(e) => {
                           const next = [...bhDraft]
                           next[idx] = { ...bh, rotationCycle: e.target.value }
                           setBhDraft(next)
                         }}
-                        className="input input-sm"
                       >
                         <option value="Daily">Daily Rotation</option>
                         <option value="Weekly">Weekly Rotation</option>
                         <option value="Bi-Weekly">Bi-Weekly Rotation</option>
                         <option value="Monthly">Monthly Rotation</option>
-                      </select>
+                      </Select>
                     </div>
                     <div className="grid-1 gap-2-5 ticket-settings-grid">
                       {(bh.rotationalShifts || [
@@ -455,7 +456,8 @@ export default function TicketSettingsPage() {
                         <div key={rIdx} className="field-stack text-small rounded-2-border p-2-5 bg-surface-muted-70">
                           <div className="text-semibold-title">{rs.name}</div>
                           <div className="row gap-1-5">
-                            <input
+                            <Input
+                              bare
                               type="time"
                               value={rs.start}
                               onChange={(e) => {
@@ -468,7 +470,8 @@ export default function TicketSettingsPage() {
                               className="text-11px bg-surface code-text rounded-1-border ticket-settings-input"
                             />
                             <span className="text-faint">&ndash;</span>
-                            <input
+                            <Input
+                              bare
                               type="time"
                               value={rs.end}
                               onChange={(e) => {
@@ -504,7 +507,8 @@ export default function TicketSettingsPage() {
                               <span className="text-faint">Off</span>
                             ) : blocks.length === 1 ? (
                               <div className="row gap-1">
-                                <input
+                                <Input
+                                  bare
                                   type="time"
                                   aria-label={`${day} start`}
                                   value={blocks[0].start}
@@ -523,7 +527,8 @@ export default function TicketSettingsPage() {
                                   className="text-10px code-text rounded-1-border text-primary-800 ticket-settings-input-2"
                                 />
                                 <span>–</span>
-                                <input
+                                <Input
+                                  bare
                                   type="time"
                                   aria-label={`${day} end`}
                                   value={blocks[0].end}
@@ -550,8 +555,8 @@ export default function TicketSettingsPage() {
                               ))
                             )}
                           </div>
-                          <button
-                            type="button"
+                          <Button
+                            variant="plain"
                             onClick={() => {
                               const next = [...bhDraft]
                               const prevDays = bh.days || {}
@@ -567,7 +572,7 @@ export default function TicketSettingsPage() {
                             className="text-10px medium hover-underline clickable keep-size ticket-settings-add-button"
                           >
                             {blocks.length === 0 ? '+Add' : blocks.length === 1 ? 'Split' : 'Set Off'}
-                          </button>
+                          </Button>
                         </div>
                       )
                     })}
@@ -641,13 +646,13 @@ export default function TicketSettingsPage() {
                     <span className="text-muted code-text">{h.date}</span>
                     {wd && <Badge tone="amber">{wd} &middot; Week Off</Badge>}
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() => setHolidaysDraft(holidaysDraft.filter((x) => x.id !== h.id))}
                     className="text-faint p-1 hover-danger-600"
                   >
                     <Trash2 className="icon-sm" />
-                  </button>
+                  </Button>
                 </div>
                 )
               })}
@@ -1007,14 +1012,14 @@ export default function TicketSettingsPage() {
             {deptDraft.map((d) => (
               <div key={d} className="row between data-cell-compact">
                 <span className="text-body medium text-ink">{d}</span>
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => setDeptDraft(deptDraft.filter((x) => x !== d))}
                   aria-label={`Remove ${d}`}
                   className="p-1-5-rounded-2 text-faint hover-bg-danger-50 hover-danger-600"
                 >
                   <Trash2 className="icon-md" />
-                </button>
+                </Button>
               </div>
             ))}
           </div>

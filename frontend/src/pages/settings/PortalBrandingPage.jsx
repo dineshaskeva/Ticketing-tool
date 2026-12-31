@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { ColorPicker } from 'antd'
 import { Globe, RotateCcw, Save, ShieldAlert, Upload } from 'lucide-react'
-import { Button, Input, Textarea, Toggle } from '@/components/elements'
+import { Button, FilePicker, Form, Input, Textarea, Toggle } from '@/components/elements'
 import { hasFeatureEntitlement } from '@/services/entitlementService'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import {
@@ -59,7 +60,7 @@ export default function PortalBrandingPage({ embedded = false }) {
   }
 
   return (
-    <form onSubmit={handleSave} noValidate className="stack-xl">
+    <Form onSubmit={handleSave} noValidate className="stack-xl">
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
@@ -76,10 +77,21 @@ export default function PortalBrandingPage({ embedded = false }) {
           </div>
 
           <div className="row gap-2-5">
-            <Button type="button" variant="secondary" leftIcon={<RotateCcw className="icon-md" />} onClick={handleReset} disabled={!portalEntitled}>
+            <Button
+              type="button"
+              variant="secondary"
+              leftIcon={<RotateCcw className="icon-md" />}
+              onClick={handleReset}
+              disabled={!portalEntitled}
+            >
               Reset
             </Button>
-            <Button type="button" leftIcon={<Save className="icon-md" />} onClick={handleSave} disabled={!portalEntitled}>
+            <Button
+              type="button"
+              leftIcon={<Save className="icon-md" />}
+              onClick={handleSave}
+              disabled={!portalEntitled}
+            >
               Save Portal Branding
             </Button>
           </div>
@@ -100,18 +112,22 @@ export default function PortalBrandingPage({ embedded = false }) {
           </h2>
 
           <div className="row gap-3">
-            <label className="inline-row text-small rounded-2-border gap-1-5 text-semibold portal-branding-upload-portal-logo-field-label">
-              <Upload className="icon-sm" /> Upload Portal Logo
-              <input type="file" accept="image/*" onChange={handleLogoUpload} className="is-hidden" />
-            </label>
+            <FilePicker
+              size="sm"
+              leftIcon={<Upload className="icon-sm" />}
+              accept="image/*"
+              onChange={handleLogoUpload}
+            >
+              Upload Portal Logo
+            </FilePicker>
             {form.logoUrl && (
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={() => setForm({ ...form, logoUrl: '' })}
                 className="text-small text-semibold hover-underline clickable text-danger-600"
               >
                 Remove Logo
-              </button>
+              </Button>
             )}
           </div>
 
@@ -149,17 +165,17 @@ export default function PortalBrandingPage({ embedded = false }) {
               <div key={c.key} className="field-stack">
                 <label className="text-small block text-semibold text-body-2">{c.label}</label>
                 <div className="row gap-2">
-                  <input
-                    type="color"
+                  <ColorPicker
+                      value={form[c.key]}
+                      disabledAlpha
+                      onChange={(picked) => setForm({ ...form, [c.key]: picked.toHexString() })}
+                    />
+                  <Input
+                    bare
+                    size="small"
                     value={form[c.key]}
                     onChange={(e) => setForm({ ...form, [c.key]: e.target.value })}
-                    className="rounded-2-border clickable p-0-5 size-9"
-                  />
-                  <input
-                    type="text"
-                    value={form[c.key]}
-                    onChange={(e) => setForm({ ...form, [c.key]: e.target.value })}
-                    className="input input-sm fill-space code-text"
+                    className="fill-space code-text"
                   />
                 </div>
               </div>
@@ -230,6 +246,6 @@ export default function PortalBrandingPage({ embedded = false }) {
           </div>
         </div>
       </div>
-    </form>
+    </Form>
   )
 }

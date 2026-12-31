@@ -5,6 +5,8 @@ import {
   Badge,
   Button,
   DataTable,
+  Input,
+  Select,
   StarRating,
   StatCard,
 } from '@/components/elements'
@@ -214,36 +216,48 @@ export default function ReportsPage() {
 
       {/* Filters */}
       <div className="row text-small rounded-3-border p-3-5-bg-surface gap-3 reports-time-card">
-        <select value={preset} onChange={(e) => setPreset(e.target.value)} className="input input-sm">
+        <Select bare size="small" value={preset} onChange={(e) => setPreset(e.target.value)} >
           <option value="all">All Time</option>
           <option value="today">Today</option>
           <option value="week">This Week</option>
           <option value="month">This Month</option>
           <option value="custom">Custom Range</option>
-        </select>
+        </Select>
         {preset === 'custom' && (
           <>
-            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="input input-sm" />
-            <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="input input-sm" />
+            <Input
+              bare
+              size="small"
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+            />
+            <Input
+              bare
+              size="small"
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+            />
           </>
         )}
-        <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="input input-sm">
+        <Select bare size="small" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} >
           <option value="all">All Priorities</option>
           {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input input-sm">
+        </Select>
+        <Select bare size="small" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} >
           <option value="all">All Statuses</option>
           {TICKET_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>)}
-        </select>
-        <select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} className="input input-sm">
+        </Select>
+        <Select bare size="small" value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} >
           <option value="all">All Teams (L1 &amp; L2)</option>
           <option value="L1">L1 Team</option>
           <option value="L2">L2 Team</option>
-        </select>
-        <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className="input input-sm">
+        </Select>
+        <Select bare size="small" value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} >
           <option value="all">All Agents</option>
           {companyAgents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
+        </Select>
       </div>
 
       {/* Summary KPIs */}
@@ -301,7 +315,7 @@ export default function ReportsPage() {
             {
               key: 'avgCsat',
               label: 'CSAT',
-              render: (r) => (r.avgCsat > 0 ? <StarRating value={r.avgCsat} readonly size="sm" /> : <span className="text-small text-faint">No ratings</span>),
+              render: (r) => (r.avgCsat > 0 ? <StarRating value={r.avgCsat} readOnly size="sm" /> : <span className="text-small text-faint">No ratings</span>),
             },
           ]}
         />

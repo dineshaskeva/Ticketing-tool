@@ -15,18 +15,21 @@ import {
   Trash2,
   User,
 } from 'lucide-react'
-import { CreateTicketModal } from '@/components/modals/CreateTicketModal'
-import { TicketDrawer } from '@/components/modals/TicketDrawer'
+import { CreateTicketModal } from '@/components/modals/ticketmanagement/CreateTicketModal'
+import { TicketDrawer } from '@/components/elements/TicketDrawer'
 import { TicketKanbanBoard } from '@/components/elements/TicketKanbanBoard'
 import {
   Button,
+  Checkbox,
   ConfirmDialog,
   Drawer,
   Dropdown,
-  Modal,
+  Input,
   PriorityBadge,
   RequirePermission,
+  Select,
   StatusBadge,
+  Table,
 } from '@/components/elements'
 import {
   PRIORITIES,
@@ -40,6 +43,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { bulkAssignTickets, bulkUpdateStatus, deleteTicket } from '@/redux/slices/ticketsSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { formatDate } from '@/utils/helpers/formatters'
+import { ExportTicketsModal } from '@/components/modals/ticketmanagement/ExportTicketsModal'
 
 const isReopenedTicket = (t) =>
   Boolean(t.reopenedAt) ||
@@ -394,9 +398,9 @@ export default function TicketsPage() {
         ].map((card) => {
           const Icon = card.icon
           return (
-            <button
+            <Button
               key={card.key}
-              type="button"
+              variant="plain"
               onClick={card.onClick}
               className={`admin-tickets-label-button ${
                 card.isActive
@@ -413,7 +417,7 @@ export default function TicketsPage() {
               <div className={`admin-tickets-icon-box ${card.tone}`}>
                 <Icon className="icon-lg" />
               </div>
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -424,9 +428,9 @@ export default function TicketsPage() {
           {lifecycleTabs.map((tab) => {
             const active = activeTab === tab.key
             return (
-              <button
+              <Button
                 key={tab.key}
-                type="button"
+                variant="plain"
                 onClick={() => setActiveTab(tab.key)}
                 className={`admin-tickets-active-tab-button ${
                   active
@@ -435,25 +439,27 @@ export default function TicketsPage() {
                 }`}
               >
                 {tab.label}
-              </button>
+              </Button>
             )
           })}
         </div>
 
         <div className="row no-shrink-gap-2">
-          <select
+          <Select
+            bare
+            size="small"
             aria-label="Ticket View Mode"
             value={viewMode}
             onChange={(e) => setViewMode(e.target.value)}
-            className="input input-sm clickable"
+            className="clickable"
           >
             <option value="table">Table View</option>
             <option value="card">Card View</option>
             {kanbanAllowed && <option value="kanban">Kanban View</option>}
-          </select>
+          </Select>
 
-          <button
-            type="button"
+          <Button
+            variant="plain"
             onClick={openFilterDrawer}
             title="Filter Tickets"
             className="inline-row size-9-justify-center clickable rounded-3 hover-bg-primary-dark admin-tickets-open-filter-drawer-button"
@@ -464,26 +470,26 @@ export default function TicketsPage() {
                 {activeFilterCount}
               </span>
             )}
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
             onClick={() => setExportModalOpen(true)}
-            className="btn btn-primary btn-sm"
+            variant="primary"
+            size="sm"
+            leftIcon={<Download className="icon-sm" />}
           >
-            <Download className="icon-sm" />
             Export
-          </button>
+          </Button>
 
           <RequirePermission permission="ticket.create">
-            <button
-              type="button"
+            <Button
               onClick={() => setCreateOpen(true)}
-              className="btn btn-primary btn-sm"
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus className="icon-sm" />}
             >
-              <Plus className="icon-sm" />
               New Ticket
-            </button>
+            </Button>
           </RequirePermission>
         </div>
       </div>
@@ -493,16 +499,18 @@ export default function TicketsPage() {
         <div className="row between gap-3 wrap bg-primary-50 admin-tickets-ticket-selected-panel">
           <div className="row text-small text-semibold gap-2 admin-tickets-ticket-selected-row">
             <span>{selectedIds.length} ticket(s) selected</span>
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => setSelectedIds([])}
               className="option-idle clickable underline"
             >
               Clear
-            </button>
+            </Button>
           </div>
           <div className="row wrap-gap-2">
-            <select
+            <Select
+              bare
+              variant="borderless"
               aria-label="Bulk status"
               value={bulkStatus}
               onChange={(e) => setBulkStatus(e.target.value)}
@@ -513,7 +521,7 @@ export default function TicketsPage() {
                   {STATUS_LABELS[s] || s}
                 </option>
               ))}
-            </select>
+            </Select>
             <Button
               size="sm"
               onClick={() => {
@@ -526,7 +534,9 @@ export default function TicketsPage() {
 
             <span className="text-pale">|</span>
 
-            <select
+            <Select
+              bare
+              variant="borderless"
               aria-label="Bulk assignee"
               value={bulkAssignee}
               onChange={(e) => setBulkAssignee(e.target.value)}
@@ -538,7 +548,7 @@ export default function TicketsPage() {
                   {a.name}{a.tier ? ` (${a.tier})` : ''}
                 </option>
               ))}
-            </select>
+            </Select>
             <Button
               size="sm"
               variant="secondary"
@@ -587,14 +597,14 @@ export default function TicketsPage() {
                     </div>
                     <div className="row gap-1-5" onClick={(e) => e.stopPropagation()}>
                       <PriorityBadge priority={t.priority} />
-                      <button
-                        type="button"
+                      <Button
+                        variant="plain"
                         onClick={() => setConfirmDeleteTicket(t)}
                         aria-label={`Delete ${t.id}`}
                         className="delete-button hover-bg-danger-50 p-1 rounded-2"
                       >
                         <Trash2 className="icon-sm" />
-                      </button>
+                      </Button>
                     </div>
                   </div>
                   <div className="card-title-soft overflow-hidden admin-tickets-title-text">{t.title}</div>
@@ -630,206 +640,188 @@ export default function TicketsPage() {
         /* Table View */
         <div className="table-card">
           <div className="table-scroll">
-            <table className="data-table admin-tickets-ticket-id-table">
-              <thead>
-                <tr className="text-small-semibold-white askeva-table-head">
-                  <th className="data-cell w-10">
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      onChange={toggleSelectAll}
-                      aria-label="Select all tickets"
-                      className="text-primary clickable border-gray-300 rounded-1"
-                    />
-                  </th>
-                  <th className="nowrap admin-tickets-table-heading-2">S.No</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Ticket ID</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Assigned To</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Customer Name</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Mobile Number</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Status</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Due Date</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Subject</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Department</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Document</th>
-                  <th className="nowrap admin-tickets-table-heading-2">Created Date</th>
-                  <th className="text-right nowrap data-cell">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divided-list text-small">
-                {filteredTickets.length === 0 ? (
-                  <tr>
-                    <td colSpan={13} className="text-faint text-center pt-12-pb-12">
-                      <FileText className="size-8 text-pale mb-2 push-right-mr-auto" />
-                      No data
-                    </td>
-                  </tr>
-                ) : (
-                  filteredTickets.map((t, index) => {
-                    const cust = getUser(t.customerId)
-                    const ag = getUser(t.assigneeId)
-                    const docCount = Array.isArray(t.attachments) ? t.attachments.length : 0
+            <Table
+              columns={[
+                {
+                  key: 'col1',
+                  label: <Checkbox checked={allSelected} onChange={toggleSelectAll} aria-label="Select all tickets" />,
+                  headerClassName: 'data-cell w-10',
+                  className: 'data-cell-compact',
+                  cellProps: () => ({ onClick: (e) => e.stopPropagation() }),
+                  render: (t) => {
                     const checked = selectedIds.includes(t.id)
                     return (
-                      <tr
-                        key={t.id}
-                        onClick={() => setActiveTicketId(t.id)}
-                        className="clickable smooth admin-tickets-active-ticket-id-table-row"
-                      >
-                        <td className="data-cell-compact" onClick={(e) => e.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleSelectOne(t.id)}
-                            aria-label={`Select ${t.id}`}
-                            className="text-primary clickable border-gray-300 rounded-1"
-                          />
-                        </td>
-                        <td className="text-muted medium p-3">{index + 1}</td>
-                        <td className="text-bold-primary-dark nowrap code-text p-3">
-                          {t.id}
-                        </td>
-                        <td className="nowrap p-3">
-                          {ag ? (
-                            <span className="medium text-title">{ag.name}</span>
-                          ) : (
-                            <span className="text-faint italic">Unassigned</span>
-                          )}
-                        </td>
-                        <td className="nowrap medium text-strong-2 p-3">
-                          {cust?.name || t.customerName || 'Customer'}
-                        </td>
-                        <td className="nowrap text-secondary p-3">
-                          {cust?.phone || t.customerPhone || '—'}
-                        </td>
-                        <td className="nowrap p-3">
-                          <StatusBadge status={t.status} />
-                        </td>
-                        <td className="nowrap text-secondary p-3">
-                          {t.slaDueAt ? formatDate(t.slaDueAt) : '—'}
-                        </td>
-                        <td className="max-w-220px p-3">
-                          <div className="clip-medium-strong">{t.title}</div>
-                        </td>
-                        <td className="nowrap text-body-2 p-3">
-                          {t.department || t.category || 'General'}
-                        </td>
-                        <td className="nowrap text-secondary p-3">
-                          {docCount > 0 ? (
-                            <span className="inline-row medium gap-1-primary-dark">
-                              <Paperclip className="icon-sm" /> {docCount} file{docCount > 1 ? 's' : ''}
-                            </span>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="text-muted nowrap p-3">
-                          {formatDate(t.createdAt)}
-                        </td>
-                        <td
-                          className="text-right nowrap data-cell-compact"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Dropdown
-                            align="right"
-                            trigger={
-                              <button
-                                type="button"
-                                aria-label={`Actions for ${t.id}`}
-                                className="p-1-5-rounded-2 hover-bg-primary-100 clickable text-primary-dark smooth admin-tickets-button"
-                              >
-                                <MoreVertical className="icon-md" />
-                              </button>
-                            }
-                            items={[
-                              {
-                                key: 'open',
-                                label: 'Open Ticket',
-                                icon: <Eye className="icon-sm" />,
-                                onClick: () => setActiveTicketId(t.id),
-                              },
-                              { divider: true },
-                              {
-                                key: 'delete',
-                                label: 'Delete Ticket',
-                                icon: <Trash2 className="icon-sm" />,
-                                danger: true,
-                                onClick: () => setConfirmDeleteTicket(t),
-                              },
-                            ]}
-                          />
-                        </td>
-                      </tr>
+                      <Checkbox
+                        checked={checked}
+                        onChange={() => toggleSelectOne(t.id)}
+                        aria-label={`Select ${t.id}`}
+                      />
                     )
-                  })
-                )}
-              </tbody>
-            </table>
+                  },
+                },
+                {
+                  key: 's_no',
+                  label: 'S.No',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'text-muted medium p-3',
+                  render: (t, index) => index + 1,
+                },
+                {
+                  key: 'ticket_id',
+                  label: 'Ticket ID',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'text-bold-primary-dark nowrap code-text p-3',
+                  render: (t) => t.id,
+                },
+                {
+                  key: 'assigned_to',
+                  label: 'Assigned To',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'nowrap p-3',
+                  render: (t) => {
+                    const ag = getUser(t.assigneeId)
+                    return (
+                      ag ? (
+                      <span className="medium text-title">{ag.name}</span>
+                    ) : (
+                      <span className="text-faint italic">Unassigned</span>
+                    )
+                    )
+                  },
+                },
+                {
+                  key: 'customer_name',
+                  label: 'Customer Name',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'nowrap medium text-strong-2 p-3',
+                  render: (t) => {
+                    const cust = getUser(t.customerId)
+                    return cust?.name || t.customerName || 'Customer'
+                  },
+                },
+                {
+                  key: 'mobile_number',
+                  label: 'Mobile Number',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'nowrap text-secondary p-3',
+                  render: (t) => {
+                    const cust = getUser(t.customerId)
+                    return cust?.phone || t.customerPhone || '—'
+                  },
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'nowrap p-3',
+                  render: (t) => <StatusBadge status={t.status} />,
+                },
+                {
+                  key: 'due_date',
+                  label: 'Due Date',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'nowrap text-secondary p-3',
+                  render: (t) => t.slaDueAt ? formatDate(t.slaDueAt) : '—',
+                },
+                {
+                  key: 'subject',
+                  label: 'Subject',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'max-w-220px p-3',
+                  render: (t) => <div className="clip-medium-strong">{t.title}</div>,
+                },
+                {
+                  key: 'department',
+                  label: 'Department',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'nowrap text-body-2 p-3',
+                  render: (t) => t.department || t.category || 'General',
+                },
+                {
+                  key: 'document',
+                  label: 'Document',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'nowrap text-secondary p-3',
+                  render: (t) => {
+                    const docCount = Array.isArray(t.attachments) ? t.attachments.length : 0
+                    return (
+                      docCount > 0 ? (
+                      <span className="inline-row medium gap-1-primary-dark">
+                        <Paperclip className="icon-sm" /> {docCount} file{docCount > 1 ? 's' : ''}
+                      </span>
+                    ) : (
+                      '—'
+                    )
+                    )
+                  },
+                },
+                {
+                  key: 'created_date',
+                  label: 'Created Date',
+                  headerClassName: 'nowrap admin-tickets-table-heading-2',
+                  className: 'text-muted nowrap p-3',
+                  render: (t) => formatDate(t.createdAt),
+                },
+                {
+                  key: 'actions',
+                  label: 'Actions',
+                  headerClassName: 'text-right nowrap data-cell',
+                  className: 'text-right nowrap data-cell-compact',
+                  cellProps: () => ({ onClick: (e) => e.stopPropagation() }),
+                  render: (t) => (
+                    <Dropdown
+                      align="right"
+                      trigger={
+                        <Button
+                          variant="plain"
+                          aria-label={`Actions for ${t.id}`}
+                          className="p-1-5-rounded-2 hover-bg-primary-100 clickable text-primary-dark smooth admin-tickets-button"
+                        >
+                          <MoreVertical className="icon-md" />
+                        </Button>
+                      }
+                      items={[
+                        {
+                          key: 'open',
+                          label: 'Open Ticket',
+                          icon: <Eye className="icon-sm" />,
+                          onClick: () => setActiveTicketId(t.id),
+                        },
+                        { divider: true },
+                        {
+                          key: 'delete',
+                          label: 'Delete Ticket',
+                          icon: <Trash2 className="icon-sm" />,
+                          danger: true,
+                          onClick: () => setConfirmDeleteTicket(t),
+                        },
+                      ]}
+                    />
+                  ),
+                },
+              ]}
+              data={filteredTickets}
+              rowKey="id"
+              emptyText={<><FileText className="size-8 text-pale mb-2 push-right-mr-auto" />
+                No data</>}
+              headerRowClassName="text-small-semibold-white askeva-table-head"
+              rowClassName="clickable admin-tickets-active-ticket-id-table-row"
+              onRowClick={(t) => setActiveTicketId(t.id)}
+              className="admin-tickets-ticket-id-table text-small"
+            />
           </div>
         </div>
       )}
 
       {/* Custom CSV Column Export Modal */}
-      <Modal
-        open={exportModalOpen}
-        onClose={() => setExportModalOpen(false)}
-        title="Export Tickets (CSV)"
-        description="Choose which ticket fields to include in your CSV export."
-        size="sm"
-        footer={
-          <div className="row between full-width gap-2">
-            <div className="row text-small gap-2">
-              <button
-                type="button"
-                onClick={() => setExportColumns(EXPORT_COLUMN_DEFS.map((c) => c.key))}
-                className="text-primary text-semibold hover-underline clickable"
-              >
-                Select All
-              </button>
-              <span className="text-pale">|</span>
-              <button
-                type="button"
-                onClick={() => setExportColumns([])}
-                className="text-muted text-semibold hover-underline clickable"
-              >
-                Clear
-              </button>
-            </div>
-            <div className="row gap-2">
-              <Button variant="secondary" onClick={() => setExportModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button leftIcon={<Download className="icon-sm" />} onClick={handleExportCsv}>
-                Download CSV
-              </Button>
-            </div>
-          </div>
-        }
-      >
-        <div className="gap-2-5 grid half-grid-medium">
-          {EXPORT_COLUMN_DEFS.map((col) => {
-            const checked = exportColumns.includes(col.key)
-            return (
-              <label
-                key={col.key}
-                className="row text-small rounded-3-border medium clickable admin-tickets-label-field-label"
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() =>
-                    setExportColumns((prev) =>
-                      checked ? prev.filter((k) => k !== col.key) : [...prev, col.key]
-                    )
-                  }
-                  className="text-primary border-gray-300 rounded-1"
-                />
-                {col.label}
-              </label>
-            )
-          })}
-        </div>
-      </Modal>
+      <ExportTicketsModal
+        exportModalOpen={exportModalOpen}
+        setExportModalOpen={setExportModalOpen}
+        exportColumns={exportColumns}
+        setExportColumns={setExportColumns}
+        EXPORT_COLUMN_DEFS={EXPORT_COLUMN_DEFS}
+        handleExportCsv={handleExportCsv}
+      />
 
       {/* Filter Tickets Drawer */}
       <Drawer
@@ -841,10 +833,11 @@ export default function TicketsPage() {
         <div className="stack-md">
           <div>
             <label className="text-small block text-semibold mb-1-5-body">Department</label>
-            <select
+            <Select
+              bare
               value={draftDepartment}
               onChange={(e) => setDraftDepartment(e.target.value)}
-              className="input full-width"
+              className="full-width"
             >
               <option value="">Select department</option>
               {ticketDepartments.map((d) => (
@@ -852,7 +845,7 @@ export default function TicketsPage() {
                   {d}
                 </option>
               ))}
-            </select>
+            </Select>
             {ticketDepartments.length === 0 && (
               <p className="text-11px required-mark mt-1">
                 No department data available in tickets
@@ -862,10 +855,11 @@ export default function TicketsPage() {
 
           <div>
             <label className="text-small block text-semibold mb-1-5-body">Agent</label>
-            <select
+            <Select
+              bare
               value={draftAgent}
               onChange={(e) => setDraftAgent(e.target.value)}
-              className="input full-width"
+              className="full-width"
             >
               <option value="">Select agent</option>
               {staffAssignees.map((u) => (
@@ -873,7 +867,7 @@ export default function TicketsPage() {
                   {u.name}
                 </option>
               ))}
-            </select>
+            </Select>
             {staffAssignees.length === 0 && (
               <p className="text-11px required-mark mt-1">
                 No agent data available in tickets
@@ -883,10 +877,11 @@ export default function TicketsPage() {
 
           <div>
             <label className="text-small block text-semibold mb-1-5-body">Status</label>
-            <select
+            <Select
+              bare
               value={draftStatus}
               onChange={(e) => setDraftStatus(e.target.value)}
-              className="input full-width"
+              className="full-width"
             >
               <option value="">Select status</option>
               {TICKET_STATUSES.map((s) => (
@@ -894,15 +889,16 @@ export default function TicketsPage() {
                   {STATUS_LABELS[s] || s}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div>
             <label className="text-small block text-semibold mb-1-5-body">Priority</label>
-            <select
+            <Select
+              bare
               value={draftPriority}
               onChange={(e) => setDraftPriority(e.target.value)}
-              className="input full-width"
+              className="full-width"
             >
               <option value="">Select priority</option>
               {PRIORITIES.map((p) => (
@@ -910,25 +906,25 @@ export default function TicketsPage() {
                   {PRIORITY_LABELS[p] || p}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div>
             <label className="text-small block text-semibold mb-1-5-body">Date Range</label>
             <div className="half-grid-tight">
-              <input
+              <Input
+                bare
                 type="date"
                 value={draftStartDate}
                 onChange={(e) => setDraftStartDate(e.target.value)}
                 aria-label="Start Date"
-                className="input"
               />
-              <input
+              <Input
+                bare
                 type="date"
                 value={draftEndDate}
                 onChange={(e) => setDraftEndDate(e.target.value)}
                 aria-label="End Date"
-                className="input"
               />
             </div>
           </div>

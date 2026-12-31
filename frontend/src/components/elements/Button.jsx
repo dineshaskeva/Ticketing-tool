@@ -1,62 +1,50 @@
-import { motion, useReducedMotion } from 'framer-motion'
-import { Loader2 } from 'lucide-react'
+import { forwardRef } from 'react'
+import { Button as AntButton } from 'antd'
 import { cn } from '@/utils/helpers/cn'
 
-const VARIANT_CLASSES = {
-  primary:
-    'btn-primary',
-  secondary:
-    'btn-secondary',
-  ghost:
-    'btn-ghost',
-  danger:
-    'btn-danger',
+const VARIANTS = {
+  primary: { type: 'primary' },
+  secondary: { type: 'default' },
+  ghost: { type: 'text' },
+  danger: { type: 'primary', danger: true },
+  'danger-outline': { type: 'default', danger: true },
+  // No look of its own: the className decides (icon buttons, cards, menu rows)
+  plain: { type: 'text' },
 }
 
-const SIZE_CLASSES = {
-  sm: 'btn-sm',
-  md: 'btn-md',
-  lg: 'btn-lg',
-}
+const SIZES = { sm: 'small', md: 'middle', lg: 'large' }
 
-export function Button({
-  children,
-  variant = 'primary',
-  size = 'md',
-  loading = false,
-  disabled = false,
-  leftIcon = null,
-  rightIcon = null,
-  className = '',
-  type = 'button',
-  ...props
-}) {
-  const shouldReduceMotion = useReducedMotion()
-  const isDisabled = disabled || loading
+export const Button = forwardRef(function Button(
+  {
+    children,
+    variant = 'primary',
+    size = 'md',
+    loading = false,
+    disabled = false,
+    leftIcon = null,
+    rightIcon = null,
+    className = '',
+    type = 'button',
+    ...props
+  },
+  ref
+) {
+  const isPlain = variant === 'plain'
 
   return (
-    <motion.button
-      type={type}
-      disabled={isDisabled}
-      whileTap={!isDisabled && !shouldReduceMotion ? { scale: 0.97 } : undefined}
-      transition={{ duration: 0.12 }}
-      className={cn(
-        'btn',
-        VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary,
-        SIZE_CLASSES[size] || SIZE_CLASSES.md,
-        className
-      )}
+    <AntButton
+      ref={ref}
+      {...(VARIANTS[variant] || VARIANTS.primary)}
+      htmlType={type}
+      size={SIZES[size] || SIZES.md}
+      loading={loading}
+      disabled={disabled}
+      icon={leftIcon}
+      className={cn(isPlain && 'btn-plain', className)}
       {...props}
     >
-      {loading ? (
-        <Loader2 className="icon-md keep-size button-loader2-icon" />
-      ) : leftIcon ? (
-        <span className="inline-flex keep-size">{leftIcon}</span>
-      ) : null}
-      {children && <span>{children}</span>}
-      {!loading && rightIcon ? (
-        <span className="inline-flex keep-size">{rightIcon}</span>
-      ) : null}
-    </motion.button>
+      {isPlain || children === undefined || children === null ? children : <span>{children}</span>}
+      {!loading && rightIcon}
+    </AntButton>
   )
-}
+})

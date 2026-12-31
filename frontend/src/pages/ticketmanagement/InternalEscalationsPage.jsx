@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { CheckCircle2, Search, XCircle } from 'lucide-react'
-import { Badge, Button, Modal, Select, Textarea } from '@/components/elements'
+import { Badge, Button, Input, Select } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { approveL2Escalation, rejectL2Escalation } from '@/redux/slices/internalSupportSlice'
 import { formatRelativeTime } from '@/utils/helpers/formatters'
+import { ApproveInternalEscalationModal } from '@/components/modals/ticketmanagement/ApproveInternalEscalationModal'
+import { RejectInternalEscalationModal } from '@/components/modals/ticketmanagement/RejectInternalEscalationModal'
 
 export default function InternalEscalationsPage() {
   const dispatch = useDispatch()
@@ -79,24 +81,26 @@ export default function InternalEscalationsPage() {
       <div className="row toolbar-box gap-3 wrap">
         <div className="fill-space anchor search-box-small">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search ticket ID, L1 agent, or reason..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="input input-sm"
         >
           <option value="all">All Statuses</option>
           <option value="pending">Pending</option>
           <option value="approved">Approved</option>
           <option value="rejected">Rejected</option>
-        </select>
+        </Select>
       </div>
 
       <div className="stack-sm">
@@ -177,44 +181,26 @@ export default function InternalEscalationsPage() {
       </div>
 
       {/* Approve Modal */}
-      <Modal open={Boolean(approveTarget)} onClose={() => setApproveTarget(null)} title="Approve L2 Escalation">
-        <form onSubmit={handleApprove} className="stack-md">
-          <Select
-            label="Assign to L2 Engineer"
-            value={targetL2Id}
-            onChange={(e) => setTargetL2Id(e.target.value)}
-            options={l2Agents.map((a) => ({ value: a.id, label: a.name }))}
-          />
-          <Textarea
-            label="Remarks (Optional)"
-            value={approveRemarks}
-            onChange={(e) => setApproveRemarks(e.target.value)}
-            rows={2}
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setApproveTarget(null)}>Cancel</Button>
-            <Button variant="primary" type="submit">Approve Escalation</Button>
-          </div>
-        </form>
-      </Modal>
+      <ApproveInternalEscalationModal
+        l2Agents={l2Agents}
+        approveTarget={approveTarget}
+        setApproveTarget={setApproveTarget}
+        targetL2Id={targetL2Id}
+        setTargetL2Id={setTargetL2Id}
+        approveRemarks={approveRemarks}
+        setApproveRemarks={setApproveRemarks}
+        handleApprove={handleApprove}
+      />
 
       {/* Reject Modal */}
-      <Modal open={Boolean(rejectTarget)} onClose={() => setRejectTarget(null)} title="Reject L2 Escalation">
-        <form onSubmit={handleReject} className="stack-md">
-          {rejectError && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{rejectError}</div>}
-          <Textarea
-            label="Mandatory Rejection Remarks"
-            value={rejectRemarks}
-            onChange={(e) => setRejectRemarks(e.target.value)}
-            rows={3}
-            required
-          />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setRejectTarget(null)}>Cancel</Button>
-            <Button variant="danger" type="submit">Reject</Button>
-          </div>
-        </form>
-      </Modal>
+      <RejectInternalEscalationModal
+        rejectTarget={rejectTarget}
+        setRejectTarget={setRejectTarget}
+        rejectRemarks={rejectRemarks}
+        setRejectRemarks={setRejectRemarks}
+        rejectError={rejectError}
+        handleReject={handleReject}
+      />
     </div>
   )
 }

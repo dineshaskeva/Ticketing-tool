@@ -95,13 +95,13 @@ export default function RaiseTicketPage() {
     <div className="stack-xl">
       <div className="row between gap-4">
         <div>
-          <button
-            type="button"
+          <Button
+            variant="plain"
             onClick={() => navigate('/customer')}
             className="inline-row text-small text-muted gap-1-5 medium raise-ticket-navigate-button-2"
           >
             <ArrowLeft className="icon-sm" /> Back to Dashboard
-          </button>
+          </Button>
           <h1 className="page-title-soft">Create Ticket</h1>
           <p className="text-body text-secondary mt-1">
             Fill out Ticket Information, Additional Information, and attachments below.

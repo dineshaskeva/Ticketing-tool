@@ -9,8 +9,8 @@ import {
   Drawer,
   Dropdown,
   EmptyState,
+  Form,
   Input,
-  Modal,
   PriorityBadge,
   RequirePermission,
   Select,
@@ -21,6 +21,7 @@ import { normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import { createAccount, createUser, deleteUser, updateUser } from '@/redux/slices/usersSlice'
 import { formatDate, formatRelativeTime } from '@/utils/helpers/formatters'
+import { CreateCustomerModal } from '@/components/modals/customermanagement/CreateCustomerModal'
 
 function generateTempPassword() {
   return `AskEva#${Math.floor(1000 + Math.random() * 9000)}`
@@ -206,7 +207,7 @@ export default function CustomersPage() {
       </div>
 
       <Tabs
-        activeKey={activeTab}
+        activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
           { key: 'customer', label: 'Customer', count: customers.length },
@@ -387,42 +388,46 @@ export default function CustomersPage() {
         searchPlaceholder="Search customers by name, org, or email..."
         filtersSlot={
           <div className="row wrap-gap-2">
-            <select
+            <Select
+              bare
+              size="small"
               value={companyFilter}
               onChange={(e) => setCompanyFilter(e.target.value)}
               aria-label="Filter by company"
-              className="input input-sm"
             >
               <option value="all">All Companies</option>
               {companyAccounts.map((a) => (
                 <option key={a.id} value={a.id}>{a.name}</option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
+              bare
+              size="small"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               aria-label="Filter by status"
-              className="input input-sm"
             >
               <option value="all">All Status</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
-            </select>
-            <select
+            </Select>
+            <Select
+              bare
+              size="small"
               value={slaFilter}
               onChange={(e) => setSlaFilter(e.target.value)}
               aria-label="Filter by Priority SLA"
-              className="input input-sm"
             >
               <option value="all">All Priority SLA</option>
               <option value="Priority">Priority SLA</option>
               <option value="Standard">Standard SLA</option>
-            </select>
-            <select
+            </Select>
+            <Select
+              bare
+              size="small"
               value={customerViewFilter}
               onChange={(e) => setCustomerViewFilter(e.target.value)}
               aria-label="Filter customers"
-              className="input input-sm"
             >
               <option value="all">All Contacts</option>
               <option value="active">Active Contacts</option>
@@ -430,7 +435,7 @@ export default function CustomersPage() {
               <option value="anonymous">Anonymous Contacts</option>
               <option value="last_30">Last 30 days</option>
               <option value="new_today">New Today</option>
-            </select>
+            </Select>
           </div>
         }
         onRowClick={(c) => setSelectedCustomer(c)}
@@ -495,14 +500,14 @@ export default function CustomersPage() {
                 <Dropdown
                   align="right"
                   trigger={
-                    <button
-                      type="button"
+                    <Button
+                      variant="plain"
                       aria-label={`Actions for ${c.name}`}
                       title="Actions"
                       className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle smooth icon-button-smooth"
                     >
                       <MoreVertical className="icon-md" />
-                    </button>
+                    </Button>
                   }
                   items={[
                     {
@@ -560,7 +565,7 @@ export default function CustomersPage() {
           </>
         }
       >
-        <form id="create-account-form" onSubmit={handleCreateAccount} className="stack-md">
+        <Form id="create-account-form" onSubmit={handleCreateAccount} className="stack-md">
           {acctError && (
             <div className="text-small bg-danger-50 text-danger-700 p-3-border-danger-200 rounded-2">
               {acctError}
@@ -592,78 +597,25 @@ export default function CustomersPage() {
               { value: 'Priority', label: 'Priority SLA' },
             ]}
           />
-        </form>
+        </Form>
       </Drawer>
 
       {/* Create Customer Modal (Centered Popup, no Temporary Password) */}
-      <Modal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title="Create Customer Account"
-        description="Customers receive portal access linked to your organization."
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="create-customer-form">
-              Create Customer
-            </Button>
-          </>
-        }
-      >
-        <form id="create-customer-form" onSubmit={handleCreate} className="stack-md">
-          <Input
-            label="Full Name"
-            placeholder="e.g., Kavita Nair"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-          <div>
-            <Input
-              label="Email Address"
-              type="email"
-              placeholder="kavita@clientorg.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            {email.trim() &&
-              users.some((u) => (u.email || '').toLowerCase() === email.trim().toLowerCase()) && (
-                <p className="text-small mt-1 text-warning-700 bg-warning-50 rounded-2 admin-customers-duplicate-email-warning-text">
-                  Duplicate email warning: This email address is already registered.
-                </p>
-              )}
-          </div>
-          <Input
-            label="Organization Name"
-            placeholder="e.g., BrightRetail India"
-            value={organization}
-            onChange={(e) => setOrganization(e.target.value)}
-          />
-          <Input
-            label="Phone Number"
-            placeholder="+91 98300 11223"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-          <Input
-            label="Status"
-            value="Active"
-            readOnly
-            disabled
-            tabIndex={-1}
-            className="admin-customers-input"
-          />
-          {error && (
-            <p className="text-small bg-danger-50 text-danger-600 rounded-2 p-2x3 admin-customers-error-text">
-              {error}
-            </p>
-          )}
-        </form>
-      </Modal>
+      <CreateCustomerModal
+        users={users}
+        createOpen={createOpen}
+        setCreateOpen={setCreateOpen}
+        name={name}
+        setName={setName}
+        email={email}
+        setEmail={setEmail}
+        organization={organization}
+        setOrganization={setOrganization}
+        phone={phone}
+        setPhone={setPhone}
+        error={error}
+        handleCreate={handleCreate}
+      />
 
       {/* Customer History Drawer */}
       <Drawer
@@ -750,7 +702,7 @@ export default function CustomersPage() {
         }
       >
         {editCustomerTarget && (
-          <form
+          <Form
             id="edit-customer-form"
             onSubmit={(e) => {
               e.preventDefault()
@@ -808,7 +760,7 @@ export default function CustomersPage() {
                 { value: 'inactive', label: 'Inactive' },
               ]}
             />
-          </form>
+          </Form>
         )}
       </Drawer>
 

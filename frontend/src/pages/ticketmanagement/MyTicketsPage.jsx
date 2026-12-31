@@ -20,6 +20,7 @@ import {
   Skeleton,
   SkeletonCard,
   StatCard,
+  Table,
 } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { customerApproveReview, deleteTicket } from '@/redux/slices/ticketsSlice'
@@ -155,9 +156,9 @@ export default function MyTicketsPage() {
           {FILTER_TABS.map((tab) => {
             const active = filter === tab.key
             return (
-              <button
+              <Button
                 key={tab.key}
-                type="button"
+                variant="plain"
                 onClick={() => setFilter(tab.key)}
                 className={cn(
                   'inline-row text-small gap-1-5 medium clickable my-tickets-filter-button',
@@ -175,7 +176,7 @@ export default function MyTicketsPage() {
                 >
                   {counts[tab.key] || 0}
                 </span>
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -207,121 +208,140 @@ export default function MyTicketsPage() {
       ) : (
         <div className="table-card-small">
           <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr className="text-11px bold caps on-primary my-tickets-ticket-id-table-row">
-                  <th className="nowrap data-cell-wide">Ticket ID</th>
-                  <th className="data-cell-wide">Subject</th>
-                  <th className="nowrap data-cell-wide">Department</th>
-                  <th className="nowrap data-cell-wide">Status</th>
-                  <th className="text-right nowrap data-cell-wide">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divided-list text-body">
-                {filteredTickets.map((ticket) => {
-                  const customerStatus = getCustomerStatusMeta(ticket.status)
-                  const openTicketInAllTickets = () =>
-                    navigate(`/customer/all-tickets?ticket=${encodeURIComponent(ticket.id)}`)
-                  return (
-                    <tr
-                      key={ticket.id}
-                      onClick={openTicketInAllTickets}
-                      className="hover-bg-primary-50-40 clickable smooth"
-                    >
-                      <td className="nowrap p-4x5 valign-middle">
-                        <div className="text-body mono-semibold-primary-dark">
-                          {ticket.id}
-                        </div>
-                        <div className="text-small text-faint mt-0-5">
-                          {ticket.category || 'Support'}
-                        </div>
-                      </td>
-
-                      <td className="p-4x5 valign-middle max-w-112">
-                        <div className="ellipsis text-semibold text-strong-2">
-                          {ticket.title}
-                        </div>
-                        <div className="text-small text-muted mt-0-5">
-                          Created {formatDate(ticket.createdAt)}
-                        </div>
-                      </td>
-
-                      <td className="nowrap p-4x5 valign-middle">
-                        <span className="text-small medium text-body-2">
-                          {ticket.department || ticket.category || '—'}
-                        </span>
-                      </td>
-
-                      <td className="nowrap p-4x5 valign-middle">
-                        <Badge tone={customerStatus.tone} dot>
-                          {customerStatus.label}
-                        </Badge>
-                      </td>
-
-                      <td
-                        className="text-right nowrap p-4x5 valign-middle"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="justify-end inline-flex">
-                          <Dropdown
-                            align="right"
-                            trigger={
-                              <button
-                                type="button"
-                                aria-label={`Actions for ${ticket.id}`}
-                                title="Ticket actions"
-                                className="inline-row hover-bg-primary-100 size-8 clickable text-primary-dark my-tickets-button"
-                              >
-                                <MoreVertical className="icon-md" />
-                              </button>
-                            }
-                            items={[
-                              {
-                                key: 'track',
-                                label: 'Open in All Tickets',
-                                icon: <Eye className="icon-sm" />,
-                                onClick: openTicketInAllTickets,
-                              },
-                              ...(ticket.status === 'resolved'
-                                ? [
-                                    {
-                                      key: 'approve',
-                                      label: 'Approve Fix',
-                                      icon: <CheckCircle2 className="icon-sm" />,
-                                      onClick: () => dispatch(customerApproveReview(ticket.id, currentUser)),
-                                    },
-                                  ]
-                                : []),
-                              {
-                                key: 'copy',
-                                label: 'Copy Ticket ID',
-                                icon: <Copy className="icon-sm" />,
-                                onClick: () => {
-                                  navigator.clipboard?.writeText(ticket.id)
-                                  dispatch(addToast({
-                                    title: 'Ticket ID copied',
-                                    message: ticket.id,
-                                    type: 'info',
-                                  }))
+            <Table
+              columns={[
+                {
+                  key: 'ticket_id',
+                  label: 'Ticket ID',
+                  headerClassName: 'nowrap data-cell-wide',
+                  className: 'nowrap p-4x5 valign-middle',
+                  render: (ticket) => (
+                    <><div className="text-body mono-semibold-primary-dark">
+                      {ticket.id}
+                    </div>
+                    <div className="text-small text-faint mt-0-5">
+                      {ticket.category || 'Support'}
+                    </div></>
+                  ),
+                },
+                {
+                  key: 'subject',
+                  label: 'Subject',
+                  headerClassName: 'data-cell-wide',
+                  className: 'p-4x5 valign-middle max-w-112',
+                  render: (ticket) => (
+                    <><div className="ellipsis text-semibold text-strong-2">
+                      {ticket.title}
+                    </div>
+                    <div className="text-small text-muted mt-0-5">
+                      Created {formatDate(ticket.createdAt)}
+                    </div></>
+                  ),
+                },
+                {
+                  key: 'department',
+                  label: 'Department',
+                  headerClassName: 'nowrap data-cell-wide',
+                  className: 'nowrap p-4x5 valign-middle',
+                  render: (ticket) => (
+                    <span className="text-small medium text-body-2">
+                      {ticket.department || ticket.category || '—'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  headerClassName: 'nowrap data-cell-wide',
+                  className: 'nowrap p-4x5 valign-middle',
+                  render: (ticket) => {
+                    const customerStatus = getCustomerStatusMeta(ticket.status)
+                    return (
+                      <Badge tone={customerStatus.tone} dot>
+                      {customerStatus.label}
+                    </Badge>
+                    )
+                  },
+                },
+                {
+                  key: 'action',
+                  label: 'Action',
+                  headerClassName: 'text-right nowrap data-cell-wide',
+                  className: 'text-right nowrap p-4x5 valign-middle',
+                  cellProps: () => ({ onClick: (e) => e.stopPropagation() }),
+                  render: (ticket) => {
+                    const openTicketInAllTickets = () =>
+                      navigate(`/customer/all-tickets?ticket=${encodeURIComponent(ticket.id)}`)
+                    return (
+                      <div className="justify-end inline-flex">
+                      <Dropdown
+                        align="right"
+                        trigger={
+                          <Button
+                            variant="plain"
+                            aria-label={`Actions for ${ticket.id}`}
+                            title="Ticket actions"
+                            className="inline-row hover-bg-primary-100 size-8 clickable text-primary-dark my-tickets-button"
+                          >
+                            <MoreVertical className="icon-md" />
+                          </Button>
+                        }
+                        items={[
+                          {
+                            key: 'track',
+                            label: 'Open in All Tickets',
+                            icon: <Eye className="icon-sm" />,
+                            onClick: openTicketInAllTickets,
+                          },
+                          ...(ticket.status === 'resolved'
+                            ? [
+                                {
+                                  key: 'approve',
+                                  label: 'Approve Fix',
+                                  icon: <CheckCircle2 className="icon-sm" />,
+                                  onClick: () => dispatch(customerApproveReview(ticket.id, currentUser)),
                                 },
-                              },
-                              { divider: true },
-                              {
-                                key: 'delete',
-                                label: 'Delete Ticket',
-                                icon: <Trash2 className="icon-sm" />,
-                                danger: true,
-                                onClick: () => setConfirmDeleteTicket(ticket),
-                              },
-                            ]}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                              ]
+                            : []),
+                          {
+                            key: 'copy',
+                            label: 'Copy Ticket ID',
+                            icon: <Copy className="icon-sm" />,
+                            onClick: () => {
+                              navigator.clipboard?.writeText(ticket.id)
+                              dispatch(addToast({
+                                title: 'Ticket ID copied',
+                                message: ticket.id,
+                                type: 'info',
+                              }))
+                            },
+                          },
+                          { divider: true },
+                          {
+                            key: 'delete',
+                            label: 'Delete Ticket',
+                            icon: <Trash2 className="icon-sm" />,
+                            danger: true,
+                            onClick: () => setConfirmDeleteTicket(ticket),
+                          },
+                        ]}
+                      />
+                    </div>
+                    )
+                  },
+                },
+              ]}
+              data={filteredTickets}
+              rowKey="id"
+              headerRowClassName="text-11px bold caps on-primary my-tickets-ticket-id-table-row"
+              rowClassName="hover-bg-primary-50-40 clickable"
+              onRowClick={(ticket) => {
+                    const openTicketInAllTickets = () =>
+                      navigate(`/customer/all-tickets?ticket=${encodeURIComponent(ticket.id)}`)
+                    return openTicketInAllTickets()
+                  }}
+              className="text-body"
+            />
           </div>
         </div>
       )}

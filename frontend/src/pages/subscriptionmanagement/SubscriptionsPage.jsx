@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeftRight, Ban, CheckCircle2, Clock, MoreVertical, Power, XCircle } from 'lucide-react'
-import { Badge, Button, Dropdown, Modal } from '@/components/elements'
+import { Badge, Button, Dropdown, Table } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   assignTenantPlan,
@@ -9,6 +9,7 @@ import {
 } from '@/redux/slices/platformSlice'
 import { cn } from '@/utils/helpers/cn'
 import { formatDate, formatINR } from '@/utils/helpers/formatters'
+import { ChangeSubscriptionModal } from '@/components/modals/subscriptionmanagement/ChangeSubscriptionModal'
 
 function AccountStateBadge({ status }) {
   if (status === 'trial') {
@@ -76,9 +77,9 @@ export default function SubscriptionsPage() {
           { key: 'subscriptions', label: `Owner Subscriptions (${tenants.length})` },
           { key: 'integrations', label: `Integration Add-on Requests (${integrationRequests.length})` },
         ].map((tab) => (
-          <button
+          <Button
             key={tab.key}
-            type="button"
+            variant="plain"
             onClick={() => setActiveTab(tab.key)}
             className={cn(
               'text-body text-semibold clickable smooth tab-button',
@@ -88,262 +89,205 @@ export default function SubscriptionsPage() {
             )}
           >
             {tab.label}
-          </button>
+          </Button>
         ))}
       </div>
 
       {activeTab === 'subscriptions' ? (
         <div className="table-card">
           <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr className="text-small-semibold-body-2 askeva-table-head">
-                  <th className="data-cell-wide">Owner / Business</th>
-                  <th className="data-cell-wide">Current Plan</th>
-                  <th className="data-cell-wide">Subscription State</th>
-                  <th className="data-cell-wide">Renewal</th>
-                  <th className="text-right data-cell-wide">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divided-list text-body">
-                {tenants.map((t) => {
-                  const plan = plans.find((p) => p.id === t.planId)
-                  return (
-                    <tr key={t.id} className="hover-bg-surface-muted-70 smooth">
-                      <td className="p-4x5">
-                        <div className="text-semibold text-strong-2">{t.name}</div>
-                        <div className="text-small text-muted mt-0-5">
-                          {t.ownerName} · {t.ownerEmail}
-                        </div>
-                      </td>
-                      <td className="p-4x5">
-                        <div className="row-top gap-1 column">
-                          <span className="text-small nowrap text-semibold text-success-700 inline-flex subscriptions-mo-label">
-                            {plan?.name || t.plan || 'Growth'} ({formatINR(plan?.monthlyPrice || 3999)}/mo · {t.billingCycle || 'Monthly'})
-                          </span>
-                          {t.scheduledPlanName && (
-                            <span className="text-11px nowrap medium inline-flex text-warning-700 subscriptions-scheduled-label">
-                              Scheduled &rarr; {t.scheduledPlanName} on {t.scheduledDate || formatDate(t.renewalDate)}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="nowrap p-4x5">
-                        <AccountStateBadge status={t.status} />
-                      </td>
-                      <td className="text-small nowrap text-secondary p-4x5">
-                        {formatDate(t.renewalDate || t.trialEndsAt)}
-                      </td>
-                      <td className="text-right nowrap p-4x5">
-                        <Dropdown
-                          trigger={
-                            <button
-                              type="button"
-                              className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
-                            >
-                              <MoreVertical className="icon-md" />
-                            </button>
-                          }
-                          items={[
-                            {
-                              label: 'Change Plan',
-                              icon: <ArrowLeftRight className="icon-md" />,
-                              onClick: () => openChangeModal(t),
-                            },
-                            {
-                              label: t.status === 'suspended' ? 'Activate' : 'Deactivate',
-                              icon: <Power className="icon-md" />,
-                              danger: t.status !== 'suspended',
-                              onClick: () => dispatch(toggleTenantStatus(t.id)),
-                            },
-                          ]}
-                        />
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+            <Table
+              columns={[
+                {
+                  key: 'owner_business',
+                  label: 'Owner / Business',
+                  headerClassName: 'data-cell-wide',
+                  className: 'p-4x5',
+                  render: (t) => (
+                    <><div className="text-semibold text-strong-2">{t.name}</div>
+                    <div className="text-small text-muted mt-0-5">
+                      {t.ownerName} · {t.ownerEmail}
+                    </div></>
+                  ),
+                },
+                {
+                  key: 'current_plan',
+                  label: 'Current Plan',
+                  headerClassName: 'data-cell-wide',
+                  className: 'p-4x5',
+                  render: (t) => {
+                    const plan = plans.find((p) => p.id === t.planId)
+                    return (
+                      <div className="row-top gap-1 column">
+                      <span className="text-small nowrap text-semibold text-success-700 inline-flex subscriptions-mo-label">
+                        {plan?.name || t.plan || 'Growth'} ({formatINR(plan?.monthlyPrice || 3999)}/mo · {t.billingCycle || 'Monthly'})
+                      </span>
+                      {t.scheduledPlanName && (
+                        <span className="text-11px nowrap medium inline-flex text-warning-700 subscriptions-scheduled-label">
+                          Scheduled &rarr; {t.scheduledPlanName} on {t.scheduledDate || formatDate(t.renewalDate)}
+                        </span>
+                      )}
+                    </div>
+                    )
+                  },
+                },
+                {
+                  key: 'subscription_state',
+                  label: 'Subscription State',
+                  headerClassName: 'data-cell-wide',
+                  className: 'nowrap p-4x5',
+                  render: (t) => <AccountStateBadge status={t.status} />,
+                },
+                {
+                  key: 'renewal',
+                  label: 'Renewal',
+                  headerClassName: 'data-cell-wide',
+                  className: 'text-small nowrap text-secondary p-4x5',
+                  render: (t) => formatDate(t.renewalDate || t.trialEndsAt),
+                },
+                {
+                  key: 'action',
+                  label: 'Action',
+                  headerClassName: 'text-right data-cell-wide',
+                  className: 'text-right nowrap p-4x5',
+                  render: (t) => (
+                    <Dropdown
+                      trigger={
+                        <Button
+                          variant="plain"
+                          className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
+                        >
+                          <MoreVertical className="icon-md" />
+                        </Button>
+                      }
+                      items={[
+                        {
+                          label: 'Change Plan',
+                          icon: <ArrowLeftRight className="icon-md" />,
+                          onClick: () => openChangeModal(t),
+                        },
+                        {
+                          label: t.status === 'suspended' ? 'Activate' : 'Deactivate',
+                          icon: <Power className="icon-md" />,
+                          danger: t.status !== 'suspended',
+                          onClick: () => dispatch(toggleTenantStatus(t.id)),
+                        },
+                      ]}
+                    />
+                  ),
+                },
+              ]}
+              data={tenants}
+              rowKey="id"
+              headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+              className="text-body"
+            />
           </div>
         </div>
       ) : (
         <div className="table-card">
           <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr className="text-small-semibold-body-2 askeva-table-head">
-                  <th className="data-cell-wide">Business &amp; Owner</th>
-                  <th className="data-cell-wide">Requested Integration</th>
-                  <th className="data-cell-wide">Notes</th>
-                  <th className="data-cell-wide">Requested Date</th>
-                  <th className="data-cell-wide">Status</th>
-                  <th className="text-right data-cell-wide">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divided-list text-small">
-                {integrationRequests.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="text-center-muted pt-10-pb-10">
-                      No integration add-on requests yet.
-                    </td>
-                  </tr>
-                ) : (
-                  integrationRequests.map((req) => (
-                    <tr key={req.id} className="hover-bg-surface-muted-70 smooth">
-                      <td className="p-4x5">
-                        <div className="text-semibold text-strong-2">{req.businessName}</div>
-                        <div className="text-muted">{req.ownerName} ({req.ownerEmail})</div>
-                      </td>
-                      <td className="text-semibold p-4x5 text-primary-dark">
-                        {req.integrationName}
-                      </td>
-                      <td className="ellipsis text-secondary p-4x5 max-w-220px">
-                        {req.notes || '—'}
-                      </td>
-                      <td className="text-muted nowrap p-4x5">
-                        {formatDate(req.createdAt)}
-                      </td>
-                      <td className="nowrap p-4x5">
-                        <Badge
-                          tone={
-                            req.status === 'approved'
-                              ? 'emerald'
-                              : req.status === 'rejected'
-                              ? 'rose'
-                              : 'amber'
-                          }
+            <Table
+              columns={[
+                {
+                  key: 'business_owner',
+                  label: <>Business &amp; Owner</>,
+                  headerClassName: 'data-cell-wide',
+                  className: 'p-4x5',
+                  render: (req) => (
+                    <><div className="text-semibold text-strong-2">{req.businessName}</div>
+                    <div className="text-muted">{req.ownerName} ({req.ownerEmail})</div></>
+                  ),
+                },
+                {
+                  key: 'requested_integration',
+                  label: 'Requested Integration',
+                  headerClassName: 'data-cell-wide',
+                  className: 'text-semibold p-4x5 text-primary-dark',
+                  render: (req) => req.integrationName,
+                },
+                {
+                  key: 'notes',
+                  label: 'Notes',
+                  headerClassName: 'data-cell-wide',
+                  className: 'ellipsis text-secondary p-4x5 max-w-220px',
+                  render: (req) => req.notes || '—',
+                },
+                {
+                  key: 'requested_date',
+                  label: 'Requested Date',
+                  headerClassName: 'data-cell-wide',
+                  className: 'text-muted nowrap p-4x5',
+                  render: (req) => formatDate(req.createdAt),
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  headerClassName: 'data-cell-wide',
+                  className: 'nowrap p-4x5',
+                  render: (req) => (
+                    <Badge
+                      tone={
+                        req.status === 'approved'
+                          ? 'emerald'
+                          : req.status === 'rejected'
+                          ? 'rose'
+                          : 'amber'
+                      }
+                    >
+                      {req.status}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: 'action',
+                  label: 'Action',
+                  headerClassName: 'text-right data-cell-wide',
+                  className: 'text-right nowrap p-4x5',
+                  render: (req) => req.status === 'pending' ? (
+                      <div className="inline-row gap-1-5">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          leftIcon={<CheckCircle2 className="icon-sm" />}
+                          onClick={() => dispatch(resolveIntegrationRequest(req.id, 'approved'))}
                         >
-                          {req.status}
-                        </Badge>
-                      </td>
-                      <td className="text-right nowrap p-4x5">
-                        {req.status === 'pending' ? (
-                          <div className="inline-row gap-1-5">
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              leftIcon={<CheckCircle2 className="icon-sm" />}
-                              onClick={() => dispatch(resolveIntegrationRequest(req.id, 'approved'))}
-                            >
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              leftIcon={<XCircle className="icon-sm" />}
-                              onClick={() => dispatch(resolveIntegrationRequest(req.id, 'rejected'))}
-                            >
-                              Reject
-                            </Button>
-                          </div>
-                        ) : (
-                          <span className="text-faint">Processed</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          leftIcon={<XCircle className="icon-sm" />}
+                          onClick={() => dispatch(resolveIntegrationRequest(req.id, 'rejected'))}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="text-faint">Processed</span>
+                    ),
+                },
+              ]}
+              data={integrationRequests}
+              rowKey="id"
+              emptyText="No integration add-on requests yet."
+              headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+              className="text-small"
+            />
           </div>
         </div>
       )}
 
-      <Modal
-        open={Boolean(editingTenant)}
-        onClose={() => setEditingTenant(null)}
-        title={editingTenant ? `Change Subscription — ${editingTenant.name}` : 'Change Subscription'}
-        size="lg"
-        footer={
-          <div className="row justify-end wrap-gap-2 full-width">
-            <Button variant="secondary" onClick={() => setEditingTenant(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="secondary"
-              type="button"
-              onClick={() => handleSave(null, true)}
-            >
-              Schedule at Renewal
-            </Button>
-            <Button type="submit" form="change-plan-form">
-              Apply Plan Change
-            </Button>
-          </div>
-        }
-      >
-        <form id="change-plan-form" onSubmit={(e) => handleSave(e, false)} className="stack-md">
-          <div className="stack-xs">
-            <div className="text-small text-semibold text-body-2">Billing Cycle</div>
-            <div className="row gap-5 wrap">
-              {[
-                { value: 'Monthly', label: 'Monthly' },
-                { value: 'Annual', label: 'Annual (2 months free)' },
-              ].map((opt) => (
-                <label key={opt.value} className="inline-row text-small medium clickable gap-2 subscriptions-label-field-label">
-                  <input
-                    type="radio"
-                    name="billingCycle"
-                    checked={billingCycle === opt.value}
-                    onChange={() => setBillingCycle(opt.value)}
-                    className="accent-color-var-primary"
-                  />
-                  <span>{opt.label}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="stack-sm-tight">
-            {plans.filter((p) => p.status !== 'inactive').map((p, idx) => {
-              const currentIdx = plans.findIndex((cp) => cp.id === editingTenant?.planId)
-              const isCurrent = p.id === editingTenant?.planId
-              const isSelected = p.id === nextPlanId
-              const relation = isCurrent ? 'Current' : idx > currentIdx ? 'Upgrade' : 'Downgrade'
-              const price = billingCycle === 'Annual' ? p.annualPrice : p.monthlyPrice
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setNextPlanId(p.id)}
-                  className={cn(
-                    'row smooth-all-p-3-5-outlined-rounded-3 between gap-3 full-width subscriptions-next-plan-id-button',
-                    isSelected
-                      ? 'subscriptions-next-plan-id-button-selected'
-                      : 'choice-idle'
-                  )}
-                >
-                  <div className="stack-tight">
-                    <div className="row gap-2">
-                      <span className="text-body bold text-strong-2">{p.name}</span>
-                      <span
-                        className={cn(
-                          'text-10px text-semibold p-0-5x2 rounded-1-5',
-                          isCurrent
-                            ? 'text-success-700 bg-success-50'
-                            : relation === 'Upgrade'
-                            ? 'bg-sky-50-sky-700'
-                            : 'text-warning-700 bg-warning-50'
-                        )}
-                      >
-                        {relation}
-                      </span>
-                    </div>
-                    <div className="text-11px text-muted">
-                      Depts: <strong>{p.maxDepartments}</strong> · Agents: <strong>{p.maxAgents}</strong> · Queues:{' '}
-                      <strong>{p.maxQueues}</strong> · Tickets/mo: <strong>{p.maxTicketsPerMonth?.toLocaleString()}</strong>
-                    </div>
-                  </div>
-                  <div className="text-right keep-size">
-                    <span className="text-body bold text-strong-2">{formatINR(price)}</span>
-                    <span className="text-small text-muted">/{billingCycle === 'Annual' ? 'yr' : 'mo'}</span>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </form>
-      </Modal>
+      <ChangeSubscriptionModal
+        plans={plans}
+        editingTenant={editingTenant}
+        setEditingTenant={setEditingTenant}
+        nextPlanId={nextPlanId}
+        setNextPlanId={setNextPlanId}
+        billingCycle={billingCycle}
+        setBillingCycle={setBillingCycle}
+        handleSave={handleSave}
+      />
     </div>
   )
 }

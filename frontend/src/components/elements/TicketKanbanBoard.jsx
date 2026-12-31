@@ -12,15 +12,9 @@ import { TicketCard } from '@/components/elements/TicketCard'
 import {
   Badge,
   Button,
-  Input,
-  Modal,
-  PriorityBadge,
   RequirePermission,
   SearchInput,
   Select,
-  SLARing,
-  StatusBadge,
-  Textarea,
   Toggle,
 } from '@/components/elements'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
@@ -39,7 +33,8 @@ import { useDispatch, useSelector } from 'react-redux'
 import { moveTicket, requestApproval } from '@/redux/slices/ticketsSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { cn } from '@/utils/helpers/cn'
-import { formatRelativeTime } from '@/utils/helpers/formatters'
+import { KanbanPeekModal } from '@/components/modals/ticketmanagement/KanbanPeekModal'
+import { KanbanHandoffModal } from '@/components/modals/ticketmanagement/KanbanHandoffModal'
 
 const COLUMNS = [
   { key: 'new', title: 'NEW', statuses: ['new'], dotClass: 'ticket-kanban-board-new-dot' },
@@ -343,8 +338,8 @@ export function TicketKanbanBoard({ onSelectTicket, onCreateTicket }) {
 
         <div className="row between gap-3 wrap-pt-1">
           <div className="row gap-4">
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={resetFilters}
               disabled={!hasActiveFilters}
               className={cn(
@@ -356,7 +351,7 @@ export function TicketKanbanBoard({ onSelectTicket, onCreateTicket }) {
             >
               <RotateCcw className="icon-xs" />
               <span>Reset filters</span>
-            </button>
+            </Button>
             {!isAgent && (
               <Toggle
                 checked={myTicketsOnly}
@@ -420,124 +415,27 @@ export function TicketKanbanBoard({ onSelectTicket, onCreateTicket }) {
       </DndContext>
 
       {/* Ticket Peek Modal */}
-      <Modal
-        open={Boolean(peekTicket)}
-        onClose={() => setPeekTicket(null)}
-        title={peekTicket ? `${peekTicket.id} — Quick Peek` : 'Ticket Peek'}
-        size="md"
-        footer={
-          peekTicket && (
-            <>
-              <Button variant="secondary" onClick={() => setPeekTicket(null)}>
-                Close
-              </Button>
-              <Button
-                onClick={() => {
-                  const id = peekTicket.id
-                  setPeekTicket(null)
-                  onSelectTicket?.(id)
-                }}
-              >
-                Open Full Detail
-              </Button>
-            </>
-          )
-        }
-      >
-        {peekTicket && (
-          <div className="stack-md">
-            <div className="row wrap-gap-2">
-              <StatusBadge status={peekTicket.status} />
-              <PriorityBadge priority={peekTicket.priority} />
-              <SLARing ticket={peekTicket} size="sm" showLabel />
-            </div>
-            <div>
-              <h4 className="text-body semibold-ink">{peekTicket.title}</h4>
-              <p className="text-small-leading-1-625 text-secondary mt-1-5 pre-line">
-                {peekTicket.description}
-              </p>
-            </div>
-            {peekTicket.product && (
-              <div className="text-small text-muted gap-3 wrap flex">
-                <span>Product: <strong className="text-ink">{peekTicket.product}</strong></span>
-                {peekTicket.version && <span>v{peekTicket.version}</span>}
-                {peekTicket.environment && <span>Env: {peekTicket.environment}</span>}
-              </div>
-            )}
-            <div className="field-stack rounded-3-border p-3-bg-surface-muted">
-              <div className="text-11px text-muted text-semibold caps">
-                Latest Public Update
-              </div>
-              {(() => {
-                const latest = messages
-                  .filter((m) => m.ticketId === peekTicket.id && m.type !== 'internal')
-                  .slice(-1)[0]
-                return latest ? (
-                  <p className="text-small text-body-2">
-                    {latest.body}{' '}
-                    <span className="text-faint">({formatRelativeTime(latest.createdAt)})</span>
-                  </p>
-                ) : (
-                  <p className="text-small text-faint">No public messages yet.</p>
-                )
-              })()}
-            </div>
-          </div>
-        )}
-      </Modal>
+      <KanbanPeekModal
+        onSelectTicket={onSelectTicket}
+        messages={messages}
+        peekTicket={peekTicket}
+        setPeekTicket={setPeekTicket}
+      />
 
       {/* Blueprint Developer Handoff Modal */}
-      <Modal
-        open={Boolean(devPromptTicket)}
-        onClose={() => setDevPromptTicket(null)}
-        title={`Developer Handoff Required (${devPromptTicket?.id || ''})`}
-        description="Blueprint gate: summarize the issue, diagnostic logs, and steps to reproduce before requesting developer approval."
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setDevPromptTicket(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="kanban-dev-blueprint-form">
-              Submit Request
-            </Button>
-          </>
-        }
-      >
-        <form id="kanban-dev-blueprint-form" onSubmit={handleConfirmDevBlueprint} className="stack-form">
-          <Input
-            label="Target Module"
-            placeholder="e.g., auth-jwt / webhook-worker"
-            value={devModule}
-            onChange={(e) => setDevModule(e.target.value)}
-            required
-          />
-          <Textarea
-            label="Troubleshooting Notes"
-            placeholder="What did L1/L2 already verify?"
-            value={devDesc}
-            onChange={(e) => setDevDesc(e.target.value)}
-            rows={2}
-            required
-          />
-          <Textarea
-            label="Steps to Reproduce"
-            placeholder="1. Open... 2. Click... 3. Observe error"
-            value={devSteps}
-            onChange={(e) => setDevSteps(e.target.value)}
-            rows={2}
-            required
-          />
-          <Textarea
-            label="Error Logs / Payload"
-            placeholder="Paste stack trace or request ID..."
-            value={devLogs}
-            onChange={(e) => setDevLogs(e.target.value)}
-            rows={2}
-            required
-          />
-        </form>
-      </Modal>
+      <KanbanHandoffModal
+        devPromptTicket={devPromptTicket}
+        setDevPromptTicket={setDevPromptTicket}
+        devModule={devModule}
+        setDevModule={setDevModule}
+        devDesc={devDesc}
+        setDevDesc={setDevDesc}
+        devLogs={devLogs}
+        setDevLogs={setDevLogs}
+        devSteps={devSteps}
+        setDevSteps={setDevSteps}
+        handleConfirmDevBlueprint={handleConfirmDevBlueprint}
+      />
     </div>
   )
 }

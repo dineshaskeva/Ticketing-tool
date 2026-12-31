@@ -13,7 +13,10 @@ import {
   ConfirmDialog,
   Drawer,
   Dropdown,
+  Form,
+  Input,
   Select,
+  Table,
   Textarea,
 } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
@@ -95,111 +98,135 @@ export default function SupportManagementPage() {
       <div className="row toolbar-box gap-3 wrap">
         <div className="fill-space anchor search-box">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
               setPage(1)
             }}
             placeholder="Search ticket ID, business, owner, or subject..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
-        <select
+        <Select
+          bare
+          size="small"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value)
             setPage(1)
           }}
-          className="input input-sm"
         >
           <option value="All">All Statuses</option>
           <option value="Open">Open</option>
           <option value="In Progress">In Progress</option>
           <option value="Resolved">Resolved</option>
-        </select>
+        </Select>
       </div>
 
       {/* Table */}
       <div className="table-card">
         <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr className="text-small-semibold-body-2 askeva-table-head">
-                <th className="data-cell">ID</th>
-                <th className="data-cell">Business &amp; Owner</th>
-                <th className="data-cell">Subject &amp; Category</th>
-                <th className="data-cell">Priority</th>
-                <th className="data-cell">Assigned Employee</th>
-                <th className="data-cell">Status</th>
-                <th className="text-right data-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divided-list text-small">
-              {paged.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-center-muted pt-10-pb-10">
-                    No platform support tickets found.
-                  </td>
-                </tr>
-              ) : (
-                paged.map((tk) => (
-                  <tr key={tk.id} className="hover-bg-surface-muted-70 smooth">
-                    <td className="nowrap text-semibold data-cell text-primary-dark">{tk.id}</td>
-                    <td className="data-cell">
-                      <div className="text-semibold text-strong-2">{tk.business}</div>
-                      <div className="text-muted">{tk.requestedBy} · {tk.createdAt}</div>
-                    </td>
-                    <td className="data-cell">
-                      <div className="text-medium-weight-strong">{tk.subject}</div>
-                      <div className="text-muted">{tk.category || 'Platform Software'}</div>
-                    </td>
-                    <td className="nowrap data-cell">
-                      <Badge tone={tk.priority === 'HIGH' ? 'rose' : tk.priority === 'MEDIUM' ? 'amber' : 'sky'}>
-                        {tk.priority}
-                      </Badge>
-                    </td>
-                    <td className="nowrap medium data-cell text-title">
-                      {tk.assignedEmployee || 'Unassigned'}
-                    </td>
-                    <td className="nowrap data-cell">
-                      <Badge tone={tk.status === 'Resolved' ? 'emerald' : tk.status === 'In Progress' ? 'indigo' : 'amber'}>
-                        {tk.status}
-                      </Badge>
-                    </td>
-                    <td className="text-right nowrap data-cell">
-                      <Dropdown
-                        trigger={
-                          <button
-                            type="button"
-                            className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
-                          >
-                            <MoreVertical className="icon-md" />
-                          </button>
-                        }
-                        items={[
-                          {
-                            label: 'View Ticket & Conversation',
-                            icon: <Eye className="icon-md" />,
-                            onClick: () => {
-                              setAssignEmpId(tk.assignedEmployeeId || activeEmployees[0]?.id || '')
-                              setActiveTicketId(tk.id)
-                            },
-                          },
-                          tk.status !== 'Resolved' && {
-                            label: 'Mark Resolved',
-                            icon: <CheckCircle2 className="icon-md" />,
-                            onClick: () => setResolveTarget(tk),
-                          },
-                        ].filter(Boolean)}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              {
+                key: 'id',
+                label: 'ID',
+                headerClassName: 'data-cell',
+                className: 'nowrap text-semibold data-cell text-primary-dark',
+                render: (tk) => tk.id,
+              },
+              {
+                key: 'business_owner',
+                label: <>Business &amp; Owner</>,
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (tk) => (
+                  <><div className="text-semibold text-strong-2">{tk.business}</div>
+                  <div className="text-muted">{tk.requestedBy} · {tk.createdAt}</div></>
+                ),
+              },
+              {
+                key: 'subject_category',
+                label: <>Subject &amp; Category</>,
+                headerClassName: 'data-cell',
+                className: 'data-cell',
+                render: (tk) => (
+                  <><div className="text-medium-weight-strong">{tk.subject}</div>
+                  <div className="text-muted">{tk.category || 'Platform Software'}</div></>
+                ),
+              },
+              {
+                key: 'priority',
+                label: 'Priority',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (tk) => (
+                  <Badge tone={tk.priority === 'HIGH' ? 'rose' : tk.priority === 'MEDIUM' ? 'amber' : 'sky'}>
+                    {tk.priority}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'assigned_employee',
+                label: 'Assigned Employee',
+                headerClassName: 'data-cell',
+                className: 'nowrap medium data-cell text-title',
+                render: (tk) => tk.assignedEmployee || 'Unassigned',
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                headerClassName: 'data-cell',
+                className: 'nowrap data-cell',
+                render: (tk) => (
+                  <Badge tone={tk.status === 'Resolved' ? 'emerald' : tk.status === 'In Progress' ? 'indigo' : 'amber'}>
+                    {tk.status}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                headerClassName: 'text-right data-cell',
+                className: 'text-right nowrap data-cell',
+                render: (tk) => (
+                  <Dropdown
+                    trigger={
+                      <Button
+                        variant="plain"
+                        className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
+                      >
+                        <MoreVertical className="icon-md" />
+                      </Button>
+                    }
+                    items={[
+                      {
+                        label: 'View Ticket & Conversation',
+                        icon: <Eye className="icon-md" />,
+                        onClick: () => {
+                          setAssignEmpId(tk.assignedEmployeeId || activeEmployees[0]?.id || '')
+                          setActiveTicketId(tk.id)
+                        },
+                      },
+                      tk.status !== 'Resolved' && {
+                        label: 'Mark Resolved',
+                        icon: <CheckCircle2 className="icon-md" />,
+                        onClick: () => setResolveTarget(tk),
+                      },
+                    ].filter(Boolean)}
+                  />
+                ),
+              },
+            ]}
+            data={paged}
+            rowKey="id"
+            emptyText="No platform support tickets found."
+            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
+            className="text-small"
+          />
         </div>
 
         <div className="row text-small text-muted between p-3x5 table-footer">
@@ -209,7 +236,12 @@ export default function SupportManagementPage() {
               Previous
             </Button>
             <span className="medium text-body-2">Page {safePage} of {totalPages}</span>
-            <Button variant="secondary" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
               Next
             </Button>
           </div>
@@ -277,7 +309,7 @@ export default function SupportManagementPage() {
                   </div>
                 ))}
               </div>
-              <form onSubmit={handleReply} className="stack-xs pt-2">
+              <Form onSubmit={handleReply} className="stack-xs pt-2">
                 <Textarea
                   value={replyBody}
                   onChange={(e) => setReplyBody(e.target.value)}
@@ -287,7 +319,7 @@ export default function SupportManagementPage() {
                 <Button type="submit" size="sm" leftIcon={<Send className="icon-sm" />}>
                   Send Reply &amp; Notify Owner
                 </Button>
-              </form>
+              </Form>
             </div>
           </div>
         )}

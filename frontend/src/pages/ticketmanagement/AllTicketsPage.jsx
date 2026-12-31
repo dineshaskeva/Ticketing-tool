@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Activity,
@@ -37,8 +37,10 @@ import {
   ConfirmDialog,
   Dropdown,
   EmptyState,
-  Modal,
+  FilePicker,
+  Form,
   SearchInput,
+  Select,
   Skeleton,
   Textarea,
 } from '@/components/elements'
@@ -55,6 +57,7 @@ import {
 import { addToast } from '@/redux/slices/toastsSlice'
 import { cn } from '@/utils/helpers/cn'
 import { formatDate, formatDateTime, formatRelativeTime } from '@/utils/helpers/formatters'
+import { ReopenTicketModal } from '@/components/modals/ticketmanagement/ReopenTicketModal'
 
 const CHANNEL_ICON = {
   web: Globe,
@@ -87,7 +90,6 @@ export default function AllTicketsPage() {
   const activityLog = useSelector((s) => s.tickets.activityLog)
   const users = useSelector((s) => s.users.users)
 
-  const fileInputRef = useRef(null)
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('all')
   const [sortBy, setSortBy] = useState('newest')
@@ -263,16 +265,18 @@ export default function AllTicketsPage() {
         <div className="border-border full-width stack-column keep-size all-tickets-column">
           <div className="row border-bottom between gap-2 bg-surface all-tickets-bar">
             <div className="row gap-2">
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={handleBackToList}
                 aria-label="Back to All Tickets"
                 className="row rounded-2-border size-8 text-secondary clickable all-tickets-back-tickets-button"
               >
                 <ArrowLeft className="icon-md" />
-              </button>
+              </Button>
               <Star className="icon-md star-filled" />
-              <select
+              <Select
+                bare
+                variant="borderless"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 aria-label="Filter ticket list"
@@ -282,7 +286,7 @@ export default function AllTicketsPage() {
                 <option value="open">Open</option>
                 <option value="review">Review</option>
                 <option value="complete">Complete</option>
-              </select>
+              </Select>
             </div>
             <Button size="sm" leftIcon={<Plus className="icon-sm" />} onClick={() => navigate('/customer/raise')}>
               New
@@ -296,9 +300,9 @@ export default function AllTicketsPage() {
               const TIcon = CHANNEL_ICON[t.source] || Globe
               const msgCount = getMessageCount(t.id)
               return (
-                <button
+                <Button
                   key={t.id}
-                  type="button"
+                  variant="plain"
                   onClick={() => handleOpenTicket(t.id)}
                   className={cn(
                     'stack-xs smooth-all-p-3-5-outlined-rounded-3 full-width clickable',
@@ -338,7 +342,7 @@ export default function AllTicketsPage() {
                       </span>
                     </div>
                   </div>
-                </button>
+                </Button>
               )
             })}
           </div>
@@ -373,13 +377,13 @@ export default function AllTicketsPage() {
               <Dropdown
                 align="right"
                 trigger={
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     aria-label="Ticket options"
                     className="inline-row rounded-2-border size-8 text-secondary clickable all-tickets-ticket-options-button"
                   >
                     <MoreVertical className="icon-md" />
-                  </button>
+                  </Button>
                 }
                 items={[
                   {
@@ -409,9 +413,9 @@ export default function AllTicketsPage() {
             {WORKSPACE_TABS.map((tab) => {
               const active = activeTab === tab.key
               return (
-                <button
+                <Button
                   key={tab.key}
-                  type="button"
+                  variant="plain"
                   onClick={() => setActiveTab(tab.key)}
                   className={cn(
                     'text-small nowrap bold clickable smooth all-tickets-active-tab-button',
@@ -421,7 +425,7 @@ export default function AllTicketsPage() {
                   )}
                 >
                   {tab.label}
-                </button>
+                </Button>
               )
             })}
           </div>
@@ -489,7 +493,7 @@ export default function AllTicketsPage() {
                 </div>
 
                 {activeTicket.status !== 'closed' && (
-                  <form
+                  <Form
                     onSubmit={handleSendReply}
                     className="gap-3 align-bottom flex border-top all-tickets-send-form"
                   >
@@ -508,7 +512,7 @@ export default function AllTicketsPage() {
                     >
                       Send
                     </Button>
-                  </form>
+                  </Form>
                 )}
               </div>
             )}
@@ -623,17 +627,6 @@ export default function AllTicketsPage() {
 
             {activeTab === 'attachment' && (
               <div className="stack-md">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  accept="image/*,.pdf"
-                  className="is-hidden"
-                  onChange={(e) => {
-                    handleAttachBrowse(e.target.files)
-                    e.target.value = ''
-                  }}
-                />
                 {!activeTicket.attachments?.length ? (
                   <div className="stack-sm text-center pt-12-pb-12">
                     <div className="row text-primary bg-primary-50 justify-center push-right-mr-auto all-tickets-icon-box">
@@ -646,24 +639,30 @@ export default function AllTicketsPage() {
                       Upload attachments to add more context to this Ticket.
                     </p>
                     <div className="pad-top">
-                      <Button
+                      <FilePicker
                         leftIcon={<Upload className="icon-md" />}
-                        onClick={() => fileInputRef.current?.click()}
+                        variant="primary"
+                        multiple
+                        accept="image/*,.pdf"
+                        onChange={(e) => handleAttachBrowse(e.target.files)}
                       >
                         Browse Files
-                      </Button>
+                      </FilePicker>
                     </div>
                   </div>
                 ) : (
                   <div className="stack-md">
                     <div className="justify-end flex">
-                      <Button
+                      <FilePicker
                         size="sm"
                         leftIcon={<Upload className="icon-sm" />}
-                        onClick={() => fileInputRef.current?.click()}
+                        variant="primary"
+                        multiple
+                        accept="image/*,.pdf"
+                        onChange={(e) => handleAttachBrowse(e.target.files)}
                       >
                         Browse Files
-                      </Button>
+                      </FilePicker>
                     </div>
                     <div className="grid-1 gap-3 card-grid-tight">
                       {activeTicket.attachments.map((att, idx) => (
@@ -851,19 +850,19 @@ export default function AllTicketsPage() {
 
                   {totalPages > 1 && (
                     <div className="row justify-end gap-1-5 pt-2-border-top-light">
-                      <button
-                        type="button"
+                      <Button
+                        variant="plain"
                         disabled={safePage === 1}
                         onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
                         aria-label="Previous history page"
                         className="inline-row size-8 text-secondary clickable rounded-2 all-tickets-previous-history-page-button"
                       >
                         <ChevronLeft className="icon-md" />
-                      </button>
+                      </Button>
                       {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                        <button
+                        <Button
                           key={pageNum}
-                          type="button"
+                          variant="plain"
                           onClick={() => setHistoryPage(pageNum)}
                           className={cn(
                             'text-small size-8 text-semibold clickable smooth all-tickets-history-page-button',
@@ -873,17 +872,17 @@ export default function AllTicketsPage() {
                           )}
                         >
                           {pageNum}
-                        </button>
+                        </Button>
                       ))}
-                      <button
-                        type="button"
+                      <Button
+                        variant="plain"
                         disabled={safePage === totalPages}
                         onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
                         aria-label="Next history page"
                         className="inline-row size-8 text-secondary clickable rounded-2 all-tickets-previous-history-page-button"
                       >
                         <ChevronRight className="icon-md" />
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -893,32 +892,16 @@ export default function AllTicketsPage() {
         </div>
 
         {/* Reopen / Not Fixed Modal */}
-        <Modal
-          open={reopenOpen}
-          onClose={() => setReopenOpen(false)}
-          title={reopenMode === 'not_fixed' ? 'Report Not Fixed' : 'Reopen Ticket'}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setReopenOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleConfirmReopen}>Confirm</Button>
-            </>
-          }
-        >
-          <Textarea
-            label="Reason"
-            placeholder="Describe what still needs attention..."
-            value={reopenReason}
-            onChange={(e) => {
-              setReopenReason(e.target.value)
-              setReopenError('')
-            }}
-            error={reopenError}
-            rows={3}
-            required
-          />
-        </Modal>
+        <ReopenTicketModal
+          reopenOpen={reopenOpen}
+          setReopenOpen={setReopenOpen}
+          reopenMode={reopenMode}
+          reopenReason={reopenReason}
+          setReopenReason={setReopenReason}
+          reopenError={reopenError}
+          setReopenError={setReopenError}
+          handleConfirmReopen={handleConfirmReopen}
+        />
 
         <ConfirmDialog
           open={Boolean(confirmDeleteTicket)}
@@ -952,7 +935,9 @@ export default function AllTicketsPage() {
           <div className="row gap-3 wrap">
             <Star className="icon-md star-filled" />
             <div className="inline-row anchor">
-              <select
+              <Select
+                bare
+                variant="borderless"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 aria-label="Filter tickets view"
@@ -964,19 +949,20 @@ export default function AllTicketsPage() {
                 <option value="open">Open</option>
                 <option value="review">Review</option>
                 <option value="complete">Complete</option>
-              </select>
-              <ChevronDown className="icon-md text-muted pointer-events-none all-tickets-chevron-down-icon" />
+              </Select>
             </div>
 
-            <select
+            <Select
+              bare
+              size="small"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               aria-label="Sort tickets"
-              className="input input-sm clickable"
+              className="clickable"
             >
               <option value="newest">Newest Created</option>
               <option value="due">Due Date</option>
-            </select>
+            </Select>
 
             <SearchInput
               value={search}
@@ -1075,25 +1061,25 @@ export default function AllTicketsPage() {
                     className="row gap-4 keep-size"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <button
-                      type="button"
+                    <Button
+                      variant="plain"
                       onClick={() => handleOpenTicket(ticket.id)}
                       className="clickable"
                     >
                       <Badge tone={meta.tone}>{meta.label}</Badge>
-                    </button>
+                    </Button>
                     <span className="inline-row text-small text-muted tabular gap-1">
                       <Eye className="icon-sm-faint" />
                       {msgCount}
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      variant="plain"
                       onClick={() => handleOpenTicket(ticket.id)}
                       aria-label={`Open ${ticket.id} conversation`}
                       className="text-faint clickable all-tickets-open-ticket-button-2"
                     >
                       <MessageSquare className="icon-md" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )

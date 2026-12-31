@@ -2,8 +2,6 @@ import { useMemo, useState } from 'react'
 import {
   CheckCircle2,
   CreditCard,
-  Eye,
-  EyeOff,
   Globe,
   Layers,
   Lock,
@@ -18,7 +16,7 @@ import {
   Target,
   Video,
 } from 'lucide-react'
-import { Button, Input, Modal, Select, Toggle } from '@/components/elements'
+import { Button, Input, Toggle } from '@/components/elements'
 import { getTenantEntitlements } from '@/services/entitlementService'
 import { normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
@@ -29,8 +27,9 @@ import { cn } from '@/utils/helpers/cn'
 import {
   getDefaultIntegrationTags,
   getIntegrationCategoryMeta,
-  getIntegrationFieldLabels,
 } from '@/utils/entities/integrationUtils'
+import { ConfigureIntegrationModal } from '@/components/modals/settings/ConfigureIntegrationModal'
+import { AddIntegrationModal } from '@/components/modals/settings/AddIntegrationModal'
 
 const DEFAULT_INTEGRATIONS = getDefaultIntegrations()
 
@@ -52,17 +51,6 @@ const ICON_MAP = {
 }
 
 const DEFAULT_TAGS = getDefaultIntegrationTags()
-
-const SECRET_KEYS = new Set([
-  'keySecret',
-  'webhookSecret',
-  'accessToken',
-  'webhookVerifyToken',
-  'verifyToken',
-  'clientSecret',
-])
-
-const FIELD_LABELS = getIntegrationFieldLabels()
 
 export default function IntegrationsPage() {
   const dispatch = useDispatch()
@@ -230,12 +218,13 @@ export default function IntegrationsPage() {
         <div className="row wrap-gap-2-5">
           <div className="relative-full-width search-box-fixed">
             <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-            <input
-              type="text"
+            <Input
+              bare
+              size="small"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search integrations..."
-              className="input input-sm full-width-pl-9"
+              className="full-width-pl-9"
             />
           </div>
           {!isBusinessOwner && (
@@ -266,9 +255,9 @@ export default function IntegrationsPage() {
             { key: 'all', label: `Integrations (${counts.all})` },
             { key: 'communication', label: `Business Integrations (${counts.communication})` },
           ].map((tab) => (
-            <button
+            <Button
               key={tab.key}
-              type="button"
+              variant="plain"
               onClick={() => setCategoryTab(tab.key)}
               className={cn(
                 'text-small rounded-full text-semibold clickable smooth platform-integrations-category-tab-button',
@@ -278,7 +267,7 @@ export default function IntegrationsPage() {
               )}
             >
               {tab.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -430,188 +419,36 @@ export default function IntegrationsPage() {
       </div>
 
       {/* Configure Modal (Images 4 & 5 style) */}
-      <Modal
-        open={Boolean(configTarget)}
-        onClose={() => setConfigTarget(null)}
-        title={`Configure ${configTarget?.name || ''}`}
-        description={configTarget?.purpose}
-        size="lg"
-      >
-        {configTarget && (
-          <form onSubmit={handleSaveConfig} className="stack-md">
-            <div className="grid-1 gap-4 border-bottom-light pb-2 align-center platform-integrations-enabled-grid">
-              <div>
-                <div className="text-small text-semibold mb-1-5-body">
-                  Enabled <span className="text-faint normal">(optional)</span>
-                </div>
-                <Toggle checked={draftEnabled} onChange={setDraftEnabled} />
-              </div>
-
-              {configTarget.id === 'int-razorpay' && (
-                <div>
-                  <div className="text-small text-semibold mb-1-5-body">
-                    Mode <span className="text-faint normal">(optional)</span>
-                  </div>
-                  <div className="rounded-3-border overflow-hidden inline-flex">
-                    {['Test', 'Live'].map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setDraftConfig((prev) => ({ ...prev, mode: m }))}
-                        className={cn(
-                          'text-small text-semibold clickable smooth platform-integrations-draft-config-button',
-                          draftConfig.mode === m
-                            ? 'border-secondary text-primary-dark bg-primary-50'
-                            : 'text-secondary bg-surface hover-bg-surface-muted'
-                        )}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {configTarget.id === 'int-whatsapp' && (
-                <Select
-                  label="Provider (optional)"
-                  value={draftConfig.provider || 'Meta Cloud API'}
-                  onChange={(e) => setDraftConfig((prev) => ({ ...prev, provider: e.target.value }))}
-                  options={[
-                    { value: 'Meta Cloud API', label: 'Meta Cloud API' },
-                    { value: 'Gupshup', label: 'Gupshup' },
-                    { value: 'WATI', label: 'WATI' },
-                  ]}
-                />
-              )}
-            </div>
-
-            {configTarget.id === 'int-razorpay' && (
-              <div>
-                <div className="text-small text-semibold mb-1-5-body">
-                  Auto-Capture <span className="text-faint normal">(optional)</span>
-                </div>
-                <Toggle
-                  checked={Boolean(draftConfig.autoCapture)}
-                  onChange={(val) => setDraftConfig((prev) => ({ ...prev, autoCapture: val }))}
-                />
-              </div>
-            )}
-
-            <div className="grid-1 gap-4 form-grid-wide">
-              {Object.entries(draftConfig)
-                .filter(([key]) => !['mode', 'autoCapture', 'provider'].includes(key))
-                .map(([key, val]) => {
-                  const isSecret = SECRET_KEYS.has(key)
-                  const shown = Boolean(revealedKeys[key])
-                  return (
-                    <div key={key}>
-                      <label className="text-small block text-semibold mb-1-5-body">
-                        {FIELD_LABELS[key] || key}{' '}
-                        <span className="text-faint normal">(optional)</span>
-                      </label>
-                      <div className="anchor">
-                        <input
-                          type={isSecret && !shown ? 'password' : 'text'}
-                          value={val ?? ''}
-                          onChange={(e) =>
-                            setDraftConfig((prev) => ({ ...prev, [key]: e.target.value }))
-                          }
-                          placeholder={`Enter ${FIELD_LABELS[key] || key}...`}
-                          className="input full-width platform-integrations-draft-config-input"
-                        />
-                        {isSecret && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setRevealedKeys((prev) => ({ ...prev, [key]: !prev[key] }))
-                            }
-                            className="hover-body text-faint clickable top-2-5 absolute platform-integrations-toggle-secret-visibility-button"
-                            aria-label="Toggle secret visibility"
-                          >
-                            {shown ? <EyeOff className="icon-md" /> : <Eye className="icon-md" />}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-            </div>
-
-            <div className="justify-end flex-gap-2 pt-3-border-top-light">
-              <Button variant="secondary" type="button" onClick={() => setConfigTarget(null)}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit">
-                Save {configTarget.name}
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <ConfigureIntegrationModal
+        configTarget={configTarget}
+        setConfigTarget={setConfigTarget}
+        draftConfig={draftConfig}
+        setDraftConfig={setDraftConfig}
+        draftEnabled={draftEnabled}
+        setDraftEnabled={setDraftEnabled}
+        revealedKeys={revealedKeys}
+        setRevealedKeys={setRevealedKeys}
+        handleSaveConfig={handleSaveConfig}
+      />
 
       {/* Add Integration Modal (Image 3) */}
-      <Modal
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        title="Add Platform Integration"
-        description="Register a new communication, lead generation, or payment integration module."
-        size="md"
-      >
-        <form onSubmit={handleAddSubmit} className="stack-md">
-          <div className="grid-1 gap-3 form-grid">
-            <Input
-              label="Integration Name *"
-              placeholder="e.g., SendPulse Email"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              required
-            />
-            <Select
-              label="Category"
-              value={newCategory}
-              onChange={(e) => setNewCategory(e.target.value)}
-              options={[
-                { value: 'communication', label: 'Communication & Support' },
-                { value: 'lead_gen', label: 'Lead Generation' },
-                { value: 'payment', label: 'Payment Gateway' },
-              ]}
-            />
-          </div>
-          <Input
-            label="Subtitle"
-            placeholder="e.g., Billing & System Dispatch"
-            value={newSubtitle}
-            onChange={(e) => setNewSubtitle(e.target.value)}
-          />
-          <Input
-            label="Purpose / Description"
-            placeholder="Describe what this integration does..."
-            value={newPurpose}
-            onChange={(e) => setNewPurpose(e.target.value)}
-          />
-          <div className="grid-1 gap-3 form-grid">
-            <Input
-              label="Capability Tags (comma-separated)"
-              placeholder="e.g., REST API, SMTP Relay, Webhooks"
-              value={newTags}
-              onChange={(e) => setNewTags(e.target.value)}
-            />
-            <Input
-              label="Endpoint / Webhook URL (Optional)"
-              placeholder="https://api.example.com/webhook"
-              value={newEndpoint}
-              onChange={(e) => setNewEndpoint(e.target.value)}
-            />
-          </div>
-          <div className="justify-end flex-gap-2 pt-2-border-top-light">
-            <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">Add Integration</Button>
-          </div>
-        </form>
-      </Modal>
+      <AddIntegrationModal
+        addOpen={addOpen}
+        setAddOpen={setAddOpen}
+        newName={newName}
+        setNewName={setNewName}
+        newCategory={newCategory}
+        setNewCategory={setNewCategory}
+        newSubtitle={newSubtitle}
+        setNewSubtitle={setNewSubtitle}
+        newPurpose={newPurpose}
+        setNewPurpose={setNewPurpose}
+        newTags={newTags}
+        setNewTags={setNewTags}
+        newEndpoint={newEndpoint}
+        setNewEndpoint={setNewEndpoint}
+        handleAddSubmit={handleAddSubmit}
+      />
     </div>
   )
 }

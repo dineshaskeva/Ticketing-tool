@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Edit3, Globe, MoreVertical, Plus, Power, Search } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, Dropdown, Input, Modal, Textarea } from '@/components/elements'
+import { Badge, Button, ConfirmDialog, Dropdown, Input } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { createProduct, toggleProductStatus, updateProduct } from '@/redux/slices/internalSupportSlice'
+import { AddProductModal } from '@/components/modals/productmanagement/AddProductModal'
+import { EditProductModal } from '@/components/modals/productmanagement/EditProductModal'
 
 export default function InternalProductsPage() {
   const dispatch = useDispatch()
@@ -58,12 +60,13 @@ export default function InternalProductsPage() {
       <div className="toolbar-box">
         <div className="anchor max-w-96">
           <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <input
-            type="text"
+          <Input
+            bare
+            size="small"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search product or URL..."
-            className="input input-sm full-width-pl-9"
+            className="full-width-pl-9"
           />
         </div>
       </div>
@@ -85,9 +88,9 @@ export default function InternalProductsPage() {
                 <Badge tone={prod.status === 'active' ? 'emerald' : 'slate'}>{prod.status}</Badge>
                 <Dropdown
                   trigger={
-                    <button type="button" className="text-muted p-1 clickable hover-bg-surface-subtle rounded-2">
+                    <Button variant="plain" className="text-muted p-1 clickable hover-bg-surface-subtle rounded-2">
                       <MoreVertical className="icon-md" />
-                    </button>
+                    </Button>
                   }
                   items={[
                     { label: 'Edit Product', icon: <Edit3 className="icon-md" />, onClick: () => setEditTarget({ ...prod }) },
@@ -109,34 +112,20 @@ export default function InternalProductsPage() {
         ))}
       </div>
 
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add ASKEVA Product / Website">
-        <form onSubmit={handleAdd} className="stack-md">
-          {addError && <div className="text-small p-2-5 bg-danger-50 text-danger-700 rounded-2">{addError}</div>}
-          <Input label="Product Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <Input label="Website URL" value={form.websiteUrl} onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })} placeholder="https://askeva.io/..." required />
-          <Input label="Assigned Support Team" value={form.assignedTeam} onChange={(e) => setForm({ ...form, assignedTeam: e.target.value })} />
-          <Textarea label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} />
-          <div className="justify-end flex-gap-2">
-            <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">Add Product</Button>
-          </div>
-        </form>
-      </Modal>
+      <AddProductModal
+        addOpen={addOpen}
+        setAddOpen={setAddOpen}
+        addError={addError}
+        form={form}
+        setForm={setForm}
+        handleAdd={handleAdd}
+      />
 
-      <Modal open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title="Edit Product / Website">
-        {editTarget && (
-          <form onSubmit={handleEdit} className="stack-md">
-            <Input label="Product Name" value={editTarget.name} onChange={(e) => setEditTarget({ ...editTarget, name: e.target.value })} required />
-            <Input label="Website URL" value={editTarget.websiteUrl} onChange={(e) => setEditTarget({ ...editTarget, websiteUrl: e.target.value })} required />
-            <Input label="Assigned Team" value={editTarget.assignedTeam} onChange={(e) => setEditTarget({ ...editTarget, assignedTeam: e.target.value })} />
-            <Textarea label="Description" value={editTarget.description || ''} onChange={(e) => setEditTarget({ ...editTarget, description: e.target.value })} rows={2} />
-            <div className="justify-end flex-gap-2">
-              <Button variant="secondary" type="button" onClick={() => setEditTarget(null)}>Cancel</Button>
-              <Button variant="primary" type="submit">Save Changes</Button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <EditProductModal
+        editTarget={editTarget}
+        setEditTarget={setEditTarget}
+        handleEdit={handleEdit}
+      />
 
       <ConfirmDialog
         open={Boolean(toggleTarget)}

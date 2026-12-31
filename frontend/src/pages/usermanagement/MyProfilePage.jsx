@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Avatar, Badge, Button, Input, Select } from '@/components/elements'
+import { Avatar, Badge, Button, Form, Input, Select } from '@/components/elements'
 import { getRoleLabel } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import { updateCurrentUser } from '@/redux/slices/authSlice'
@@ -60,12 +60,12 @@ export default function MyProfilePage() {
           ]}
         />
 
-        <form onSubmit={handleSave} className="stack-md pt-2-border-top-light">
+        <Form onSubmit={handleSave} className="stack-md pt-2-border-top-light">
           <Input label="Full Name" value={name} onChange={(e) => setName(e.target.value)} required />
           <Input label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
           <Input label="Work Email (Read-Only)" value={currentUser.email} disabled />
           <Button type="submit">Save Profile</Button>
-        </form>
+        </Form>
       </div>
     </div>
   )

@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Copy,
   ExternalLink,
@@ -36,8 +34,6 @@ import {
   ConfirmDialog,
   Drawer,
   Dropdown,
-  Input,
-  Modal,
   PriorityBadge,
   PriorityDropdown,
   RequirePermission,
@@ -77,6 +73,13 @@ import {
 import { addToast } from '@/redux/slices/toastsSlice'
 import { cn } from '@/utils/helpers/cn'
 import { formatDateTime, formatRelativeTime } from '@/utils/helpers/formatters'
+import { AttachmentPreviewModal } from '@/components/modals/ticketmanagement/AttachmentPreviewModal'
+import { JiraPushModal } from '@/components/modals/ticketmanagement/JiraPushModal'
+import { PriorityRequestModal } from '@/components/modals/ticketmanagement/PriorityRequestModal'
+import { DeveloperHandoffModal } from '@/components/modals/ticketmanagement/DeveloperHandoffModal'
+import { LogTimeModal } from '@/components/modals/ticketmanagement/LogTimeModal'
+import { EscalateTicketModal } from '@/components/modals/ticketmanagement/EscalateTicketModal'
+import { Form } from '@/components/elements/Form'
 
 const SOURCE_ICON = {
   web: Globe,
@@ -423,8 +426,8 @@ export function TicketDrawer({ ticketId, open, onClose }) {
               <span className="text-body text-primary mono-bold bg-primary-50 p-0-5x2-5 ticket-drawer-id-label">
                 {ticket.id}
               </span>
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 onClick={handleCopyId}
                 className="hover-body text-faint p-1 hover-bg-surface-subtle rounded-1"
                 aria-label="Copy ticket ID"
@@ -434,7 +437,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 ) : (
                   <Copy className="icon-sm" />
                 )}
-              </button>
+              </Button>
               {ticket.escalated && (
                 <Badge tone="rose">
                   <Flame className="icon-xs mr-1 inline" />
@@ -448,8 +451,8 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 }
               />
               <RequirePermission permission="ticket.requestPriorityChange">
-                <button
-                  type="button"
+                <Button
+                  variant="plain"
                   onClick={() => {
                     setReqPriorityVal(ticket.priority === 'high' ? 'medium' : 'high')
                     setReqPriorityReason('')
@@ -458,7 +461,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                   className="text-small text-primary hover-primary-dark medium underline ticket-drawer-request-change-button"
                 >
                   Request change
-                </button>
+                </Button>
               </RequirePermission>
               {ticket.jiraKey && <Badge tone="purple">{ticket.jiraKey}</Badge>}
               {canTransition(currentUser?.role, ticket.status, 'on_hold') &&
@@ -660,9 +663,9 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 ) : (
                   <div className="grid-1 gap-2">
                     {ticket.attachments.map((att, idx) => (
-                      <button
+                      <Button
                         key={idx}
-                        type="button"
+                        variant="plain"
                         onClick={() => setLightboxIdx(idx)}
                         className="row rounded-2-border between p-2-5 clickable ticket-drawer-lightbox-idx-button"
                       >
@@ -677,7 +680,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                           </span>
                         </span>
                         <span className="text-tiny-faint keep-size">{att.size}</span>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 )}
@@ -737,7 +740,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 )}
               </div>
 
-              <form
+              <Form
                 onSubmit={handleSend}
                 className={cn(
                   'stack-sm-tight border-border p-3-5 smooth ticket-drawer-post-internal-note-form',
@@ -755,14 +758,16 @@ export function TicketDrawer({ ticketId, open, onClose }) {
 
                 {replyMode === 'public' && companyCanned.length > 0 && (
                   <div className="row gap-2">
-                    <select
+                    <Select
+                      bare
+                      size="small"
                       aria-label="Insert reply template"
                       value=""
                       onChange={(e) => {
                         const found = companyCanned.find((c) => c.id === e.target.value)
                         if (found) handleInsertCanned(found)
                       }}
-                      className="input input-sm clickable"
+                      className="clickable"
                     >
                       <option value="">Insert Reply Template...</option>
                       {companyCanned.map((tpl) => (
@@ -770,7 +775,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                           {tpl.title}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 )}
 
@@ -789,9 +794,9 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                   {mentionCandidates.length > 0 && (
                     <div className="divided-list overflow-hidden rounded-3 mb-1 bg-surface ticket-drawer-box">
                       {mentionCandidates.map((m) => (
-                        <button
+                        <Button
                           key={m.id}
-                          type="button"
+                          variant="plain"
                           onMouseDown={(e) => {
                             e.preventDefault()
                             insertMention(m)
@@ -802,7 +807,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                           <span className="text-11px text-muted">
                             {m.tier || normalizeRole(m.role, m.tier)}
                           </span>
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   )}
@@ -817,7 +822,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     {replyMode === 'internal' ? 'Post Internal Note' : 'Send Public Reply'}
                   </Button>
                 </div>
-              </form>
+              </Form>
             </div>
 
             {/* RIGHT COLUMN: Controls (non-top-admin only) */}
@@ -877,277 +882,70 @@ export function TicketDrawer({ ticketId, open, onClose }) {
       </Drawer>
 
       {/* Attachment Lightbox with Prev / Next Carousel */}
-      <Modal
-        open={lightboxIdx !== null && Boolean(ticket?.attachments?.[lightboxIdx])}
-        onClose={() => setLightboxIdx(null)}
-        title={ticket?.attachments?.[lightboxIdx]?.name || 'Attachment Preview'}
-        description={
-          ticket?.attachments?.length
-            ? `File ${lightboxIdx + 1} of ${ticket.attachments.length}`
-            : ''
-        }
-        size="md"
-        footer={
-          <div className="row between full-width">
-            <div className="row gap-1-5">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!lightboxIdx}
-                onClick={() => setLightboxIdx((i) => Math.max(0, i - 1))}
-                leftIcon={<ChevronLeft className="icon-sm" />}
-              >
-                Prev
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={
-                  !ticket?.attachments || lightboxIdx >= ticket.attachments.length - 1
-                }
-                onClick={() =>
-                  setLightboxIdx((i) =>
-                    Math.min((ticket?.attachments?.length || 1) - 1, i + 1)
-                  )
-                }
-                rightIcon={<ChevronRight className="icon-sm" />}
-              >
-                Next
-              </Button>
-            </div>
-            <Button variant="secondary" onClick={() => setLightboxIdx(null)}>
-              Close Preview
-            </Button>
-          </div>
-        }
-      >
-        {ticket?.attachments?.[lightboxIdx] && (
-          <div className="stack-sm-tight p-6 rounded-3 text-center ticket-drawer-name-panel">
-            <div className="ticket-drawer-icon-box">
-              <FileText className="icon-xl" />
-            </div>
-            <p className="text-body semibold-ink">
-              {ticket.attachments[lightboxIdx].name}
-            </p>
-            <p className="text-small text-secondary">
-              Size: {ticket.attachments[lightboxIdx].size} • Type:{' '}
-              {ticket.attachments[lightboxIdx].type}
-            </p>
-          </div>
-        )}
-      </Modal>
+      <AttachmentPreviewModal
+        lightboxIdx={lightboxIdx}
+        setLightboxIdx={setLightboxIdx}
+        ticket={ticket}
+      />
 
       {/* Mock Push to Jira Modal */}
-      <Modal
-        open={jiraModalOpen}
-        onClose={() => setJiraModalOpen(false)}
-        title="Push Ticket to Jira"
-        description="Creates an engineering issue in your connected Jira project and moves ticket to In Jira Dev."
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setJiraModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="jira-push-form">
-              Push to Jira
-            </Button>
-          </>
-        }
-      >
-        <form id="jira-push-form" onSubmit={handlePushJira} className="stack-md">
-          <Input
-            label="Jira Issue Summary"
-            value={jiraSummary}
-            onChange={(e) => setJiraSummary(e.target.value)}
-            required
-          />
-          <p className="text-small text-muted">
-            A sequential Jira key (e.g., ASK-JRA-45) will be assigned automatically.
-          </p>
-        </form>
-      </Modal>
+      <JiraPushModal
+        jiraModalOpen={jiraModalOpen}
+        setJiraModalOpen={setJiraModalOpen}
+        jiraSummary={jiraSummary}
+        setJiraSummary={setJiraSummary}
+        handlePushJira={handlePushJira}
+      />
 
       {/* Agent: Request Priority Change Modal */}
-      <Modal
-        open={reqPriorityOpen}
-        onClose={() => setReqPriorityOpen(false)}
-        title="Request Priority Change"
-        description="Agents cannot modify priority directly. Send a justification note to your Team Lead."
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setReqPriorityOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="req-priority-form">
-              Send Request to TL
-            </Button>
-          </>
-        }
-      >
-        <form id="req-priority-form" onSubmit={handleRequestPriorityChange} className="stack-md">
-          <Select
-            label="Suggested Priority"
-            value={reqPriorityVal}
-            onChange={(e) => setReqPriorityVal(e.target.value)}
-            options={[
-              { value: 'high', label: 'High' },
-              { value: 'medium', label: 'Medium' },
-              { value: 'low', label: 'Low' },
-            ]}
-          />
-          <Textarea
-            label="Reason"
-            placeholder="Explain customer urgency or scope impact..."
-            value={reqPriorityReason}
-            onChange={(e) => setReqPriorityReason(e.target.value)}
-            rows={3}
-            required
-          />
-        </form>
-      </Modal>
+      <PriorityRequestModal
+        reqPriorityOpen={reqPriorityOpen}
+        setReqPriorityOpen={setReqPriorityOpen}
+        reqPriorityVal={reqPriorityVal}
+        setReqPriorityVal={setReqPriorityVal}
+        reqPriorityReason={reqPriorityReason}
+        setReqPriorityReason={setReqPriorityReason}
+        handleRequestPriorityChange={handleRequestPriorityChange}
+      />
 
       {/* Agent: Request Developer Approval Modal (Blueprint) */}
-      <Modal
-        open={reqApprovalOpen}
-        onClose={() => setReqApprovalOpen(false)}
-        title="Request Developer Handoff"
-        description="Blueprint gate: include troubleshooting notes, logs, and steps to reproduce before Team Lead sign-off."
-        size="md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setReqApprovalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="req-approval-form">
-              Submit for Approval
-            </Button>
-          </>
-        }
-      >
-        <form id="req-approval-form" onSubmit={handleRequestApproval} className="stack-form">
-          <Input
-            label="Target Module / Service"
-            placeholder="e.g., billing-pdf-renderer"
-            value={approvalModule}
-            onChange={(e) => setApprovalModule(e.target.value)}
-            required
-          />
-          <Select
-            label="Risk Level"
-            value={approvalRisk}
-            onChange={(e) => setApprovalRisk(e.target.value)}
-            options={[
-              { value: 'low', label: 'Low Risk' },
-              { value: 'medium', label: 'Medium Risk' },
-              { value: 'high', label: 'High Risk' },
-            ]}
-          />
-          <Textarea
-            label="Troubleshooting Notes"
-            placeholder="Summarize findings and why engineering intervention is needed..."
-            value={approvalDesc}
-            onChange={(e) => setApprovalDesc(e.target.value)}
-            rows={2}
-            required
-          />
-          <Textarea
-            label="Steps to Reproduce"
-            placeholder="1. Navigate to... 2. Trigger... 3. Observe..."
-            value={approvalSteps}
-            onChange={(e) => setApprovalSteps(e.target.value)}
-            rows={2}
-            required
-          />
-          <Textarea
-            label="Logs / Error Payload"
-            placeholder="Paste relevant server logs, status codes, or request IDs..."
-            value={approvalLogs}
-            onChange={(e) => setApprovalLogs(e.target.value)}
-            rows={2}
-            required
-          />
-        </form>
-      </Modal>
+      <DeveloperHandoffModal
+        reqApprovalOpen={reqApprovalOpen}
+        setReqApprovalOpen={setReqApprovalOpen}
+        approvalModule={approvalModule}
+        setApprovalModule={setApprovalModule}
+        approvalDesc={approvalDesc}
+        setApprovalDesc={setApprovalDesc}
+        approvalLogs={approvalLogs}
+        setApprovalLogs={setApprovalLogs}
+        approvalSteps={approvalSteps}
+        setApprovalSteps={setApprovalSteps}
+        approvalRisk={approvalRisk}
+        setApprovalRisk={setApprovalRisk}
+        handleRequestApproval={handleRequestApproval}
+      />
 
       {/* Manual Time Entry Modal */}
-      <Modal
-        open={timeModalOpen}
-        onClose={() => setTimeModalOpen(false)}
-        title="Log Work Time"
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setTimeModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="manual-time-form" leftIcon={<Clock className="icon-sm" />}>
-              Log Time
-            </Button>
-          </>
-        }
-      >
-        <form id="manual-time-form" onSubmit={handleLogManualTime} className="stack-form">
-          <Input
-            label="Duration (minutes)"
-            type="number"
-            min="1"
-            value={timeMins}
-            onChange={(e) => setTimeMins(e.target.value)}
-            required
-          />
-          <Textarea
-            label="Work Note"
-            placeholder="e.g., Reproduced webhook retry loop & inspected logs"
-            value={timeNote}
-            onChange={(e) => setTimeNote(e.target.value)}
-            rows={2}
-          />
-        </form>
-      </Modal>
+      <LogTimeModal
+        timeModalOpen={timeModalOpen}
+        setTimeModalOpen={setTimeModalOpen}
+        timeMins={timeMins}
+        setTimeMins={setTimeMins}
+        timeNote={timeNote}
+        setTimeNote={setTimeNote}
+        handleLogManualTime={handleLogManualTime}
+      />
 
       {/* Escalate / Handoff Modal */}
-      <Modal
-        open={escalateOpen}
-        onClose={() => setEscalateOpen(false)}
-        title={
-          can('ticket.handoff.request')
-            ? `Request L2 Escalation — ${ticket?.id || ''}`
-            : can('ticket.escalate.request')
-            ? `Request L1 Handoff — ${ticket?.id || ''}`
-            : `Escalate ${ticket?.id || ''}`
-        }
-        description={
-          can('ticket.handoff.request') || can('ticket.escalate.request')
-            ? 'Requires Manager review and approval before reassignment.'
-            : 'Alerts High-Permission Agents and Administrators immediately.'
-        }
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setEscalateOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="escalate-ticket-form" variant="danger">
-              {can('ticket.handoff.request') || can('ticket.escalate.request')
-                ? 'Submit for Manager Approval'
-                : 'Confirm Escalation'}
-            </Button>
-          </>
-        }
-      >
-        <form id="escalate-ticket-form" onSubmit={handleEscalateSubmit} className="stack-sm">
-          <Textarea
-            label="Escalation Reason"
-            placeholder="Customer SLA impact or blocker details..."
-            value={escalateReason}
-            onChange={(e) => setEscalateReason(e.target.value)}
-            rows={3}
-            required
-          />
-        </form>
-      </Modal>
+      <EscalateTicketModal
+        can={can}
+        escalateOpen={escalateOpen}
+        setEscalateOpen={setEscalateOpen}
+        escalateReason={escalateReason}
+        setEscalateReason={setEscalateReason}
+        ticket={ticket}
+        handleEscalateSubmit={handleEscalateSubmit}
+      />
 
       {/* Move to Review Confirmation */}
       <ConfirmDialog

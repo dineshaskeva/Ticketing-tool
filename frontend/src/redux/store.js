@@ -1,6 +1,6 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit'
 import { ticketingApi } from '@/redux/apis/ticketingApi'
-import { loadPersistedState, setupPersistence } from '@/redux/persistence'
+import { loadPersistedState, setupPersistence } from '@/store/persistence'
 import authReducer, { authPersist } from '@/redux/slices/authSlice'
 import financeReducer, { financePersist } from '@/redux/slices/financeSlice'
 import internalSupportReducer, { internalSupportPersist } from '@/redux/slices/internalSupportSlice'

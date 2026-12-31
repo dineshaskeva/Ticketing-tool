@@ -7,7 +7,7 @@ import { checkQuota } from '@/services/entitlementService'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { initCompanyPermissions } from '@/redux/slices/permissionsSlice'
-import { nextUid, STORAGE_KEYS } from '@/utils/storage/storageService'
+import { nextUid, STORAGE_KEYS } from '@/store/storageService'
 
 const SEED_ACCOUNTS = getSeedAccounts()
 const SEED_COMPANIES = getSeedCompanies()

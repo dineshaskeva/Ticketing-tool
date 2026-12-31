@@ -1,3 +1,4 @@
+import { Empty } from 'antd'
 import { Inbox } from 'lucide-react'
 import { cn } from '@/utils/helpers/cn'
 
@@ -9,18 +10,18 @@ export function EmptyState({
   className = '',
 }) {
   return (
-    <div
-      className={cn(
-        'empty-state-icon-card',
-        className
-      )}
+    <Empty
+      className={cn('empty-state-icon-card', className)}
+      classNames={{ image: 'empty-state-image' }}
+      image={<div className="row text-muted rounded-3 bg-surface-subtle empty-state-icon-box">{icon}</div>}
+      description={
+        <>
+          <h3 className="card-title-soft">{title}</h3>
+          {description && <p className="text-body text-muted mt-1 max-w-96">{description}</p>}
+        </>
+      }
     >
-      <div className="row text-muted rounded-3 bg-surface-subtle mb-3 empty-state-icon-box">
-        {icon}
-      </div>
-      <h3 className="card-title-soft">{title}</h3>
-      {description && <p className="text-body text-muted mt-1 max-w-96">{description}</p>}
-      {action && <div className="empty-state-action-block">{action}</div>}
-    </div>
+      {action}
+    </Empty>
   )
 }

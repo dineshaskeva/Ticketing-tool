@@ -6,6 +6,7 @@ import {
   Button,
   ConfettiCheck,
   EmptyState,
+  Form,
   Input,
   StarRating,
   StatusBadge,
@@ -216,7 +217,7 @@ export default function FeedbackPage() {
               </div>
             </div>
 
-            <form onSubmit={handleSubmitSuggestion} className="stack-md pt-2">
+            <Form onSubmit={handleSubmitSuggestion} className="stack-md pt-2">
               <Input
                 label="Subject"
                 placeholder="e.g., Add Slack notifications for ticket replies"
@@ -239,7 +240,7 @@ export default function FeedbackPage() {
               >
                 Send Suggestion
               </Button>
-            </form>
+            </Form>
           </div>
         </div>
       </div>

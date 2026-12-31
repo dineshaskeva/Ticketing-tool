@@ -20,7 +20,7 @@ import { computeSlaDeadline, getSlaStatus } from '@/utils/domain/sla'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { selectJiraSettings, selectTicketSettings } from '@/redux/slices/financeSlice'
 import { addNotification } from '@/redux/slices/notificationsSlice'
-import { nextUid, STORAGE_KEYS } from '@/utils/storage/storageService'
+import { nextUid, STORAGE_KEYS } from '@/store/storageService'
 
 const SEED_ACTIVITY_LOG = getSeedActivityLog()
 const SEED_APPROVALS = getSeedApprovals()

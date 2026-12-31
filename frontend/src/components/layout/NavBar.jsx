@@ -13,7 +13,7 @@ import {
   PanelLeft,
   Sun,
 } from 'lucide-react'
-import { Avatar, Badge, Dropdown } from '@/components/elements'
+import { Avatar, Badge, Button, Dropdown } from '@/components/elements'
 import { NotificationBell } from '@/components/elements/NotificationBell'
 import { getRoleLabel, isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
@@ -61,22 +61,22 @@ export function NavBar({
   return (
     <header className="row between gap-4 pr-4 app-layout-first-name-header">
       <div className="row-lg-shrink">
-        <button
-          type="button"
+        <Button
+          variant="plain"
           onClick={() => setMobileOpen(true)}
           aria-label="Open menu"
           className="rounded-2-border text-secondary hover-bg-surface-subtle p-2 app-layout-open-menu-button"
         >
           <Menu className="icon-md" />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="plain"
           onClick={() => setCollapsed((c) => !c)}
           aria-label="Toggle sidebar width"
           className="is-hidden rounded-2-border size-8 text-secondary clickable app-layout-toggle-sidebar-width-button"
         >
           <PanelLeft className="icon-md" />
-        </button>
+        </Button>
         <div className="can-shrink">
           <h1 className="ellipsis bold text-ink leading-1-25 app-layout-first-name-title">
             {getGreeting()}, <span className="text-primary">{firstName}</span>
@@ -86,8 +86,8 @@ export function NavBar({
 
       <div className="row gap-2 app-layout-view-tour-row">
         {/* View Tour Button (All Workspaces) */}
-        <button
-          type="button"
+        <Button
+          variant="plain"
           onClick={() => {
             setTourStep(0)
             setTourOpen(true)
@@ -96,15 +96,15 @@ export function NavBar({
         >
           <Compass className="icon-sm" />
           <span>View Tour</span>
-        </button>
+        </Button>
 
         {/* Agent Availability Selector */}
         {(isAgentRole(normalizeRole(currentUser?.role, currentUser?.tier)) ||
           normalizeRole(currentUser?.role) === 'MANAGER') && (
           <Dropdown
             trigger={
-              <button
-                type="button"
+              <Button
+                variant="plain"
                 aria-label="Agent availability"
                 className="is-hidden text-small rounded-3-border gap-1-5 medium app-layout-agent-availability-button"
               >
@@ -122,7 +122,7 @@ export function NavBar({
                 />
                 <span className="capitalize">{currentUser?.availability || 'online'}</span>
                 <ChevronDown className="text-faint icon-xs" />
-              </button>
+              </Button>
             }
             items={[
               { key: 'online', label: 'Online', dot: 'bar-success' },
@@ -147,21 +147,21 @@ export function NavBar({
         </div>
 
         {/* Quick Role Switch Modal Button */}
-        <button
-          type="button"
+        <Button
+          variant="plain"
           onClick={() => setRoleModalOpen(true)}
           title="Switch Demo Role"
           aria-label="Switch Demo Role"
           className="text-muted smooth rounded-2 hover-ink hover-bg-primary-50 app-layout-switch-demo-role-button"
         >
           <ArrowLeftRight className="icon-md" />
-        </button>
+        </Button>
 
         {/* SLA & Deadline Alerts Dropdown (Hidden on Super Admin side) */}
         {normalizeRole(currentUser?.role) !== 'SUPER_ADMIN' && (
           <div ref={slaRef} className="anchor">
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={() => setSlaAlertsOpen((o) => !o)}
               aria-label="SLA alerts"
               title="SLA & Deadline Alerts"
@@ -171,7 +171,7 @@ export function NavBar({
               {criticalAlertCount > 0 && (
                 <span className="rounded-full h-2 absolute app-layout-label-5" />
               )}
-            </button>
+            </Button>
 
             <AnimatePresence>
               {slaAlertsOpen && (
@@ -199,9 +199,9 @@ export function NavBar({
                       slaAlerts.map(({ ticket, sla }) => {
                         const isCritical = sla.riskLevel === 'breached' || sla.riskLevel === 'critical'
                         return (
-                          <button
+                          <Button
                             key={ticket.id}
-                            type="button"
+                            variant="plain"
                             onClick={() => openTicketById(ticket.id)}
                             className={cn(
                               'app-layout-open-ticket-id-button',
@@ -221,7 +221,7 @@ export function NavBar({
                                 {ticket.title}
                               </p>
                             </div>
-                          </button>
+                          </Button>
                         )
                       })
                     )}
@@ -235,8 +235,8 @@ export function NavBar({
         <NotificationBell />
 
         {/* Round Dark / Light Mode Toggle */}
-        <button
-          type="button"
+        <Button
+          variant="plain"
           onClick={handleToggleDarkMode}
           aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           title={darkMode ? 'Light Mode' : 'Dark Mode'}
@@ -250,12 +250,12 @@ export function NavBar({
           >
             {darkMode ? <Sun className="icon-md text-warning" /> : <Moon className="icon-md" />}
           </span>
-        </button>
+        </Button>
 
         <Dropdown
           trigger={
-            <button
-              type="button"
+            <Button
+              variant="plain"
               className="row rounded-3 gap-2 smooth hover-bg-primary-50 app-layout-account-menu-button"
               aria-label="Account menu"
             >
@@ -269,7 +269,7 @@ export function NavBar({
                 </div>
               </div>
               <ChevronDown className="is-hidden icon-sm text-faint app-layout-chevron-down-icon-2" />
-            </button>
+            </Button>
           }
           items={[
             {

@@ -69,13 +69,13 @@ export default function SupportDeskDashboardPage() {
             <h2 className="text-large bold text-strong-2">Active Business Owner Software Tickets</h2>
             <p className="text-small text-muted">Scoped strictly to ASKEVA Ticketing Tool platform support</p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="plain"
             onClick={() => navigate('/platform-support/tickets')}
             className="text-small text-semibold clickable text-primary-dark platform-support-dashboard-navigate-button"
           >
             View all
-          </button>
+          </Button>
         </div>
         <div className="divided-list">
           {supportTickets.filter((t) => t.status !== 'Resolved').slice(0, 6).map((tk) => (

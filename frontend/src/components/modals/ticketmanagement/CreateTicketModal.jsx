@@ -1,11 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Paperclip, Save, Upload, X } from 'lucide-react'
-import { Button, CreatableSelect, Modal, Select } from '@/components/elements'
+import {
+  Button,
+  CreatableSelect,
+  FilePicker,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Textarea,
+} from '@/components/elements'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { addDepartment, selectTicketSettings } from '@/redux/slices/financeSlice'
 import { createTicket } from '@/redux/slices/ticketsSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
+import { safeRead, safeRemove, safeWrite, STORAGE_KEYS } from '@/store/storageService'
 import { cn } from '@/utils/helpers/cn'
 import { getCountryCodes } from '@/utils/entities/ticketUtils'
 
@@ -20,8 +30,7 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
   const tickets = useSelector((s) => s.tickets.tickets)
 
   const companyId = currentUser?.companyId || 'comp-nexora'
-  const draftStorageKey = `askeva-ticket-draft-${companyId}-${currentUser?.id || 'anon'}`
-  const fileInputRef = useRef(null)
+  const draftStorageKey = `${STORAGE_KEYS.TICKET_DRAFT}-${companyId}-${currentUser?.id || 'anon'}`
 
   const settings = useMemo(
     () => selectTicketSettings(store.getState(), companyId),
@@ -87,12 +96,11 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
   useEffect(() => {
     if (!open) return
     try {
-      const raw = localStorage.getItem(draftStorageKey)
-      if (!raw) {
+      const d = safeRead(draftStorageKey)
+      if (!d) {
         setHasRestoredDraft(false)
         return
       }
-      const d = JSON.parse(raw)
       if (d && typeof d === 'object') {
         if (d.department) setDepartment(d.department)
         if (d.assigneeId) setAssigneeId(d.assigneeId)
@@ -160,11 +168,7 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
   }
 
   const handleDiscardDraft = () => {
-    try {
-      localStorage.removeItem(draftStorageKey)
-    } catch {
-      // ignore storage error
-    }
+    safeRemove(draftStorageKey)
     resetForm()
     dispatch(addToast({ title: 'Draft discarded', message: 'Cleared saved ticket draft.', type: 'info' }))
   }
@@ -184,15 +188,14 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
       subDept,
       savedAt: new Date().toISOString(),
     }
-    try {
-      localStorage.setItem(draftStorageKey, JSON.stringify(payload))
+    if (safeWrite(draftStorageKey, payload)) {
       dispatch(addToast({
         title: 'Draft saved',
         message: 'You can resume this ticket anytime from Create Ticket.',
         type: 'success',
       }))
       onClose?.()
-    } catch {
+    } else {
       dispatch(addToast({ title: 'Could not save draft', message: 'Storage quota exceeded.', type: 'error' }))
     }
   }
@@ -300,11 +303,7 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
         attachments,
         testField: testField.trim(),
       }))
-      try {
-        localStorage.removeItem(draftStorageKey)
-      } catch {
-        // ignore
-      }
+      safeRemove(draftStorageKey)
       setSubmitting(false)
       resetForm()
       onSuccess?.(created)
@@ -339,17 +338,17 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
         </div>
       }
     >
-      <form id="create-new-ticket-modal-form" onSubmit={handleSubmit} className="stack-md">
+      <Form id="create-new-ticket-modal-form" onSubmit={handleSubmit} className="stack-md">
         {hasRestoredDraft && (
           <div className="row text-small between rounded-3 gap-2 create-ticket-modal-restored-saved-ticket-panel">
             <span>Restored your saved ticket draft.</span>
-            <button
-              type="button"
+            <Button
+              variant="plain"
               onClick={handleDiscardDraft}
               className="text-semibold hover-underline clickable text-danger-600"
             >
               Discard Draft
-            </button>
+            </Button>
           </div>
         )}
         {/* Row 1: Department / Assign To / Priority */}
@@ -415,24 +414,24 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
             <label className="text-body block medium mb-1-5-body">
               <span className="required-mark mr-1">*</span>Customer Name
             </label>
-            <input
-              type="text"
+            <Input
+              bare
               placeholder="Enter customer name"
               value={customerName}
               onFocus={() => setShowCustomerSuggestions(true)}
               onBlur={() => setTimeout(() => setShowCustomerSuggestions(false), 150)}
               onChange={(e) => handleCustomerNameChange(e.target.value)}
               className={cn(
-                'input full-width',
+                'full-width',
                 errors.customerName ? 'field-invalid' : 'edge-default'
               )}
             />
             {showCustomerSuggestions && customerSuggestions.length > 0 && (
               <div className="divided-list overflow-y-auto rounded-3-border mt-1 bg-surface create-ticket-modal-box">
                 {customerSuggestions.map((c) => (
-                  <button
+                  <Button
                     key={c.id}
-                    type="button"
+                    variant="plain"
                     onMouseDown={(e) => {
                       e.preventDefault()
                       applyCustomerRecord(c)
@@ -443,7 +442,7 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
                     <div className="text-11px text-muted">
                       {c.phone || c.email} {c.organization ? `· ${c.organization}` : ''}
                     </div>
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -457,26 +456,28 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
               <span className="required-mark mr-1">*</span>Mobile Number
             </label>
             <div className="flex">
-              <select
+              <Select
+                bare
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value)}
                 aria-label="Country code"
-                className="input create-ticket-modal-country-code-select"
+                className="create-ticket-modal-country-code-select"
               >
                 {COUNTRY_CODES.map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
                   </option>
                 ))}
-              </select>
-              <input
+              </Select>
+              <Input
+                bare
                 type="tel"
                 placeholder="Enter 10 digit number"
                 maxLength={10}
                 value={mobileNumber}
                 onChange={(e) => handleMobileNumberChange(e.target.value)}
                 className={cn(
-                  'input full-width create-ticket-modal-enter-digit-number-input',
+                  'full-width create-ticket-modal-enter-digit-number-input',
                   errors.mobileNumber ? 'field-invalid' : 'edge-default'
                 )}
               />
@@ -499,12 +500,12 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
           <label className="text-body block medium mb-1-5-body">
             Company Name
           </label>
-          <input
-            type="text"
+          <Input
+            bare
             placeholder="Enter company name"
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
-            className="input full-width"
+            className="full-width"
           />
         </div>
 
@@ -513,7 +514,8 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
           <label className="text-body block medium mb-1-5-body">
             <span className="required-mark mr-1">*</span>Description
           </label>
-          <textarea
+          <Textarea
+            bare
             rows={4}
             placeholder="Enter Description"
             value={description}
@@ -522,7 +524,7 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
               setErrors((prev) => ({ ...prev, description: '' }))
             }}
             className={cn(
-              'input input-area full-width create-ticket-modal-enter-description-textarea',
+              'full-width create-ticket-modal-enter-description-textarea',
               errors.description ? 'field-invalid' : 'edge-default'
             )}
           />
@@ -542,8 +544,8 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
             <span className="required-mark mr-1">*</span>Subject
           </label>
           <div className="anchor">
-            <input
-              type="text"
+            <Input
+              bare
               maxLength={75}
               placeholder="Enter Subject"
               value={subject}
@@ -552,7 +554,7 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
                 setErrors((prev) => ({ ...prev, subject: '' }))
               }}
               className={cn(
-                'input full-width create-ticket-modal-enter-subject-input',
+                'full-width create-ticket-modal-enter-subject-input',
                 errors.subject ? 'field-invalid' : 'edge-default'
               )}
             />
@@ -583,25 +585,14 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
         {/* Row 6: Document Upload Bar */}
         <div>
           <label className="text-body block medium mb-1-5-body">Document</label>
-          <input
-            ref={fileInputRef}
-            type="file"
+          <FilePicker
             multiple
             accept="image/*,.pdf"
-            onChange={(e) => {
-              handleFilesSelected(e.target.files)
-              e.target.value = ''
-            }}
-            className="is-hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="btn btn-secondary btn-md full-width"
+            onChange={(e) => handleFilesSelected(e.target.files)}
+            leftIcon={<Upload className="icon-md text-muted" />}
           >
-            <Upload className="icon-md text-muted" />
-            <span>Upload File</span>
-          </button>
+            Upload File
+          </FilePicker>
 
           {attachments.length > 0 && (
             <div className="flex-gap-2 wrap mt-2">
@@ -612,8 +603,8 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
                 >
                   <Paperclip className="text-faint icon-xs" />
                   <span className="ellipsis create-ticket-modal-name-label-2">{file.name}</span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="plain"
                     onClick={() =>
                       setAttachments((prev) => prev.filter((item) => item.id !== file.id))
                     }
@@ -621,7 +612,7 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
                     aria-label={`Remove ${file.name}`}
                   >
                     <X className="icon-sm" />
-                  </button>
+                  </Button>
                 </span>
               ))}
             </div>
@@ -634,8 +625,8 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
             <span className="required-mark mr-1">*</span>Test field
           </label>
           <div className="anchor">
-            <input
-              type="text"
+            <Input
+              bare
               placeholder="Test field"
               value={testField}
               onChange={(e) => {
@@ -643,7 +634,7 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
                 setErrors((prev) => ({ ...prev, testField: '' }))
               }}
               className={cn(
-                'input full-width create-ticket-modal-test-field-input',
+                'full-width create-ticket-modal-test-field-input',
                 errors.testField ? 'field-invalid' : 'edge-default'
               )}
             />
@@ -659,15 +650,15 @@ export function CreateTicketModal({ open, onClose, onSuccess }) {
         {/* Row 8: dept */}
         <div>
           <label className="text-body block medium mb-1-5-body">dept</label>
-          <input
-            type="text"
+          <Input
+            bare
             placeholder="dev"
             value={subDept}
             onChange={(e) => setSubDept(e.target.value)}
-            className="input full-width"
+            className="full-width"
           />
         </div>
-      </form>
+      </Form>
     </Modal>
   )
 }
