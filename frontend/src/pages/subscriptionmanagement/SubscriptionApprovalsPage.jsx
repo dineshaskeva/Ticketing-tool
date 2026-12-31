@@ -118,12 +118,12 @@ export default function SubscriptionApprovalsPage() {
     <div className="stack-lg">
       <div>
         <div className="text-small text-muted mb-1">
-          Super Admin <span className="text-pale dot-separator">/</span> Billing &amp; Subscriptions{' '}
+          Super Admin <span className="text-pale dot-separator">/</span> Plans &amp; Billing{' '}
           <span className="text-pale dot-separator">/</span>{' '}
-          <span className="medium text-title">Subscription Approvals</span>
+          <span className="medium text-title">Plan Requests</span>
         </div>
         <h1 className="page-title">
-          Subscription Approvals
+          Plan Requests
         </h1>
         <p className="text-body text-muted mt-0-5">
           Review trial conversions, plan upgrades, renewals, and plan change requests

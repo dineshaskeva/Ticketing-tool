@@ -1,251 +1,252 @@
-import { Button, Form, Input, Modal } from '@/components/elements'
-import { cn } from '@/utils/helpers/cn'
-import { Check } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Button, Checkbox, Form, FormSection, Input, Modal, NumberInput, Select, Tabs } from '@/components/elements'
 import { getDefaultTicketingModules } from '@/utils/entities/platformUtils'
+import {
+  createPlanForm,
+  getPlanIntegrations,
+  PLAN_LIMIT_FIELDS,
+  PLAN_PRICE_FIELDS,
+  PLAN_STATUS_OPTIONS,
+  planFormToPayload,
+  validatePlanForm,
+} from '@/utils/entities/planUtils'
 import { getCoreModules, getModuleGroups } from '@/utils/entities/subscriptionUtils'
+import { formatINR } from '@/utils/helpers/formatters'
 
-const DEFAULT_TICKETING_MODULES = getDefaultTicketingModules()
-
-const MODULE_GROUPS = getModuleGroups()
-
+const ALL_MODULES = getDefaultTicketingModules()
 const CORE_MODULES = getCoreModules()
+const MODULE_GROUPS = getModuleGroups()
+const INTEGRATIONS = getPlanIntegrations()
+const STEPS = ['basics', 'limits', 'modules', 'integrations']
 
-export function PlanEditorModal({
-  isAddMode,
-  setIsAddMode,
-  editingPlan,
-  setEditingPlan,
-  editTab,
-  setEditTab,
-  editForm,
-  setEditForm,
-  integrationNames,
-  toggleModule,
-  toggleIntegration,
-  handleSave,
-  editTabs,
-}) {
+function CheckboxGroup({ title, options, selected, onToggle }) {
   return (
-    <Modal
-      open={Boolean(editingPlan)}
-      onClose={() => {
-        setEditingPlan(null)
-        setIsAddMode(false)
-      }}
-      title={
-        isAddMode
-          ? 'Add Plan Tree'
-          : editingPlan
-          ? `Configure ${editingPlan.name} Plan`
-          : ''
-      }
-      size="xl"
-    >
-      <Form onSubmit={handleSave} className="stack-md">
-        <div className="row border-bottom gap-6 wrap">
-          {editTabs.map((t) => (
-            <Button
-              key={t.key}
-              variant="plain"
-              onClick={() => setEditTab(t.key)}
-              className={cn(
-                'text-small nowrap text-semibold clickable smooth subscription-plans-edit-tab-button',
-                editTab === t.key
-                  ? 'tab-current'
-                  : 'text-muted hover-strong tab-idle-strong'
-              )}
-            >
-              {t.label}
-            </Button>
+    <div role="group" aria-label={title} className="stack-sm-tight p-4 rounded-3 subscription-plans-title-panel">
+      <div className="text-11px text-muted bold caps">{title}</div>
+      <div className="grid-1 gap-2-5 subscription-plans-option-grid">
+        {options.map(({ value, label }) => (
+          <Checkbox key={value} checked={selected.includes(value)} onChange={() => onToggle(value)} label={label} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SummaryItem({ label, children }) {
+  return (
+    <div className="can-shrink">
+      <dt className="text-small text-muted">{label}</dt>
+      <dd className="text-body medium text-title subscription-plans-summary-value">{children}</dd>
+    </div>
+  )
+}
+
+function PlanSummary({ form }) {
+  const integrationNames = INTEGRATIONS.filter((i) => form.enabledIntegrations.includes(i.id)).map((i) => i.name)
+  return (
+    <FormSection title="Plan Summary" columns={false}>
+      <dl className="stack-md">
+        <div className="grid-1 gap-4 subscription-plans-summary-grid">
+          <SummaryItem label="Plan Name">{form.name.trim() || '—'}</SummaryItem>
+          <SummaryItem label="Plan Status">
+            {PLAN_STATUS_OPTIONS.find((o) => o.value === form.status)?.label || '—'}
+          </SummaryItem>
+          <SummaryItem label="Tagline / Description">{form.tagline.trim() || '—'}</SummaryItem>
+          {PLAN_PRICE_FIELDS.map(({ key, label }) => (
+            <SummaryItem key={key} label={label}>
+              {form[key] === null ? '—' : formatINR(form[key])}
+            </SummaryItem>
+          ))}
+          {PLAN_LIMIT_FIELDS.map(({ key, label }) => (
+            <SummaryItem key={key} label={label}>
+              {form[key] === null ? '—' : form[key].toLocaleString('en-IN')}
+            </SummaryItem>
           ))}
         </div>
+        <SummaryItem label={`Modules (${form.enabledModules.length}/${ALL_MODULES.length})`}>
+          {form.enabledModules.join(', ') || 'None selected'}
+        </SummaryItem>
+        <SummaryItem label={`Integrations (${integrationNames.length}/${INTEGRATIONS.length})`}>
+          {integrationNames.join(', ') || 'None selected'}
+        </SummaryItem>
+      </dl>
+    </FormSection>
+  )
+}
 
-        {editTab === 'basics' && (
-          <div className="stack-md pad-top">
-            <div className="grid-1 gap-4 form-grid-wide">
-              <Input
-                label="Plan Name"
-                value={editForm.name}
-                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                required
-              />
-              <Input
-                label="Tagline"
-                value={editForm.tagline}
-                onChange={(e) => setEditForm({ ...editForm, tagline: e.target.value })}
-              />
-            </div>
-            <div className="grid-1 gap-4 form-grid-wide">
-              <Input
-                label="Monthly Price (INR)"
-                type="number"
-                value={editForm.monthlyPrice}
-                onChange={(e) => setEditForm({ ...editForm, monthlyPrice: e.target.value })}
-                required
-              />
-              <Input
-                label="Annual Price (INR)"
-                type="number"
-                value={editForm.annualPrice}
-                onChange={(e) => setEditForm({ ...editForm, annualPrice: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-        )}
+/**
+ * Four-step form to add a plan, or edit `plan` when it is given.
+ * The form is filled once, so give the modal a new `key` each time it opens.
+ */
+export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
+  const [form, setForm] = useState(() => createPlanForm(plan))
+  const [step, setStep] = useState('basics')
+  // Steps whose errors are shown: those the user has tried to leave
+  const [checkedSteps, setCheckedSteps] = useState([])
 
-        {editTab === 'limits' && (
-          <div className="grid-1 gap-4 pad-top subscription-plans-grid-2">
-            <Input
-              label="Max Agents"
-              type="number"
-              value={editForm.maxAgents}
-              onChange={(e) => setEditForm({ ...editForm, maxAgents: e.target.value })}
-              required
-            />
-            <Input
-              label="Max Departments"
-              type="number"
-              value={editForm.maxDepartments}
-              onChange={(e) => setEditForm({ ...editForm, maxDepartments: e.target.value })}
-              required
-            />
-            <Input
-              label="Max Queues"
-              type="number"
-              value={editForm.maxQueues}
-              onChange={(e) => setEditForm({ ...editForm, maxQueues: e.target.value })}
-              required
-            />
-            <Input
-              label="Tickets / Month"
-              type="number"
-              value={editForm.maxTicketsPerMonth}
-              onChange={(e) => setEditForm({ ...editForm, maxTicketsPerMonth: e.target.value })}
-              required
-            />
-            <Input
-              label="Messages / Month"
-              type="number"
-              value={editForm.maxMessagesPerMonth}
-              onChange={(e) => setEditForm({ ...editForm, maxMessagesPerMonth: e.target.value })}
-              required
-            />
-          </div>
-        )}
+  const topRef = useRef(null)
 
-        {editTab === 'modules' && (
-          <div className="stack-sm">
-            <div className="row justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  setEditForm((prev) => ({
-                    ...prev,
-                    enabledModules: [...DEFAULT_TICKETING_MODULES],
-                  }))
-                }
-              >
-                Enable All
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  setEditForm((prev) => ({
-                    ...prev,
-                    enabledModules: [...CORE_MODULES],
-                  }))
-                }
-              >
-                Core Only
-              </Button>
-            </div>
+  // Start each step at the top, even if the last one was scrolled down
+  useEffect(() => {
+    topRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [step])
 
-            <div className="stack-sm overflow-y-auto subscription-plans-stack-3">
-              {MODULE_GROUPS.map((group) => (
-                <div
-                  key={group.title}
-                  className="stack-sm-tight p-4 rounded-3 subscription-plans-title-panel"
-                >
-                  <div className="text-11px text-muted bold caps">
-                    {group.title}
-                  </div>
-                  <div className="grid-1 gap-2-5 subscription-plans-grid-3">
-                    {group.items.map((mod) => {
-                      const checked = editForm.enabledModules.includes(mod)
-                      return (
-                        <Button
-                          key={mod}
-                          variant="plain"
-                          onClick={() => toggleModule(mod)}
-                          className="row text-small medium clickable gap-2-5 subscription-plans-toggle-module-button"
-                        >
-                          <span
-                            className={cn(
-                              'row icon-md keep-size smooth justify-center subscription-plans-label',
-                              checked
-                                ? 'fill-primary-outlined'
-                                : 'border-gray-300 bg-surface'
-                            )}
-                          >
-                            {checked && <Check className="icon-xs subscription-plans-check-icon" />}
-                          </span>
-                          <span>{mod}</span>
-                        </Button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+  const errors = validatePlanForm(form, plans.filter((p) => p.id !== plan?.id))
+  const shownErrors = checkedSteps.includes(step) ? errors[step] : {}
+  const stepIndex = STEPS.indexOf(step)
+  const isLastStep = stepIndex === STEPS.length - 1
 
-        {editTab === 'integrations' && (
-          <div className="stack-sm p-4 rounded-3 subscription-plans-platform-integrations-panel">
-            <div className="text-11px text-muted bold caps">
-              PLATFORM INTEGRATIONS
-            </div>
-            <div className="grid-1 gap-2-5 subscription-plans-grid-3">
-              {integrationNames.map((intName) => {
-                const checked = editForm.enabledIntegrations.includes(intName)
-                return (
-                  <Button
-                    key={intName}
-                    variant="plain"
-                    onClick={() => toggleIntegration(intName)}
-                    className="row text-small medium clickable gap-2-5 subscription-plans-toggle-module-button"
-                  >
-                    <span
-                      className={cn(
-                        'row icon-md keep-size smooth justify-center subscription-plans-label',
-                        checked
-                          ? 'fill-primary-outlined'
-                          : 'border-gray-300 bg-surface'
-                      )}
-                    >
-                      {checked && <Check className="icon-xs subscription-plans-check-icon" />}
-                    </span>
-                    <span>{intName}</span>
-                  </Button>
-                )
-              })}
-            </div>
-          </div>
-        )}
+  const update = (patch) => setForm((prev) => ({ ...prev, ...patch }))
+  const toggle = (field, value) =>
+    setForm((prev) => ({
+      ...prev,
+      [field]: prev[field].includes(value) ? prev[field].filter((v) => v !== value) : [...prev[field], value],
+    }))
 
-        <div className="justify-end flex-gap-2 pt-2-border-top-light">
-          <Button variant="secondary" type="button" onClick={() => setEditingPlan(null)}>
+  /** First of the given steps with errors. Also shows that step's errors. */
+  const stopAtInvalid = (steps) => {
+    const invalid = steps.find((key) => Object.keys(errors[key]).length > 0)
+    if (invalid) {
+      setCheckedSteps((prev) => [...new Set([...prev, invalid])])
+      setStep(invalid)
+    }
+    return Boolean(invalid)
+  }
+
+  // Going back is always allowed; going forward needs valid steps on the way
+  const goTo = (target) => {
+    const targetIndex = STEPS.indexOf(target)
+    if (targetIndex > stepIndex && stopAtInvalid(STEPS.slice(0, targetIndex))) return
+    setStep(target)
+  }
+
+  const handleSubmit = () => {
+    if (!open) return
+    if (!isLastStep) {
+      goTo(STEPS[stepIndex + 1])
+      return
+    }
+    if (stopAtInvalid(STEPS)) return
+    onSave(planFormToPayload(form, plan))
+  }
+
+  const tabs = [
+    { key: 'basics', label: '1. Basics & Pricing' },
+    { key: 'limits', label: '2. Limits' },
+    { key: 'modules', label: `3. Modules (${form.enabledModules.length}/${ALL_MODULES.length})` },
+    { key: 'integrations', label: `4. Integrations (${form.enabledIntegrations.length}/${INTEGRATIONS.length})` },
+  ]
+
+  const numberField = ({ key, label }) => (
+    <NumberInput
+      key={key}
+      label={label}
+      value={form[key]}
+      onChange={(value) => update({ [key]: value })}
+      error={shownErrors[key]}
+      required
+    />
+  )
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={plan ? `Configure ${plan.name} Plan` : 'Add Plan Tree'}
+      description="Fields marked * are mandatory."
+      size="2xl"
+      footer={
+        <>
+          <Button variant="secondary" className="subscription-plans-cancel" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" type="submit">
-            Save Plan Changes
+          <Button variant="secondary" disabled={stepIndex === 0} onClick={() => goTo(STEPS[stepIndex - 1])}>
+            Previous
           </Button>
+          <Button type="submit" form="plan-editor-form">
+            {isLastStep ? 'Save Plan Changes' : 'Next'}
+          </Button>
+        </>
+      }
+    >
+      <Form id="plan-editor-form" onSubmit={handleSubmit} noValidate>
+        <div ref={topRef} />
+        <div className="subscription-plans-steps">
+          <Tabs tabs={tabs} activeTab={step} onChange={goTo} />
         </div>
+
+        {step === 'basics' && (
+          <div className="grid-1 gap-4 form-grid">
+            <Input
+              label="Plan Name"
+              value={form.name}
+              onChange={(e) => update({ name: e.target.value })}
+              error={shownErrors.name}
+              required
+            />
+            <Input
+              label="Tagline / Description"
+              value={form.tagline}
+              onChange={(e) => update({ tagline: e.target.value })}
+            />
+            {PLAN_PRICE_FIELDS.map(numberField)}
+            <Select
+              label="Plan Status"
+              options={PLAN_STATUS_OPTIONS}
+              value={form.status}
+              onChange={(e) => update({ status: e.target.value })}
+              error={shownErrors.status}
+              required
+            />
+          </div>
+        )}
+
+        {step === 'limits' && <div className="grid-1 gap-4 form-grid">{PLAN_LIMIT_FIELDS.map(numberField)}</div>}
+
+        {step === 'modules' && (
+          <div className="stack-md">
+            <div className="row between wrap gap-2">
+              <span className="text-small text-muted" aria-live="polite">
+                {form.enabledModules.length}/{ALL_MODULES.length} modules selected
+              </span>
+              <div className="row wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => update({ enabledModules: ALL_MODULES })}>
+                  Enable All
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => update({ enabledModules: [] })}>
+                  Disable All
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => update({ enabledModules: CORE_MODULES })}>
+                  Core Only
+                </Button>
+              </div>
+            </div>
+            {MODULE_GROUPS.map((group) => (
+              <CheckboxGroup
+                key={group.title}
+                title={group.title}
+                options={group.items.map((mod) => ({ value: mod, label: mod }))}
+                selected={form.enabledModules}
+                onToggle={(mod) => toggle('enabledModules', mod)}
+              />
+            ))}
+          </div>
+        )}
+
+        {step === 'integrations' && (
+          <div className="stack-md">
+            <div className="text-small text-muted" aria-live="polite">
+              {form.enabledIntegrations.length}/{INTEGRATIONS.length} integrations selected
+            </div>
+            <CheckboxGroup
+              title="Platform Integrations"
+              options={INTEGRATIONS.map((i) => ({ value: i.id, label: i.name }))}
+              selected={form.enabledIntegrations}
+              onToggle={(id) => toggle('enabledIntegrations', id)}
+            />
+            <PlanSummary form={form} />
+          </div>
+        )}
       </Form>
     </Modal>
   )

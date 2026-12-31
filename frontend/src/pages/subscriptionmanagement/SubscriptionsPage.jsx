@@ -61,11 +61,11 @@ export default function SubscriptionsPage() {
     <div className="stack-lg">
       <div>
         <div className="text-small text-muted mb-1">
-          Super Admin <span className="text-pale dot-separator">/</span> Billing &amp; Subscriptions{' '}
+          Super Admin <span className="text-pale dot-separator">/</span> Plans &amp; Billing{' '}
           <span className="text-pale dot-separator">/</span>{' '}
-          <span className="medium text-title">Subscriptions</span>
+          <span className="medium text-title">Owner Subscriptions</span>
         </div>
-        <h1 className="page-title">Subscriptions</h1>
+        <h1 className="page-title">Owner Subscriptions</h1>
         <p className="text-body text-muted mt-0-5">
           Manage Owner subscriptions, plan renewals, and integration add-on requests
         </p>

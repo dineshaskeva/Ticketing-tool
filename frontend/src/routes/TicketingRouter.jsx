@@ -10,9 +10,10 @@ import { can, normalizeRole, ROLE_HOME_ROUTES } from '@/utils/domain/permissions
 
 const LoginPage = lazy(() => import('@/pages/authentication/LoginPage'))
 const PublicSupportPortalPage = lazy(() => import('@/pages/support/PublicSupportPortalPage'))
+const LeadDetailsPage = lazy(() => import('@/pages/leadmanagement/LeadDetailsPage'))
 const CompaniesPage = lazy(() => import('@/pages/companymanagement/CompaniesPage'))
 const TrialManagementPage = lazy(() => import('@/pages/companymanagement/TrialManagementPage'))
-const UsageMonitoringPage = lazy(() => import('@/pages/companymanagement/UsageMonitoringPage'))
+const SubscribersPage = lazy(() => import('@/pages/companymanagement/SubscribersPage'))
 const CustomerFollowUpsPage = lazy(() => import('@/pages/customermanagement/CustomerFollowUpsPage'))
 const CustomersPage = lazy(() => import('@/pages/customermanagement/CustomersPage'))
 const InternalCustomersPage = lazy(() => import('@/pages/customermanagement/InternalCustomersPage'))
@@ -120,7 +121,7 @@ function NotFound() {
   return (
     <div className="row p-6 justify-center access-denied-row">
       <div className="stack-md card-p-6 full-width text-center max-w-112">
-        <div className="row text-xl rounded-full text-semibold bg-danger-50 error-boundary-icon-box">404</div>
+        <div className="row text-xl rounded-full text-semibold bg-danger-50 error-page-icon-box">404</div>
         <h1 className="text-xl text-semibold text-strong-2">Page not found</h1>
         <Button onClick={() => navigate('/', { replace: true })}>Go home</Button>
       </div>
@@ -275,7 +276,8 @@ export function TicketingRouter() {
 
             <Route path="companies" element={<CompaniesPage />} />
             <Route path="leads" element={<LeadsPage />} />
-            <Route path="usage" element={<UsageMonitoringPage />} />
+            <Route path="leads/:leadId" element={<LeadDetailsPage />} />
+            <Route path="subscribers" element={<SubscribersPage />} />
             <Route path="trials" element={<TrialManagementPage />} />
 
             <Route path="plans" element={<SubscriptionPlansPage />} />
@@ -293,6 +295,7 @@ export function TicketingRouter() {
             <Route path="audit" element={<PlatformAuditLogsPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             {/* older URLs */}
+            <Route path="usage" element={<Navigate to="/superadmin/subscribers" replace />} />
             <Route path="owners" element={<Navigate to="/superadmin/companies" replace />} />
             <Route path="admins" element={<Navigate to="/superadmin/companies" replace />} />
             <Route path="*" element={<NotFound />} />

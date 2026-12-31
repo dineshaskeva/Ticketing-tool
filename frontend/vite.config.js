@@ -15,5 +15,9 @@ export default defineConfig({
   server: {
     port: 5173,
     open: true,
+    // Wait until a file is fully saved, so a half-written (empty) file is never served
+    watch: {
+      awaitWriteFinish: { stabilityThreshold: 100, pollInterval: 20 },
+    },
   },
 })

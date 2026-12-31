@@ -1,75 +1,120 @@
 import { useMemo, useState } from 'react'
-import { ArrowRightCircle, Edit3, Eye, MoreVertical, Plus, Search, Trash2 } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, Dropdown, Input, Select, Table } from '@/components/elements'
+import { ArrowRightCircle, Edit3, Eye, Plus, Trash2, X } from 'lucide-react'
+import { Badge, Button, ConfirmDialog, RowActions, SearchInput, Select, Table } from '@/components/elements'
+import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { addLead, convertLeadToTenant, deleteLead, updateLead } from '@/redux/slices/platformSlice'
+import { addLead, deleteLead, updateLead } from '@/redux/slices/platformSlice'
+import { LEAD_STATUS_TONES } from '@/data/leads'
 import { formatDate } from '@/utils/helpers/formatters'
-import { getDefaultLeadSources, getLeadStatuses } from '@/utils/entities/leadUtils'
+import {
+  getDefaultLeadSources,
+  getEmptyLead,
+  getLeadPriorities,
+  getLeadStatuses,
+  getSalespeople,
+  matchesFollowUp,
+  withCurrent,
+} from '@/utils/entities/leadUtils'
 import { AddLeadModal } from '@/components/modals/leadmanagement/AddLeadModal'
-import { LeadDetailsModal } from '@/components/modals/leadmanagement/LeadDetailsModal'
 import { EditLeadModal } from '@/components/modals/leadmanagement/EditLeadModal'
 import { ConvertLeadModal } from '@/components/modals/leadmanagement/ConvertLeadModal'
 
 const LEAD_STATUSES = getLeadStatuses()
 const DEFAULT_LEAD_SOURCES = getDefaultLeadSources()
 const PAGE_SIZE = 6
-
-const STATUS_TONE = {
-  New: 'sky',
-  'Existing Employee': 'purple',
-  'WhatsApp Leads': 'emerald',
-  Contacted: 'amber',
-  Qualified: 'indigo',
-  Converted: 'emerald',
-  Lost: 'rose',
+const NO_FILTERS = {
+  search: '',
+  status: 'open',
+  priority: 'all',
+  source: 'all',
+  salesperson: 'all',
+  followUp: 'all',
 }
+
+const toOptions = (values) => values.map((value) => ({ value, label: value }))
 
 export default function LeadsPage() {
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const leads = useSelector((s) => s.platform.leads)
-  const plans = useSelector((s) => s.platform.plans)
+  const users = useSelector((s) => s.users.users)
 
-  const [search, setSearch] = useState('')
-  const [leadSources, setLeadSources] = useState(DEFAULT_LEAD_SOURCES)
-  const [newSourceInput, setNewSourceInput] = useState('')
-  const [sourceDropdownOpen, setSourceDropdownOpen] = useState(false)
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [sourceFilter, setSourceFilter] = useState('all')
+  const [filters, setFilters] = useState(NO_FILTERS)
   const [page, setPage] = useState(1)
 
   const [addOpen, setAddOpen] = useState(false)
   const [formError, setFormError] = useState('')
-  const [form, setForm] = useState({
-    businessName: '',
-    contactPerson: '',
-    email: '',
-    phone: '',
-    leadSource: DEFAULT_LEAD_SOURCES[0],
-    status: 'New',
-    followUpDate: '',
-    remarks: '',
-  })
+  const [form, setForm] = useState(getEmptyLead)
 
-  const [viewTarget, setViewTarget] = useState(null)
   const [editTarget, setEditTarget] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [convertTarget, setConvertTarget] = useState(null)
-  const [convertPlanId, setConvertPlanId] = useState(plans[1]?.id || 'plan-growth')
-  const [convertError, setConvertError] = useState('')
+
+  const selects = [
+    {
+      key: 'status',
+      label: 'Status',
+      options: [
+        { value: 'open', label: 'Open Leads' },
+        { value: 'all', label: 'All Statuses' },
+        ...toOptions(withCurrent(LEAD_STATUSES, ...(leads || []).map((l) => l.status))),
+      ],
+    },
+    {
+      key: 'priority',
+      label: 'Priority',
+      options: [{ value: 'all', label: 'All Priorities' }, ...toOptions(getLeadPriorities())],
+    },
+    {
+      key: 'source',
+      label: 'Source',
+      options: [
+        { value: 'all', label: 'All Sources' },
+        ...toOptions(withCurrent(DEFAULT_LEAD_SOURCES, ...(leads || []).map((l) => l.leadSource))),
+      ],
+    },
+    {
+      key: 'salesperson',
+      label: 'Salesperson',
+      options: [
+        { value: 'all', label: 'All Salespeople' },
+        { value: 'none', label: 'Unassigned' },
+        ...getSalespeople(users).map((u) => ({ value: u.id, label: u.name })),
+      ],
+    },
+    {
+      key: 'followUp',
+      label: 'Follow-up',
+      options: [
+        { value: 'all', label: 'Any Follow-Up' },
+        { value: 'overdue', label: 'Overdue' },
+        { value: 'today', label: 'Today' },
+        { value: 'week', label: 'Next 7 Days' },
+        { value: 'none', label: 'No Date Set' },
+      ],
+    },
+  ]
+
+  const setFilter = (key, value) => {
+    setFilters((prev) => ({ ...prev, [key]: value }))
+    setPage(1)
+  }
+  const isFiltered = Object.keys(NO_FILTERS).some((key) => filters[key] !== NO_FILTERS[key])
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
+    const { status, priority, source, salesperson, followUp } = filters
+    const q = filters.search.trim().toLowerCase()
     return (leads || []).filter((l) => {
-      if (statusFilter !== 'all' && l.status !== statusFilter) return false
-      if (sourceFilter !== 'all' && l.leadSource !== sourceFilter) return false
-      if (!q) return true
-      return (
-        l.businessName.toLowerCase().includes(q) ||
-        l.contactPerson.toLowerCase().includes(q) ||
-        l.email.toLowerCase().includes(q)
-      )
+      // Converted leads now live in Business Owners
+      if (status === 'open' && l.convertedTenantId) return false
+      if (!['open', 'all'].includes(status) && l.status !== status) return false
+      if (priority !== 'all' && l.priority !== priority) return false
+      if (source !== 'all' && l.leadSource !== source) return false
+      if (salesperson !== 'all' && (l.assignedToId || 'none') !== salesperson) return false
+      if (followUp !== 'all' && !matchesFollowUp(l, followUp)) return false
+      return !q || [l.businessName, l.contactPerson, l.email, l.phone].some((text) => text?.toLowerCase().includes(q))
     })
-  }, [leads, search, statusFilter, sourceFilter])
+  }, [leads, filters])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
@@ -83,16 +128,7 @@ export default function LeadsPage() {
       setFormError(res.error)
       return
     }
-    setForm({
-      businessName: '',
-      contactPerson: '',
-      email: '',
-      phone: '',
-      leadSource: 'Website Demo',
-      status: 'New',
-      followUpDate: '',
-      remarks: '',
-    })
+    setForm(getEmptyLead())
     setAddOpen(false)
   }
 
@@ -101,18 +137,6 @@ export default function LeadsPage() {
     if (!editTarget) return
     dispatch(updateLead(editTarget.id, editTarget))
     setEditTarget(null)
-  }
-
-  const handleConvert = (e) => {
-    e.preventDefault()
-    if (!convertTarget) return
-    setConvertError('')
-    const res = dispatch(convertLeadToTenant(convertTarget.id, { planId: convertPlanId }))
-    if (!res.ok) {
-      setConvertError(res.error)
-      return
-    }
-    setConvertTarget(null)
   }
 
   return (
@@ -141,53 +165,46 @@ export default function LeadsPage() {
       </div>
 
       {/* Filters */}
-      <div className="row toolbar-box gap-3 wrap">
-        <div className="fill-space anchor search-box">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search business, contact, or email..."
-            className="full-width-pl-9"
+      <div className="toolbar-box">
+        <div className="leads-filters">
+          <SearchInput
+            value={filters.search}
+            onChange={(text) => setFilter('search', text)}
+            placeholder="Search name, email or phone"
+            aria-label="Search leads"
+            className="leads-filters-search"
           />
+          {selects.map(({ key, label, options }) => (
+            <Select
+              key={key}
+              bare
+              size="small"
+              aria-label={label}
+              value={filters[key]}
+              onChange={(e) => setFilter(key, e.target.value)}
+              options={options}
+              className={filters[key] === NO_FILTERS[key] ? 'full-width' : 'full-width leads-filter-active'}
+            />
+          ))}
         </div>
-        <Select
-          bare
-          size="small"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="all">All Statuses</option>
-          {LEAD_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </Select>
-        <Select
-          bare
-          size="small"
-          value={sourceFilter}
-          onChange={(e) => {
-            setSourceFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="all">All Sources</option>
-          {leadSources.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </Select>
+        {isFiltered && (
+          <div className="row between gap-3 leads-filters-summary">
+            <span className="text-small text-muted">
+              {filtered.length} {filtered.length === 1 ? 'lead matches' : 'leads match'} your filters
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<X className="icon-sm" />}
+              onClick={() => {
+                setFilters(NO_FILTERS)
+                setPage(1)
+              }}
+            >
+              Clear Filters
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Table */}
@@ -201,21 +218,30 @@ export default function LeadsPage() {
                 headerClassName: 'data-cell-wide',
                 className: 'data-cell-wide',
                 render: (l) => (
-                  <><div className="card-title-soft">{l.businessName}</div>
+                  <><Link to={`/superadmin/leads/${l.id}`} className="card-title-soft">{l.businessName}</Link>
                   <div className="clip-muted max-w-220px">{l.remarks || '—'}</div></>
                 ),
               },
               {
                 key: 'contact_person',
                 label: 'Contact Person',
-                headerClassName: 'data-cell-wide',
-                className: 'data-cell-wide',
-                render: (l) => (
-                  <><div className="text-medium-weight-strong">{l.contactPerson}</div>
-                  <div className="text-muted">
-                    {l.email} {l.phone ? `· ${l.phone}` : ''}
-                  </div></>
-                ),
+                headerClassName: 'nowrap data-cell-wide',
+                className: 'nowrap text-medium-weight-strong data-cell-wide',
+                render: (l) => l.contactPerson,
+              },
+              {
+                key: 'email',
+                label: 'Email',
+                headerClassName: 'nowrap data-cell-wide',
+                className: 'nowrap text-secondary data-cell-wide',
+                render: (l) => l.email || '—',
+              },
+              {
+                key: 'phone',
+                label: 'Phone Number',
+                headerClassName: 'nowrap data-cell-wide',
+                className: 'nowrap text-secondary data-cell-wide',
+                render: (l) => l.phone || '—',
               },
               {
                 key: 'source',
@@ -229,7 +255,7 @@ export default function LeadsPage() {
                 label: 'Status',
                 headerClassName: 'data-cell-wide',
                 className: 'data-cell-wide',
-                render: (l) => <Badge tone={STATUS_TONE[l.status] || 'slate'}>{l.status}</Badge>,
+                render: (l) => <Badge tone={LEAD_STATUS_TONES[l.status]}>{l.status}</Badge>,
               },
               {
                 key: 'follow_up',
@@ -242,51 +268,29 @@ export default function LeadsPage() {
                 key: 'actions',
                 label: 'Actions',
                 headerClassName: 'text-right data-cell-wide',
-                className: 'text-right nowrap data-cell-wide',
+                className: 'text-right data-cell-wide',
+                antd: { fixed: 'right' },
                 render: (l) => (
-                  <Dropdown
-                    trigger={
-                      <Button
-                        variant="plain"
-                        aria-label={`Actions for ${l.businessName}`}
-                        className="p-1-5-rounded-2 text-muted clickable hover-bg-surface-subtle hover-strong"
-                      >
-                        <MoreVertical className="icon-md" />
-                      </Button>
-                    }
-                    items={[
-                      {
-                        label: 'View Lead',
-                        icon: <Eye className="icon-md" />,
-                        onClick: () => setViewTarget(l),
-                      },
-                      {
-                        label: 'Edit Lead',
-                        icon: <Edit3 className="icon-md" />,
-                        onClick: () => setEditTarget({ ...l }),
-                      },
+                  <RowActions
+                    name={l.businessName}
+                    actions={[
+                      { label: 'View Lead', icon: Eye, tone: 'sky', onClick: () => navigate(`/superadmin/leads/${l.id}`) },
+                      { label: 'Edit Lead', icon: Edit3, tone: 'indigo', onClick: () => setEditTarget({ ...l }) },
                       !l.convertedTenantId && {
-                        label: 'Convert to Tenant',
-                        icon: <ArrowRightCircle className="icon-md" />,
-                        onClick: () => {
-                          setConvertError('')
-                          setConvertTarget(l)
-                        },
+                        label: 'Convert to Business Owner',
+                        icon: ArrowRightCircle,
+                        tone: 'green',
+                        onClick: () => setConvertTarget(l),
                       },
-                      { divider: true },
-                      {
-                        label: 'Delete Lead',
-                        icon: <Trash2 className="icon-md" />,
-                        danger: true,
-                        onClick: () => setDeleteTarget(l),
-                      },
-                    ].filter(Boolean)}
+                      { label: 'Delete Lead', icon: Trash2, tone: 'rose', onClick: () => setDeleteTarget(l) },
+                    ]}
                   />
                 ),
               },
             ]}
             data={paged}
             rowKey="id"
+            scroll={{ x: 'max-content' }}
             emptyText="No leads match your filters."
             headerRowClassName="text-small-semibold-body-2 askeva-table-head"
             className="text-small"
@@ -324,12 +328,6 @@ export default function LeadsPage() {
 
       {/* Add Lead Modal */}
       <AddLeadModal
-        leadSources={leadSources}
-        setLeadSources={setLeadSources}
-        newSourceInput={newSourceInput}
-        setNewSourceInput={setNewSourceInput}
-        sourceDropdownOpen={sourceDropdownOpen}
-        setSourceDropdownOpen={setSourceDropdownOpen}
         addOpen={addOpen}
         setAddOpen={setAddOpen}
         formError={formError}
@@ -338,27 +336,15 @@ export default function LeadsPage() {
         handleAdd={handleAdd}
       />
 
-      {/* View Lead Modal */}
-      <LeadDetailsModal viewTarget={viewTarget} setViewTarget={setViewTarget} />
-
       {/* Edit Lead Modal */}
       <EditLeadModal
-        leadSources={leadSources}
         editTarget={editTarget}
         setEditTarget={setEditTarget}
         handleEditSave={handleEditSave}
       />
 
       {/* Convert Qualified Lead to Tenant Modal */}
-      <ConvertLeadModal
-        plans={plans}
-        convertTarget={convertTarget}
-        setConvertTarget={setConvertTarget}
-        convertPlanId={convertPlanId}
-        setConvertPlanId={setConvertPlanId}
-        convertError={convertError}
-        handleConvert={handleConvert}
-      />
+      <ConvertLeadModal lead={convertTarget} onClose={() => setConvertTarget(null)} />
 
       {/* Delete Lead Confirmation */}
       <ConfirmDialog

@@ -35,34 +35,27 @@ export function buildNavItems({ role, companyId, platform, can, queueCount, appr
   const hasFeature = (mod) => hasFeatureEntitlement(platform, companyId, mod)
   if (canonical === 'SUPER_ADMIN') {
     return [
-      {
-        id: 'platform_overview',
-        groupLabel: 'Platform Overview',
-        icon: LayoutDashboard,
-        children: [
-          { to: '/superadmin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-          { to: '/superadmin/analytics', label: 'Platform Analytics', icon: BarChart3 },
-        ],
-      },
+      { to: '/superadmin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+      { to: '/superadmin/analytics', label: 'Platform Analytics', icon: BarChart3 },
       {
         id: 'business_management',
         groupLabel: 'Business Management',
         icon: Store,
         children: [
-          { to: '/superadmin/companies', label: 'Business Owners', icon: Store },
           { to: '/superadmin/leads', label: 'Leads Pipeline', icon: Target },
-          { to: '/superadmin/usage', label: 'Usage Monitoring', icon: Activity },
+          { to: '/superadmin/companies', label: 'Business Owners', icon: Store },
+          { to: '/superadmin/subscribers', label: 'Subscribers & Trials', icon: Activity },
         ],
       },
       {
         id: 'billing_subscriptions',
-        groupLabel: 'Billing & Subscriptions',
+        groupLabel: 'Plans & Billing',
         icon: CreditCard,
         children: [
-          { to: '/superadmin/plans', label: 'Subscription Plans', icon: LayoutGrid },
-          { to: '/superadmin/subscriptions', label: 'Subscriptions', icon: CreditCard },
-          { to: '/superadmin/approvals', label: 'Subscription Approvals', icon: CheckSquare },
-          { to: '/superadmin/finance', label: 'Billing & Payments', icon: Wallet },
+          { to: '/superadmin/plans', label: 'Plans & Pricing', icon: LayoutGrid },
+          { to: '/superadmin/subscriptions', label: 'Owner Subscriptions', icon: CreditCard },
+          { to: '/superadmin/approvals', label: 'Plan Requests', icon: CheckSquare },
+          { to: '/superadmin/finance', label: 'Invoices & Payments', icon: Wallet },
         ],
       },
       {

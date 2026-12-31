@@ -405,6 +405,11 @@ html.dark {
     outline: none;
     box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
   }
+
+  /* These fields show focus on their outer border, so the input inside needs no ring */
+  :is(.ant-select, .ant-picker, .ant-input-affix-wrapper, .ant-input-number) input:focus-visible {
+    box-shadow: none;
+  }
 }
 
 html {
@@ -457,7 +462,6 @@ html.dark body,
 html.dark main,
 html.dark .app-layout-row,
 html.dark .customer-layout-row,
-html.dark .error-boundary-something-went-wrong-row,
 html.dark .public-support-portal-name-text {
   background-color: var(--page-bg) !important;
   color: #f1f5f9;
@@ -547,7 +551,7 @@ html.dark .companies-mod-label {
     font-weight: inherit;
   }
 
-  .app-table .askeva-table-head > th {
+  .app-table .ant-table-thead > .askeva-table-head > th {
     background: var(--table-head);
     font-weight: 600;
   }
@@ -1420,6 +1424,7 @@ html.dark .companies-mod-label {
 
 .table-scroll {
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .bg-surface-muted-70 {
@@ -1820,6 +1825,17 @@ html.dark .companies-mod-label {
 .data-cell-secondary {
   padding: 0.875rem 1rem;
   color: var(--text-secondary);
+}
+
+/* Tables with many columns: less space between them */
+.table-compact .data-cell:not(:first-child),
+.table-compact .data-cell-secondary {
+  padding-left: 0.625rem;
+}
+
+.table-compact .data-cell:not(:last-child),
+.table-compact .data-cell-secondary {
+  padding-right: 0.625rem;
 }
 
 .relative-full-width {
@@ -2983,6 +2999,357 @@ html.dark .companies-mod-label {
 
 .confetti-check-icon {
   stroke-width: 2.75;
+}
+
+/* ==========================================================================
+   components/elements/PlanBadge.jsx
+   ========================================================================== */
+
+.plan-badge {
+  padding: 0.25rem 0.625rem;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.2);
+  font-weight: 600;
+  color: var(--white);
+}
+
+.plan-badge-sky {
+  background-color: var(--sky-700);
+}
+
+.plan-badge-green {
+  background-color: var(--success-700);
+}
+
+.plan-badge-purple {
+  background-color: var(--purple-700);
+}
+
+.plan-badge-amber {
+  background-color: var(--warning-700);
+}
+
+.plan-badge-rose {
+  background-color: var(--danger-700);
+}
+
+.plan-badge-blue {
+  background-color: var(--info-700);
+}
+
+.plan-badge-slate {
+  background-color: var(--gray-800);
+}
+
+/* ==========================================================================
+   components/elements/RowActions.jsx (colours come from the detail-tone classes)
+   ========================================================================== */
+
+.ant-btn.row-actions-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background-color: var(--surface);
+  color: var(--text-muted);
+  transition: var(--transition-colors);
+}
+
+.ant-btn.row-actions-button:is(:hover, :focus-visible, .ant-dropdown-open *) {
+  border-color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+
+.row-action-icon {
+  --row-tone: var(--tone, var(--primary));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  background-color: color-mix(in srgb, var(--row-tone) 14%, transparent);
+  color: var(--row-tone);
+  transition: var(--transition-colors);
+}
+
+.ant-dropdown-menu-item:is(:hover, .ant-dropdown-menu-item-active) .row-action-icon {
+  background-color: var(--row-tone);
+  color: var(--white);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ant-dropdown-menu-item:is(:hover, .ant-dropdown-menu-item-active) .row-action-icon svg {
+    animation: btn-icon-pop 450ms ease-out;
+  }
+}
+
+/* ==========================================================================
+   components/elements/DetailPanel.jsx (cards and tiles on the view pages)
+   ========================================================================== */
+
+.detail-name {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.detail-tile-value {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.detail-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 1rem;
+  background-color: var(--surface);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+.detail-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--text-strong);
+}
+
+.detail-panel-title-icon {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--primary);
+}
+
+.detail-panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 1.25rem;
+}
+
+.detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+  background-image: linear-gradient(100deg, color-mix(in srgb, var(--secondary) 16%, transparent), transparent 60%);
+}
+
+.detail-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.detail-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.detail-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+  padding: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.detail-tile-icon {
+  --tone: var(--primary);
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background-color: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+}
+
+.detail-tile-icon-svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.detail-tone-sky {
+  --tone: var(--sky-500);
+}
+
+.detail-tone-amber {
+  --tone: var(--warning-600);
+}
+
+.detail-tone-rose {
+  --tone: var(--danger);
+}
+
+.detail-tone-purple {
+  --tone: var(--purple-500);
+}
+
+.detail-tone-indigo {
+  --tone: var(--indigo-500);
+}
+
+.detail-empty {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.detail-row {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.detail-row-title {
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.detail-empty-note {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ==========================================================================
+   Button icons move on hover and keyboard focus. The movement fits the icon:
+   arrows slide, plus turns, pencil writes, bin shakes. Any other icon pops.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+  .ant-btn:is(:hover, :focus-visible):not(:disabled) :is(.ant-btn > svg, .ant-btn-icon > svg).lucide {
+    animation: btn-icon-pop 450ms ease-out;
+  }
+
+  .ant-btn:is(:hover, :focus-visible):not(:disabled) :is(.ant-btn > svg, .ant-btn-icon > svg):is(.lucide-arrow-left, .lucide-chevron-left) {
+    animation: btn-icon-left 600ms ease-in-out;
+  }
+
+  .ant-btn:is(:hover, :focus-visible):not(:disabled) :is(.ant-btn > svg, .ant-btn-icon > svg):is(.lucide-arrow-right, .lucide-circle-arrow-right, .lucide-chevron-right, .lucide-send) {
+    animation: btn-icon-right 600ms ease-in-out;
+  }
+
+  .ant-btn:is(:hover, :focus-visible):not(:disabled) :is(.ant-btn > svg, .ant-btn-icon > svg):is(.lucide-download, .lucide-chevron-down) {
+    animation: btn-icon-down 600ms ease-in-out;
+  }
+
+  .ant-btn:is(:hover, :focus-visible):not(:disabled) :is(.ant-btn > svg, .ant-btn-icon > svg):is(.lucide-plus, .lucide-x, .lucide-refresh-cw, .lucide-rotate-ccw, .lucide-settings) {
+    animation: btn-icon-turn 500ms ease-in-out;
+  }
+
+  .ant-btn:is(:hover, :focus-visible):not(:disabled) :is(.ant-btn > svg, .ant-btn-icon > svg):is(.lucide-pen, .lucide-pen-line, .lucide-pencil, .lucide-square-pen) {
+    animation: btn-icon-write 600ms ease-in-out;
+  }
+
+  .ant-btn:is(:hover, :focus-visible):not(:disabled) :is(.ant-btn > svg, .ant-btn-icon > svg):is(.lucide-trash-2, .lucide-trash, .lucide-ban, .lucide-bell) {
+    animation: btn-icon-shake 500ms ease-in-out;
+  }
+}
+
+@keyframes btn-icon-pop {
+  50% {
+    scale: 1.25;
+  }
+}
+
+@keyframes btn-icon-left {
+  50% {
+    translate: -4px 0;
+  }
+}
+
+@keyframes btn-icon-right {
+  50% {
+    translate: 4px 0;
+  }
+}
+
+@keyframes btn-icon-down {
+  50% {
+    translate: 0 3px;
+  }
+}
+
+@keyframes btn-icon-turn {
+  to {
+    rotate: 180deg;
+  }
+}
+
+@keyframes btn-icon-write {
+  25%,
+  75% {
+    rotate: -14deg;
+    translate: -1px 1px;
+  }
+
+  50% {
+    rotate: 8deg;
+    translate: 2px 0;
+  }
+}
+
+@keyframes btn-icon-shake {
+  20%,
+  60% {
+    rotate: -14deg;
+  }
+
+  40%,
+  80% {
+    rotate: 14deg;
+  }
 }
 
 /* ==========================================================================
@@ -5026,19 +5393,10 @@ html.dark .companies-mod-label {
 }
 
 /* ==========================================================================
-   components/layout/ErrorBoundary.jsx
+   routes/Guard.jsx and routes/TicketingRouter.jsx (403 and 404 pages)
    ========================================================================== */
 
-.error-boundary-something-went-wrong-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  padding: 1.5rem;
-  background-color: var(--surface-muted);
-}
-
-.error-boundary-icon-box {
+.error-page-icon-box {
   justify-content: center;
   width: 3rem;
   height: 3rem;
@@ -9227,18 +9585,6 @@ html.dark .companies-mod-label {
    pages/companymanagement/CompaniesPage.jsx
    ========================================================================== */
 
-.companies-expired-trial-label {
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--warning-200);
-  background-color: var(--warning-50);
-}
-
-.companies-trial-label {
-  gap: 0.25rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--sky-200);
-}
-
 .companies-suspended-label {
   gap: 0.25rem;
   padding: 0.125rem 0.625rem;
@@ -9253,102 +9599,15 @@ html.dark .companies-mod-label {
   background-color: var(--success-50);
 }
 
-.companies-assigned-subscription-plan-text {
-  margin-bottom: 0.375rem;
-}
-
-.companies-panel {
-  padding: 0.625rem 0.875rem;
-}
-
-.companies-organization-table {
-  min-width: 1050px;
-}
-
 .companies-icon-box {
   justify-content: center;
   border-radius: 0.5rem;
   border: 1px solid color-mix(in srgb, var(--success-200) 70%, transparent);
 }
 
-.companies-trial-label-2 {
-  border: 1px solid var(--sky-200);
-}
-
-.companies-label {
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--primary-200);
-}
-
-.companies-button {
-  border: 1px solid var(--border);
-}
-
-.companies-button:hover {
-  color: var(--text-strong);
-}
-
 .companies-onboard-error-panel {
   padding: 0.75rem;
   border: 1px solid var(--danger-200);
-}
-
-.companies-industry-dropdown-open-button {
-  gap: 0.5rem;
-  height: 2.5rem;
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
-  background-color: var(--surface);
-  color: var(--text-strong);
-}
-
-.companies-industry-dropdown-open-button:hover {
-  border-color: var(--gray-300);
-}
-
-.companies-industry-dropdown-open-button:focus {
-  box-shadow: 0 0 0 2px var(--secondary);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-}
-
-.companies-chevron-down-icon {
-  width: 1rem;
-  height: 1rem;
-  color: var(--gray-400);
-  transition-property: transform;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
-}
-
-.companies-add-box {
-  top: 100%;
-  right: 0px;
-  left: 0px;
-  z-index: 50;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-}
-
-.companies-item-button {
-  width: 100%;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1rem;
-  text-align: left;
-  transition: var(--transition-colors);
-}
-
-.companies-item-button-selected {
-  background-color: var(--surface-subtle);
-  font-weight: 600;
-  color: var(--text-strong);
-}
-
-.companies-toggle-password-visibility-button {
-  top: 2rem;
-  right: 0.75rem;
 }
 
 .companies-name-panel-2 {
@@ -9379,67 +9638,164 @@ html.dark .companies-mod-label {
    pages/leadmanagement/LeadsPage.jsx
    ========================================================================== */
 
-.leads-source-dropdown-open-button {
+.form-section {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+.form-section-title {
+  margin-bottom: 0.875rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--primary);
+}
+
+.form-wide {
+  grid-column: 1 / -1;
+}
+
+.leads-remarks {
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5rem;
+  color: var(--text-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.leads-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.leads-filters-search {
+  grid-column: 1 / -1;
+}
+
+.leads-filter-active {
+  --ant-color-border: var(--primary);
+}
+
+.leads-filters-summary {
+  margin-top: 0.75rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--border-light);
+}
+
+.leads-requirements {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+}
+
+.leads-channels {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  height: 2.5rem;
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
-  background-color: var(--surface);
-  color: var(--text-strong);
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
 }
 
-.leads-source-dropdown-open-button:hover {
-  border-color: var(--gray-300);
-}
-
-.leads-source-dropdown-open-button:focus {
-  box-shadow: 0 0 0 2px var(--secondary);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-}
-
-.leads-chevron-down-icon {
-  width: 1rem;
-  height: 1rem;
-  color: var(--gray-400);
-  transition-property: transform;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
-}
-
-.leads-add-box {
-  top: 100%;
-  right: 0px;
-  left: 0px;
-  z-index: 50;
-  width: 16rem;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-}
-
-.leads-stack {
-  max-height: 13rem;
-}
-
-.leads-src-button {
-  width: 100%;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.75rem;
+.leads-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--primary) 8%, transparent);
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1rem;
-  text-align: left;
-  transition: var(--transition-colors);
+  color: var(--text-strong);
 }
 
-.leads-src-button-selected {
-  background-color: var(--surface-subtle);
-  font-weight: 600;
-  color: var(--text-strong);
+.leads-channel svg {
+  color: var(--primary);
+}
+
+.leads-remarks-block {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.leads-remarks-box {
+  flex: 1;
+  margin: 0.5rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background-color: var(--surface-muted);
 }
 
 .leads-convert-error-panel {
   padding: 0.75rem;
   border: 1px solid var(--danger-200);
+}
+
+.business-welcome {
+  position: relative;
+  padding: 2.5rem 0.5rem 0.5rem;
+  text-align: center;
+}
+
+.business-welcome-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.business-welcome-piece {
+  position: absolute;
+  top: 4.5rem;
+  left: 50%;
+  width: 0.5rem;
+  height: 0.75rem;
+  border-radius: 0.125rem;
+}
+
+.business-welcome-piece-round {
+  height: 0.5rem;
+  border-radius: 9999px;
+}
+
+.business-welcome-title {
+  margin-top: 1.5rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+  color: var(--text-strong);
+}
+
+.business-welcome-text {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.business-welcome-welcome {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--text-strong);
+}
+
+.business-welcome-actions {
+  margin-top: 1.5rem;
 }
 
 /* ==========================================================================
@@ -9670,38 +10026,27 @@ html.dark .companies-mod-label {
   background-color: var(--danger-100);
 }
 
-.subscription-plans-edit-tab-button {
-  padding-bottom: 0.625rem;
-  border-bottom-width: 2px;
-}
-
-.subscription-plans-stack-3 {
-  max-height: 340px;
-  padding-right: 0.25rem;
-}
-
 .subscription-plans-title-panel {
   border: 1px solid color-mix(in srgb, var(--primary-200) 70%, transparent);
   background-color: color-mix(in srgb, var(--primary-50) 35%, transparent);
 }
 
-.subscription-plans-toggle-module-button {
-  text-align: left;
-  color: var(--text-title);
+/* The step tabs stay in view while a long step scrolls */
+.subscription-plans-steps {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-bottom: 1rem;
+  background-color: var(--surface);
 }
 
-.subscription-plans-label {
-  border-width: 1px;
-  border-radius: 0.375rem;
+.subscription-plans-summary-value {
+  overflow-wrap: anywhere;
 }
 
-.subscription-plans-check-icon {
-  stroke-width: 3;
-}
-
-.subscription-plans-platform-integrations-panel {
-  border: 1px solid color-mix(in srgb, var(--primary-200) 70%, transparent);
-  background-color: color-mix(in srgb, var(--primary-50) 35%, transparent);
+/* Cancel sits on the left, away from the step buttons */
+.subscription-plans-cancel {
+  margin-right: auto;
 }
 
 /* ==========================================================================
@@ -9847,40 +10192,63 @@ html.dark .companies-mod-label {
 }
 
 /* ==========================================================================
-   pages/companymanagement/UsageMonitoringPage.jsx
+   pages/companymanagement/SubscribersPage.jsx and its SubscriberDrawer
    ========================================================================== */
 
-.usage-monitoring-warning-count-panel {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--warning-300);
-  background-color: color-mix(in srgb, var(--warning-50) 70%, transparent);
-  color: var(--warning-900);
+.subscriber-usage-column {
+  min-width: 220px;
 }
 
-.usage-monitoring-monthly-tickets-live-table-heading {
-  min-width: 190px;
+.subscriber-workspace {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0;
 }
 
-.usage-monitoring-block {
-  height: 100%;
-  border-radius: 9999px;
+.subscriber-workspace dd {
+  margin: 0.125rem 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.usage-monitoring-ticket-pct-label {
-  width: 2rem;
+.subscriber-period {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background-image: linear-gradient(100deg, color-mix(in srgb, var(--secondary) 16%, transparent), transparent 60%);
 }
 
-.usage-monitoring-alert-state-label-quota-exceeded {
-  border-color: var(--danger-200);
+.subscriber-period-text {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5rem;
 }
 
-.usage-monitoring-alert-state-label-near-limit {
-  border-color: var(--warning-200);
+.subscriber-period-ok {
+  color: var(--text-muted);
 }
 
-.usage-monitoring-alert-state-label-not-near-limit {
-  border-color: color-mix(in srgb, var(--success-200) 70%, transparent);
-  background-color: var(--lime-50);
+.subscriber-period-text.subscriber-period-ok {
+  color: var(--text-strong);
+}
+
+.subscriber-period-soon {
+  color: var(--warning-600);
+}
+
+.subscriber-period-over {
+  color: var(--danger-600);
+}
+
+.subscriber-drawer-industry {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  color: var(--text-muted);
 }
 
 /* ==========================================================================
@@ -10709,6 +11077,14 @@ html.dark .companies-mod-label {
    ========================================================================== */
 
 @media (min-width: 640px) {
+  .detail-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .detail-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   /* Shared classes (used across many pages) */
 
   .form-grid {
@@ -11224,12 +11600,6 @@ html.dark .companies-mod-label {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* pages/leadmanagement/LeadsPage.jsx */
-
-  .leads-lead-source-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   /* pages/reports/PlatformAnalyticsPage.jsx */
 
   .platform-analytics-grid {
@@ -11258,11 +11628,8 @@ html.dark .companies-mod-label {
 
   /* pages/subscriptionmanagement/SubscriptionPlansPage.jsx */
 
-  .subscription-plans-grid-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .subscription-plans-grid-3 {
+  .subscription-plans-summary-grid,
+  .subscription-plans-option-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -11296,6 +11663,12 @@ html.dark .companies-mod-label {
 }
 
 @media (min-width: 768px) {
+  /* pages/leadmanagement/LeadsPage.jsx */
+
+  .leads-filters {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
   /* Shared classes (used across many pages) */
 
   .two-column-grid {
@@ -11460,6 +11833,16 @@ html.dark .companies-mod-label {
 }
 
 @media (min-width: 1024px) {
+  .detail-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* pages/leadmanagement/LeadDetailsPage.jsx */
+
+  .detail-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
   /* Shared classes (used across many pages) */
 
   .card-grid-tight {
@@ -11801,12 +12184,6 @@ html.dark .companies-mod-label {
     grid-column: span 6 / span 6;
   }
 
-  /* pages/companymanagement/CompaniesPage.jsx */
-
-  .companies-tenant-profile-isolation-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   /* pages/settings/PlatformSettingsPage.jsx */
 
   .platform-settings-global-saa-defaults-grid {
@@ -11821,6 +12198,16 @@ html.dark .companies-mod-label {
 }
 
 @media (min-width: 1280px) {
+  /* pages/leadmanagement/LeadsPage.jsx */
+
+  .leads-filters {
+    grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr));
+  }
+
+  .leads-filters-search {
+    grid-column: auto;
+  }
+
   /* Shared classes (used across many pages) */
 
   .wide-grid-top {

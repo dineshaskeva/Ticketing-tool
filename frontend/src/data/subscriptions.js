@@ -3,23 +3,23 @@ export const COMPARE_MODULES = [
   'SLA Escalations & Alerts',
   'Manager L2-to-L1 Escalation Approvals',
   'Email & WhatsApp Routing',
-  'API & Webhooks',
-  'Custom Branding',
+  'Reports & SLA Analytics',
+  'White-Label Branding',
 ]
 
 export const MODULE_GROUPS = [
   {
-    title: 'TICKET OPERATIONS',
+    title: 'Ticket Management',
     items: [
       'Ticket Queue & Triage',
-      'Kanban Board',
       'SLA Escalations & Alerts',
-      'Manager L2-to-L1 Escalation Approvals',
       'Business Hours & Holidays',
+      'Kanban Board',
+      'Manager L2-to-L1 Escalation Approvals',
     ],
   },
   {
-    title: 'SELF-SERVICE & COMMUNICATION',
+    title: 'Self-Service & Communication',
     items: [
       'Customer Portal',
       'Knowledge Base & FAQs',
@@ -29,7 +29,7 @@ export const MODULE_GROUPS = [
     ],
   },
   {
-    title: 'ANALYTICS & GOVERNANCE',
+    title: 'Analytics & Governance',
     items: [
       'Reports & SLA Analytics',
       'Audit Logs',

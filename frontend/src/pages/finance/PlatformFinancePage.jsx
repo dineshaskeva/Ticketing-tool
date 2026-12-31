@@ -117,12 +117,12 @@ export default function PlatformFinancePage() {
       <div className="stack-column-gap-4 between page-header">
         <div>
           <div className="text-small text-muted mb-1">
-            Super Admin <span className="text-pale dot-separator">/</span> Billing &amp; Subscriptions{' '}
+            Super Admin <span className="text-pale dot-separator">/</span> Plans &amp; Billing{' '}
             <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Billing &amp; Payments</span>
+            <span className="medium text-title">Invoices &amp; Payments</span>
           </div>
           <h1 className="page-title">
-            ASKEVA Billing &amp; Payments
+            Invoices &amp; Payments
           </h1>
           <p className="text-body text-muted mt-0-5">
             ASKEVA platform revenue, verified subscription invoices, and payment ledger

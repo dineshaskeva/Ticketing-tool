@@ -105,9 +105,7 @@ export function AppLayout() {
 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [expandedGroups, setExpandedGroups] = useState({
-    platform_overview: true,
-  })
+  const [expandedGroups, setExpandedGroups] = useState({})
   const toggleGroup = (groupId) =>
     setExpandedGroups((prev) => (prev[groupId] ? {} : { [groupId]: true }))
   const [slaAlertsOpen, setSlaAlertsOpen] = useState(false)

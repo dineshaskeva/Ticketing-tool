@@ -1,21 +1,7 @@
 import { SEED_COMPANIES } from '@/data/companies'
+import { MODULE_GROUPS } from '@/data/subscriptions'
 
-export const DEFAULT_TICKETING_MODULES = [
-  'Ticket Queue & Triage',
-  'SLA Escalations & Alerts',
-  'Kanban Board',
-  'Manager L2-to-L1 Escalation Approvals',
-  'Knowledge Base & FAQs',
-  'Canned Replies & Macros',
-  'Customer Portal',
-  'Business Hours & Holidays',
-  'Multi-Role RBAC',
-  'CSAT & Feedback',
-  'Email & WhatsApp Routing',
-  'API & Webhooks',
-  'Custom Branding',
-  'Audit Logs',
-]
+export const DEFAULT_TICKETING_MODULES = MODULE_GROUPS.flatMap((group) => group.items)
 
 export const SEED_PLANS = [
   {
@@ -84,6 +70,10 @@ export const SEED_PLANS = [
       'int-outlook',
       'int-whatsapp',
       'int-sms',
+      'int-biz-razorpay',
+      'int-jira',
+      'int-slack',
+      'int-gmeet',
       'int-web-lead',
       'int-meta-lead',
       'int-whatsapp-leads',
@@ -419,7 +409,7 @@ export const SEED_MODULE_USAGE = {
     'Ticket Queue & Triage': { count: 64, lastAccessedAt: new Date(Date.now() - 1 * 3600000).toISOString() },
     'SLA Escalations & Alerts': { count: 33, lastAccessedAt: new Date(Date.now() - 2 * 3600000).toISOString() },
     'Kanban Board': { count: 41, lastAccessedAt: new Date(Date.now() - 2 * 3600000).toISOString() },
-    'API & Webhooks': { count: 22, lastAccessedAt: new Date(Date.now() - 5 * 3600000).toISOString() },
+    'Reports & SLA Analytics': { count: 22, lastAccessedAt: new Date(Date.now() - 5 * 3600000).toISOString() },
     'Audit Logs': { count: 14, lastAccessedAt: new Date(Date.now() - 6 * 3600000).toISOString() },
   },
   'comp-zenith': {

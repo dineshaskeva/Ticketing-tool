@@ -95,3 +95,9 @@ export function exportToCsv(filename, rows) {
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
 }
+
+/** Browsers only accept full addresses, so "acme.com" becomes "https://acme.com". */
+export function completeUrl(text) {
+  const url = (text || '').trim()
+  return url && !/^https?:\/\//i.test(url) ? `https://${url}` : url
+}

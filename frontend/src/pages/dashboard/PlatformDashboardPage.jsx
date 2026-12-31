@@ -24,7 +24,7 @@ import {
 import { getTrialStatus } from '@/services/tenantService'
 import { useSelector } from 'react-redux'
 import { formatINR } from '@/utils/helpers/formatters'
-import { Button } from '@/components/elements'
+import { Badge, Button } from '@/components/elements'
 
 function StatusPill({ status, isExpired }) {
   if (isExpired) {
@@ -48,6 +48,7 @@ function StatusPill({ status, isExpired }) {
       </span>
     )
   }
+  if (status === 'pending') return <Badge tone="amber">Pending</Badge>
   return (
     <span className="inline-row text-11px rounded-full medium text-success-700 superadmin-dashboard-active-label">
       <CheckCircle2 className="icon-xs" /> Active
@@ -151,7 +152,7 @@ export default function PlatformDashboardPage() {
       bg: 'tone-success',
     },
     {
-      label: 'Pending Subscription Approvals',
+      label: 'Pending Plan Requests',
       value: stats.pendingApprovals,
       sub: 'Awaiting Super Admin review',
       icon: Activity,
@@ -273,7 +274,7 @@ export default function PlatformDashboardPage() {
           <div className="stack-tight text-small rounded-3 p-3-5 bg-surface-muted superadmin-dashboard-important-pending-actions-panel">
             <div className="text-semibold-title">Important Pending Actions</div>
             <div className="text-secondary">
-              • {stats.pendingApprovals} pending subscription approval(s)
+              • {stats.pendingApprovals} pending plan request(s)
             </div>
             <div className="text-secondary">
               • {stats.qualifiedLeads} qualified SaaS lead(s) ready to onboard

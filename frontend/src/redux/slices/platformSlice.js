@@ -1,3 +1,4 @@
+import { FREE_TRIAL_OPTION } from '@/data/leads'
 import { createSlice } from '@reduxjs/toolkit'
 import {
   getDefaultIntegrations,
@@ -17,6 +18,7 @@ import {
   getSeedTenants,
   getSeedTrialFeedback,
 } from '@/utils/entities/platformUtils'
+import { upgradeSavedPlan } from '@/utils/entities/planUtils'
 import { createUser, patchUsers, updateUser } from '@/redux/slices/usersSlice'
 import { initCompanyPermissions } from '@/redux/slices/permissionsSlice'
 import { addNotification } from '@/redux/slices/notificationsSlice'
@@ -158,9 +160,17 @@ export const addTenant =
     ownerEmail,
     password = '',
     phone,
+    ownerPhone,
+    gstin,
+    website,
     location,
     planId,
-    status = 'trial',
+    status = 'trial', // 'trial', 'active' or 'pending' (waiting for payment)
+    startDate, // 'YYYY-MM-DD'; today when left out
+    expiryDate, // 'YYYY-MM-DD'; 14 days for a trial, else 30 days, when left out
+    durationMonths = 1,
+    cycle = 'Monthly',
+    silent = false, // true when the caller shows its own success message
   }) =>
   (dispatch, getState) => {
     const cleanName = name?.trim()
@@ -184,8 +194,13 @@ export const addTenant =
     const plan = getState().platform.plans.find((p) => p.id === planId) || getState().platform.plans[1] || getState().platform.plans[0]
     const slug = `/${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
     const nowIso = new Date().toISOString()
-    const trialEndsAt = new Date(Date.now() + 14 * 86400000).toISOString()
     const isTrial = status === 'trial'
+    const isPending = status === 'pending'
+    const startIso = startDate ? new Date(`${startDate}T00:00:00`).toISOString() : nowIso
+    const endIso = expiryDate
+      ? new Date(`${expiryDate}T00:00:00`).toISOString()
+      : new Date(Date.now() + (isTrial ? 14 : 30) * 86400000).toISOString()
+    const planLabel = isTrial ? '14-day trial' : `${plan?.name || 'Growth'}${isPending ? ', pending' : ''}`
   
     const tenant = {
       id: `comp_${Date.now().toString(36)}`,
@@ -200,14 +215,16 @@ export const addTenant =
       location: location?.trim() || 'Bengaluru, India',
       timezone: 'Asia/Kolkata',
       currency: 'INR',
-      gstin: 'PENDING',
+      gstin: gstin?.trim() || 'PENDING',
+      website: website?.trim() || '',
       planId: plan?.id || 'plan-growth',
       plan: plan?.name || 'Growth',
       status,
-      trialStartedAt: isTrial ? nowIso : null,
-      trialEndsAt: isTrial ? trialEndsAt : null,
-      subscriptionStartedAt: isTrial ? null : nowIso,
-      renewalDate: (isTrial ? trialEndsAt : new Date(Date.now() + 30 * 86400000).toISOString()).slice(0, 10),
+      trialStartedAt: isTrial ? startIso : null,
+      trialEndsAt: isTrial ? endIso : null,
+      billingCycle: durationMonths === 12 ? 'Annual' : 'Monthly',
+      subscriptionStartedAt: isTrial ? null : startIso,
+      renewalDate: expiryDate || endIso.slice(0, 10),
       joinedAt: nowIso.slice(0, 10),
       maxDepartments: plan?.maxDepartments || 5,
       maxAgents: plan?.maxAgents || 15,
@@ -229,12 +246,13 @@ export const addTenant =
       {
         name: ownerName.trim(),
         email: cleanEmail,
-        phone: phone?.trim() || '+91 98000 00000',
+        phone: ownerPhone?.trim() || phone?.trim() || '+91 98000 00000',
         password,
         role: 'BUSINESS_OWNER',
         companyId: tenant.id,
       },
-      { role: 'SUPER_ADMIN' }
+      { role: 'SUPER_ADMIN' },
+      { silent }
     ))
     if (!ownerRes.ok) {
       return ownerRes
@@ -242,7 +260,8 @@ export const addTenant =
   
     dispatch(patchPlatform((s) => ({
       tenants: [tenant, ...s.tenants],
-      invoices: isTrial
+      // Only a paid, active plan has an invoice
+      invoices: isTrial || isPending
         ? s.invoices
         : [
             {
@@ -250,8 +269,8 @@ export const addTenant =
               tenantId: tenant.id,
               business: tenant.name,
               plan: tenant.plan,
-              cycle: 'Monthly',
-              amount: plan?.monthlyPrice || 0,
+              cycle: durationMonths === 12 ? 'Annual' : cycle,
+              amount: (durationMonths === 12 && plan?.annualPrice) || (plan?.monthlyPrice || 0) * durationMonths,
               date: nowIso.slice(0, 10),
               status: 'Paid',
             },
@@ -265,7 +284,7 @@ export const addTenant =
     dispatch(logAudit(
       'Platform Super Admin',
       'SUPER_ADMIN',
-      `Onboarded organization ${tenant.name} & Business Owner ${cleanEmail} (${isTrial ? '14-day trial' : tenant.plan})`,
+      `Onboarded organization ${tenant.name} & Business Owner ${cleanEmail} (${planLabel})`,
       tenant.name
     ))
   
@@ -273,16 +292,16 @@ export const addTenant =
       companyId: 'platform',
       roleTarget: ['SUPER_ADMIN'],
       title: 'New Business Created',
-      message: `${tenant.name} onboarded (${isTrial ? '14-day trial' : tenant.plan}) with Business Owner ${ownerName.trim()}.`,
+      message: `${tenant.name} onboarded (${planLabel}) with Business Owner ${ownerName.trim()}.`,
     }))
     dispatch(addNotification({
       companyId: tenant.id,
       roleTarget: ['BUSINESS_OWNER'],
       title: 'Business Owner Account Created',
-      message: `Welcome to ${tenant.name}! Your ${isTrial ? '14-day free trial' : `${tenant.plan} plan`} is now active.`,
+      message: `Welcome to ${tenant.name}! Your ${isTrial ? '14-day free trial' : `${tenant.plan} plan`} ${isPending ? 'will start once payment is confirmed' : 'is now active'}.`,
     }))
   
-    dispatch(addToast({
+    if (!silent) dispatch(addToast({
       title: 'Organization onboarded',
       message: `${tenant.name} created with Business Owner login (${cleanEmail}).`,
       type: 'success',
@@ -451,18 +470,25 @@ export const assignTenantPlan =
 export const addLead =
   (leadData) =>
   (dispatch) => {
-    if (!leadData.businessName?.trim() || !leadData.contactPerson?.trim() || !leadData.email?.trim()) {
-      return { ok: false, error: 'Business name, contact person, and email are required.' }
+    if (!leadData.businessName?.trim() || !leadData.contactPerson?.trim() || !leadData.email?.trim() || !leadData.phone?.trim()) {
+      return { ok: false, error: 'Business name, contact person, email, and phone number are required.' }
     }
     const lead = {
       id: nextUid('lead', leadSeq++),
       businessName: leadData.businessName.trim(),
+      industry: leadData.industry || '',
+      website: leadData.website?.trim() || '',
       contactPerson: leadData.contactPerson.trim(),
+      designation: leadData.designation?.trim() || '',
       email: leadData.email.trim().toLowerCase(),
-      phone: leadData.phone?.trim() || '',
-      leadSource: leadData.leadSource || 'Website Demo',
+      phone: leadData.phone.trim(),
+      leadSource: leadData.leadSource || 'Website',
       status: leadData.status || 'New',
+      priority: leadData.priority || 'Medium',
+      assignedToId: leadData.assignedToId || '',
       followUpDate: leadData.followUpDate || '',
+      expectedUsers: Number(leadData.expectedUsers) || '',
+      requiredChannels: leadData.requiredChannels || [],
       remarks: leadData.remarks?.trim() || '',
       convertedTenantId: null,
       createdAt: new Date().toISOString(),
@@ -494,22 +520,29 @@ export const deleteLead =
     dispatch(addToast({ title: 'Lead removed', message: target?.businessName || 'Lead deleted', type: 'info' }))
   }
 
+/** `planId` is a plan, or 'trial' for the 14-day free trial (which runs on Growth). */
 export const convertLeadToTenant =
-  (leadId, { planId, industry } = {}) =>
+  (leadId, { planId, industry, password = '' } = {}) =>
   (dispatch, getState) => {
     const lead = getState().platform.leads.find((l) => l.id === leadId)
     if (!lead) return { ok: false, error: 'Lead not found.' }
     if (lead.convertedTenantId) {
       return { ok: false, error: 'This lead has already been converted to a tenant.' }
     }
+    // Without a password the owner's login would accept anything
+    if (password.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' }
+    const isTrial = !planId || planId === FREE_TRIAL_OPTION.value
+    const plans = getState().platform.plans
     const res = dispatch(addTenant({
       name: lead.businessName,
-      industry: industry || 'SaaS & Cloud Solutions',
+      industry: industry || lead.industry || 'SaaS & Cloud Solutions',
       ownerName: lead.contactPerson,
       ownerEmail: lead.email,
+      password,
       phone: lead.phone,
-      planId: planId || 'plan-growth',
-      status: 'trial',
+      planId: isTrial ? (plans[1] || plans[0])?.id : planId,
+      status: isTrial ? 'trial' : 'active',
+      silent: true,
     }))
     if (!res.ok) return res
   
@@ -523,10 +556,10 @@ export const convertLeadToTenant =
     dispatch(logAudit(
       'Platform Super Admin',
       'SUPER_ADMIN',
-      `Converted qualified lead ${lead.businessName} to 14-day trial tenant`,
+      `Converted lead ${lead.businessName} to Business Owner (${isTrial ? '14-day trial' : res.tenant.plan})`,
       res.tenant.name
     ))
-    return { ok: true, tenant: res.tenant }
+    return { ok: true, tenant: res.tenant, owner: res.owner }
   }
 
 export const addPlan =
@@ -535,9 +568,10 @@ export const addPlan =
     const newPlan = {
       id: nextUid('plan', planSeq++),
       name: planData.name.trim(),
-      tagline: planData.tagline?.trim() || 'Custom plan tier',
+      tagline: planData.tagline?.trim() || '',
       monthlyPrice: Number(planData.monthlyPrice) || 0,
-      annualPrice: Number(planData.annualPrice) || (Number(planData.monthlyPrice) || 0) * 10,
+      annualPrice: Number(planData.annualPrice) || 0,
+      status: planData.status === 'inactive' ? 'inactive' : 'active',
       maxDepartments: Number(planData.maxDepartments) || 3,
       maxAgents: Number(planData.maxAgents) || 10,
       maxQueues: Number(planData.maxQueues) || 3,
@@ -545,6 +579,7 @@ export const addPlan =
       maxMessagesPerMonth: Number(planData.maxMessagesPerMonth) || 2000,
       mostPopular: false,
       enabledModules: planData.enabledModules || [...DEFAULT_TICKETING_MODULES.slice(0, 6)],
+      enabledIntegrations: planData.enabledIntegrations || [],
     }
     dispatch(patchPlatform((s) => ({ plans: [...s.plans, newPlan] })))
     dispatch(logAudit('Platform Super Admin', 'SUPER_ADMIN', `Created plan tier ${newPlan.name}`, 'Subscription Plans'))
@@ -1524,7 +1559,7 @@ export const resetDemoData =
 export const platformPersist = {
   key: 'platform',
   storageKey: STORAGE_KEYS.TENANTS,
-  version: 10,
+  version: 11,
   crossTab: true,
   hydrate: platformPatched,
   migrate: (persisted, version) => {
@@ -1585,6 +1620,9 @@ export const platformPersist = {
       const removedIds = new Set(['int-gcal', 'int-teams'])
       const currentInts = Array.isArray(next.integrations) ? next.integrations : DEFAULT_INTEGRATIONS
       next = { ...next, integrations: currentInts.filter((i) => !removedIds.has(i.id)) }
+    }
+    if (version < 11) {
+      next = { ...next, plans: (next.plans || SEED_PLANS).map(upgradeSavedPlan) }
     }
     return next
   },

@@ -19,6 +19,7 @@ import {
 import {
   Avatar,
   Badge,
+  PlanBadge,
   Button,
   ConfirmDialog,
   Drawer,
@@ -263,7 +264,7 @@ export default function BusinessOwnersPage({ embedded = false }) {
                 className: 'nowrap data-cell',
                 render: (row) => {
                   const { tenant, plan } = row
-                  return <Badge tone="emerald">{plan?.name || tenant?.plan || 'Growth'}</Badge>
+                  return <PlanBadge name={plan?.name || tenant?.plan || 'Growth'} />
                 },
               },
               {

@@ -40,6 +40,15 @@ export function getTrialStatus(tenant) {
   }
 }
 
+/** Label and badge colour of an account's status. */
+export function getAccountStatus(tenant, trial) {
+  if (trial.isExpired) return { tone: 'amber', label: 'Expired Trial' }
+  if (tenant.status === 'trial') return { tone: 'sky', label: 'Trial' }
+  if (tenant.status === 'suspended') return { tone: 'rose', label: 'Suspended' }
+  if (tenant.status === 'pending') return { tone: 'amber', label: 'Pending' }
+  return { tone: 'emerald', label: 'Active' }
+}
+
 export const tenantService = {
   TRIAL_DURATION_DAYS,
   getTenantById,

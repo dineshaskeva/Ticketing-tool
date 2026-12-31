@@ -238,7 +238,8 @@ export const createUser =
       password = '',
       status = 'active',
     },
-    actor
+    actor,
+    { silent = false } = {}
   ) =>
   (dispatch, getState) => {
     if (!name?.trim() || !email?.trim()) {
@@ -296,7 +297,7 @@ export const createUser =
     }
   
     dispatch(patchUsers((state) => ({ users: [newUser, ...state.users] })))
-    dispatch(addToast({
+    if (!silent) dispatch(addToast({
       title: 'User created',
       message: `${newUser.name} added as ${canonicalRole.replace('_', ' ')}.`,
       type: 'success',

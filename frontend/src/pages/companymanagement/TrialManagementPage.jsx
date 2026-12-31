@@ -70,7 +70,7 @@ export default function TrialManagementPage() {
     <div className="stack-lg">
       <div>
         <div className="text-small text-muted mb-1">
-          Super Admin <span className="text-pale dot-separator">/</span> Billing &amp; Subscriptions{' '}
+          Super Admin <span className="text-pale dot-separator">/</span> Plans &amp; Billing{' '}
           <span className="text-pale dot-separator">/</span>{' '}
           <span className="medium text-title">Trial Management</span>
         </div>
