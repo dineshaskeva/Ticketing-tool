@@ -1,8 +1,14 @@
 import {
+  CANNED_REPLY_CATEGORIES,
+  CLASSIFICATION_OPTIONS,
+  COUNTRY_CODES,
+  MY_TICKETS_FILTER_TABS,
+  PRIORITY_DROPDOWN_OPTIONS,
   SEED_ACTIVITY_LOG,
   SEED_APPROVALS,
   SEED_MESSAGES,
   SEED_TICKETS,
+  WEEKDAYS,
 } from '@/data/tickets'
 
 export function getSeedTickets() {
@@ -29,4 +35,28 @@ export function getSeedActivityLog(ticketId) {
 
 export function getSeedApprovals() {
   return SEED_APPROVALS
+}
+
+export function getWeekdays() {
+  return WEEKDAYS
+}
+
+export function getCannedReplyCategories() {
+  return CANNED_REPLY_CATEGORIES
+}
+
+export function getMyTicketsFilterTabs() {
+  return MY_TICKETS_FILTER_TABS
+}
+
+export function getPriorityDropdownOptions() {
+  return PRIORITY_DROPDOWN_OPTIONS
+}
+
+export function getClassificationOptions() {
+  return CLASSIFICATION_OPTIONS
+}
+
+export function getCountryCodes() {
+  return COUNTRY_CODES
 }

@@ -319,3 +319,34 @@ export const SEED_ACTIVITY_LOG = [
 ]
 
 export const SEED_APPROVALS = []
+
+export const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
+
+export const CANNED_REPLY_CATEGORIES = ['General', 'Bug', 'Query', 'Feature Request', 'Resolved']
+
+export const MY_TICKETS_FILTER_TABS = [
+  { key: 'all', label: 'All' },
+  { key: 'resolved', label: 'Review' },
+  { key: 'closed', label: 'Complete' },
+]
+
+export const PRIORITY_DROPDOWN_OPTIONS = [
+  { value: 'high', label: 'High' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'low', label: 'Low' },
+  { value: 'critical', label: 'Critical' },
+]
+
+export const CLASSIFICATION_OPTIONS = [
+  { value: 'Questions', label: 'Questions' },
+  { value: 'Problem', label: 'Problem' },
+  { value: 'Feature', label: 'Feature' },
+  { value: 'Others', label: 'Others' },
+]
+
+export const COUNTRY_CODES = [
+  { value: '+91', label: '+91 India' },
+  { value: '+1', label: '+1 US / CA' },
+  { value: '+44', label: '+44 UK' },
+  { value: '+971', label: '+971 UAE' },
+]

@@ -1,5 +1,5 @@
 import { CheckCircle2, Clock, Download, Printer } from 'lucide-react'
-import { Button, Dropdown, Modal } from '@/components/ui'
+import { Button, Dropdown, Modal } from '@/components/elements'
 import { formatINR } from '@/utils/helpers/formatters'
 
 export function TaxInvoiceModal({ open, onClose, invoice, tenant = null }) {
@@ -74,7 +74,7 @@ export function TaxInvoiceModal({ open, onClose, invoice, tenant = null }) {
       title={`Tax Invoice — ${invoiceNo}`}
       size="lg"
       footer={
-        <div className="tax-invoice-modal-close-actions">
+        <div className="row justify-end full-width gap-2-5">
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
@@ -96,48 +96,48 @@ export function TaxInvoiceModal({ open, onClose, invoice, tenant = null }) {
         </div>
       }
     >
-      <div className="tax-invoice-modal-ask-eva-ticketing-card">
+      <div className="stack-xl rounded-4-border p-6 bg-surface">
         {/* Top Brand & Invoice Meta */}
-        <div className="tax-invoice-modal-ask-eva-ticketing-column">
+        <div className="stack-column-gap-4 between border-bottom-light tax-invoice-modal-ask-eva-ticketing-column">
           <div>
-            <h2 className="tax-invoice-modal-ask-eva-ticketing-heading">
+            <h2 className="text-primary bold tracking-0-025em tax-invoice-modal-ask-eva-ticketing-heading">
               AskEva Ticketing Cloud
             </h2>
-            <p className="tax-invoice-modal-saa-subscription-billing-text">
+            <p className="text-small text-muted mt-1">
               SaaS Subscription Billing · billing@askeva.app
             </p>
           </div>
-          <div className="tax-invoice-modal-tax-invoice-stack">
-            <span className="tax-invoice-modal-tax-invoice-label">
+          <div className="stack-tight tax-invoice-modal-tax-invoice-stack">
+            <span className="text-11px text-bold-primary-dark caps inline-flex bg-primary-50 tax-invoice-modal-tax-invoice-label">
               TAX INVOICE
             </span>
-            <div className="tax-invoice-modal-invoice-text">{invoiceNo}</div>
-            <div className="text-small-muted">Issued: {issuedDate}</div>
+            <div className="text-body mono-bold text-strong-2">{invoiceNo}</div>
+            <div className="text-small text-muted">Issued: {issuedDate}</div>
           </div>
         </div>
 
         {/* Billed To & Status */}
-        <div className="tax-invoice-modal-billed-column">
-          <div className="detail-list">
-            <div className="tax-invoice-modal-billed-text">
+        <div className="stack-column-gap-4 between tax-invoice-modal-billed-column">
+          <div className="stack-tight text-small text-secondary">
+            <div className="text-tiny-faint bold caps">
               BILLED TO
             </div>
-            <div className="card-title">{businessName}</div>
+            <div className="text-body bold text-strong-2">{businessName}</div>
             <div>{ownerEmail}</div>
             {address && address !== '—' && <div className="tax-invoice-modal-address-block">{address}</div>}
             <div className="text-muted">GSTIN: {gstin}</div>
           </div>
 
-          <div className="tax-invoice-modal-status-stack">
-            <div className="tax-invoice-modal-billed-text">
+          <div className="field-stack tax-invoice-modal-status-stack">
+            <div className="text-tiny-faint bold caps">
               STATUS
             </div>
             {isPaid ? (
-              <span className="tax-invoice-modal-paid-label">
+              <span className="inline-row text-small rounded-full text-semibold text-success-700 tax-invoice-modal-paid-label">
                 <CheckCircle2 className="icon-sm" /> Paid
               </span>
             ) : (
-              <span className="tax-invoice-modal-status-label">
+              <span className="inline-row text-small rounded-full text-semibold gap-1-warning-700 tax-invoice-modal-status-label">
                 <Clock className="icon-sm" /> {invoice.status || 'Pending'}
               </span>
             )}
@@ -145,33 +145,33 @@ export function TaxInvoiceModal({ open, onClose, invoice, tenant = null }) {
         </div>
 
         {/* Line Items Table */}
-        <div className="framed-box">
-          <table className="data-table-small">
+        <div className="rounded-3-border overflow-hidden">
+          <table className="text-small data-table">
             <thead>
               <tr className="tax-invoice-modal-description-table-row askeva-table-head">
                 <th className="data-cell-compact">Description</th>
                 <th className="data-cell-compact">Cycle</th>
-                <th className="tax-invoice-modal-amount-table-heading">Amount</th>
+                <th className="text-right data-cell-compact">Amount</th>
               </tr>
             </thead>
             <tbody>
               <tr className="text-title">
-                <td className="tax-invoice-modal-description-table-cell">{description}</td>
+                <td className="medium data-cell">{description}</td>
                 <td className="data-cell">{cycle}</td>
-                <td className="tax-invoice-modal-table-cell">{formatINR(amount)}</td>
+                <td className="text-right text-semibold data-cell">{formatINR(amount)}</td>
               </tr>
             </tbody>
           </table>
         </div>
 
         {/* Totals */}
-        <div className="align-end">
-          <div className="tax-invoice-modal-subtotal-stack">
-            <div className="tax-invoice-modal-subtotal-bar">
+        <div className="justify-end flex">
+          <div className="stack-xs text-small full-width tax-invoice-modal-subtotal-stack">
+            <div className="row text-muted between border-bottom-light pb-2">
               <span>Subtotal</span>
-              <span className="text-medium-weight-title">{formatINR(amount)}</span>
+              <span className="medium text-title">{formatINR(amount)}</span>
             </div>
-            <div className="tax-invoice-modal-total-bar">
+            <div className="row text-large between bold pad-top">
               <span className="text-strong">Total</span>
               <span className="text-primary">{formatINR(amount)}</span>
             </div>

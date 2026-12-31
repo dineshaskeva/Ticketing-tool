@@ -1,5 +1,3 @@
-import { createJSONStorage } from 'zustand/middleware'
-
 const memoryFallback = new Map()
 
 export const STORAGE_KEYS = {
@@ -71,44 +69,9 @@ export function safeRemove(key, kind = 'local') {
   }
 }
 
-/**
- * Zustand-compatible JSON storage with corruption recovery.
- */
-export function getSafeZustandStorage(kind = 'local') {
-  return createJSONStorage(() => {
-    const backing = getBackingStorage(kind)
-    return {
-      getItem: (name) => {
-        try {
-          const raw = backing.getItem(name)
-          if (!raw) return null
-          JSON.parse(raw)
-          return raw
-        } catch {
-          try {
-            backing.removeItem(name)
-          } catch {
-            // ignore
-          }
-          return null
-        }
-      },
-      setItem: (name, value) => {
-        try {
-          backing.setItem(name, value)
-        } catch {
-          // ignore quota errors
-        }
-      },
-      removeItem: (name) => {
-        try {
-          backing.removeItem(name)
-        } catch {
-          // ignore
-        }
-      },
-    }
-  })
+/** Generate a collision-free ID suffix across browser reloads. */
+export function nextUid(prefix, seq) {
+  return `${prefix}-${Date.now().toString(36)}-${seq}`
 }
 
 export function resetAllDemoStorage() {

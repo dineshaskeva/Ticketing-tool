@@ -1,8 +1,8 @@
 import { BrowserRouter } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
-import { ToastContainer } from '@/components/ui'
-import { AppRoutes } from '@/routes/AppRoutes'
+import { ToastContainer } from '@/components/elements'
+import { TicketingRouter } from '@/routes/TicketingRouter'
 
 export default function App() {
   return (
@@ -10,7 +10,7 @@ export default function App() {
       <ErrorBoundary>
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <ToastContainer />
-          <AppRoutes />
+          <TicketingRouter />
         </BrowserRouter>
       </ErrorBoundary>
     </MotionConfig>

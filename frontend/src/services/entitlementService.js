@@ -1,11 +1,13 @@
 import { getTrialStatus } from '@/services/tenantService'
-import { DEFAULT_TICKETING_MODULES, usePlatformStore } from '@/store/platformStore'
+import { getDefaultTicketingModules } from '@/utils/entities/platformUtils'
+
+const DEFAULT_TICKETING_MODULES = getDefaultTicketingModules()
 
 /**
  * Centralized Feature Entitlement & Quota Enforcement Service.
- * Single source of truth: platformStore.plans + platformStore.tenants.
+ * Single source of truth: the `platform` slice (plans + tenants), passed in as the first argument.
  */
-export function getTenantEntitlements(companyId) {
+export function getTenantEntitlements(platform, companyId) {
   if (!companyId || companyId === 'platform' || companyId === 'internal') {
     return {
       isActive: true,
@@ -24,7 +26,7 @@ export function getTenantEntitlements(companyId) {
     }
   }
 
-  const { tenants, plans } = usePlatformStore.getState()
+  const { tenants, plans } = platform
   const tenant = tenants.find((t) => t.id === companyId) || null
   if (!tenant) {
     return {
@@ -82,15 +84,15 @@ export function getTenantEntitlements(companyId) {
   }
 }
 
-export function hasFeatureEntitlement(companyId, moduleName) {
+export function hasFeatureEntitlement(platform, companyId, moduleName) {
   if (!moduleName) return true
-  const ent = getTenantEntitlements(companyId)
+  const ent = getTenantEntitlements(platform, companyId)
   if (!ent.isActive) return false
   return ent.enabledModules.includes(moduleName)
 }
 
-export function checkQuota(companyId, resourceType, currentCount) {
-  const ent = getTenantEntitlements(companyId)
+export function checkQuota(platform, companyId, resourceType, currentCount) {
+  const ent = getTenantEntitlements(platform, companyId)
   if (ent.isSuspended) {
     return { allowed: false, reason: 'Organization account is suspended.' }
   }

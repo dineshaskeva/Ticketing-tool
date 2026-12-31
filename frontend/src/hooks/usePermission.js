@@ -1,15 +1,14 @@
 import { useCallback } from 'react'
 import { can } from '@/utils/domain/permissions'
-import { useAuthStore } from '@/store/authStore'
-import { usePermissionStore } from '@/store/permissionStore'
+import { useSelector } from 'react-redux'
 
 /**
  * Evaluate permissions for the currently authenticated user, reacting live
  * to Superadmin Access Control overrides.
  */
 export function usePermission() {
-  const currentUser = useAuthStore((s) => s.currentUser)
-  const companyPermissions = usePermissionStore((s) => s.companyPermissions)
+  const currentUser = useSelector((s) => s.auth.currentUser)
+  const companyPermissions = useSelector((s) => s.permissions.companyPermissions)
 
   const check = useCallback(
     (permission) => {

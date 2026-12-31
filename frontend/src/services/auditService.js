@@ -1,11 +1,11 @@
-import { useTicketStore } from '@/store/ticketStore'
-import { usePlatformStore } from '@/store/platformStore'
+import { addAuditLog } from '@/redux/slices/platformSlice'
+import { addAuditEntry } from '@/redux/slices/ticketsSlice'
 
 /**
- * Centralized audit logging service (writes tenant activity logs & platform audit logs).
+ * Centralized audit logging thunk (writes tenant activity logs & platform audit logs).
  * Designed to be swapped with an API call in backend integration stage.
  */
-export function logAuditEvent({
+export const logAuditEvent = ({
   companyId = 'platform',
   actorId,
   actorName,
@@ -13,23 +13,23 @@ export function logAuditEvent({
   action,
   detail = '',
   ticketId = null,
-}) {
+}) => (dispatch) => {
   if (companyId === 'platform') {
-    usePlatformStore.getState().addAuditLog?.({
+    dispatch(addAuditLog({
       actor: actorName || 'System',
       role: actorRole || 'SUPER_ADMIN',
       action,
       detail,
-    })
+    }))
   } else {
-    useTicketStore.getState().addAuditEntry?.({
+    dispatch(addAuditEntry({
       companyId,
       actorId: actorId || 'system',
       actorName: actorName || 'System',
       action,
       detail,
       ticketId,
-    })
+    }))
   }
 }
 

@@ -1,13 +1,11 @@
-import { usePlatformStore } from '@/store/platformStore'
-
 export const TRIAL_DURATION_DAYS = 14
 
 /**
  * Retrieve the tenant record for a given company/tenant ID.
  */
-export function getTenantById(tenantId) {
+export function getTenantById(platform, tenantId) {
   if (!tenantId || tenantId === 'platform') return null
-  return usePlatformStore.getState().tenants.find((t) => t.id === tenantId) || null
+  return platform.tenants.find((t) => t.id === tenantId) || null
 }
 
 /**

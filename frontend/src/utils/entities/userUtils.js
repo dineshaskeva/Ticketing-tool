@@ -1,4 +1,12 @@
-import { SEED_ACCOUNTS, SEED_DEVELOPERS, SEED_USERS } from '@/data/users'
+import {
+  DEFAULT_ROLE_MATRIX,
+  MATRIX_ROLES,
+  ROLE_CAPABILITIES,
+  SEED_ACCOUNTS,
+  SEED_DEVELOPERS,
+  SEED_USERS,
+  TEAM_DEPARTMENTS,
+} from '@/data/users'
 
 export function getSeedUsers() {
   return SEED_USERS
@@ -18,4 +26,20 @@ export function getSeedAccounts() {
 
 export function getSeedDevelopers() {
   return SEED_DEVELOPERS
+}
+
+export function getTeamDepartments() {
+  return TEAM_DEPARTMENTS
+}
+
+export function getRoleCapabilities() {
+  return ROLE_CAPABILITIES
+}
+
+export function getMatrixRoles() {
+  return MATRIX_ROLES
+}
+
+export function getDefaultRoleMatrix() {
+  return DEFAULT_ROLE_MATRIX
 }

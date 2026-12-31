@@ -1,13 +1,14 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeftRight } from 'lucide-react'
 import { DEMO_PERSONAS, normalizeRole } from '@/utils/domain/permissions'
-import { useAuthStore } from '@/store/authStore'
+import { useDispatch, useSelector } from 'react-redux'
+import { switchRole } from '@/redux/slices/authSlice'
 import { cn } from '@/utils/helpers/cn'
 
 export function RoleSwitcher({ compact = false, theme = 'light', className = '' }) {
+  const dispatch = useDispatch()
   const navigate = useNavigate()
-  const currentUser = useAuthStore((s) => s.currentUser)
-  const switchRole = useAuthStore((s) => s.switchRole)
+  const currentUser = useSelector((s) => s.auth.currentUser)
 
   if (!currentUser) return null
 
@@ -19,8 +20,8 @@ export function RoleSwitcher({ compact = false, theme = 'light', className = '' 
       {!compact && (
         <div
           className={cn(
-            'role-switcher-demo-role-switch-row',
-            isSidebar ? 'role-switcher-demo-role-switch-row-sidebar' : 'text-faint'
+            'row text-11px gap-1-5 medium caps role-switcher-demo-role-switch-row',
+            isSidebar ? 'text-success-200-80' : 'text-faint'
           )}
         >
           <ArrowLeftRight className="icon-xs" />
@@ -32,14 +33,14 @@ export function RoleSwitcher({ compact = false, theme = 'light', className = '' 
         value={canonicalRole}
         onChange={(e) => {
           const val = e.target.value
-          switchRole(val, navigate)
+          dispatch(switchRole(val, navigate))
         }}
         className={cn(
-          'role-switcher-switch-demo-role-select',
+          'text-small medium full-width clickable focus-no-outline role-switcher-switch-demo-role-select',
           isSidebar
-            ? 'role-switcher-switch-demo-role-select-sidebar'
-            : 'role-switcher-switch-demo-role-select-not-sidebar',
-          compact ? 'role-switcher-switch-demo-role-select-compact' : 'role-switcher-switch-demo-role-select-not-compact'
+            ? 'hover-bg-white-15 on-primary bg-white-10 role-switcher-switch-demo-role-select-sidebar'
+            : 'border-border bg-surface-body role-switcher-switch-demo-role-select-not-sidebar',
+          compact ? 'pl-2-pr-2 role-switcher-switch-demo-role-select-compact' : 'role-switcher-switch-demo-role-select-not-compact'
         )}
       >
         {DEMO_PERSONAS.map((persona) => (

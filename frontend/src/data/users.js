@@ -881,3 +881,77 @@ export const SEED_ACCOUNTS = [
 ]
 
 export const SEED_DEVELOPERS = []
+
+export const TEAM_DEPARTMENTS = ['Support', 'Technical', 'Billing', 'Escalations', 'Onboarding']
+
+export const ROLE_CAPABILITIES = [
+  { key: 'tickets.manage', label: 'View, create, assign & manage support tickets' },
+  { key: 'tickets.escalate', label: 'Approve & process L1 / L2 escalation requests' },
+  { key: 'team.manage', label: 'Manage team members, tiers & availability' },
+  { key: 'customers.manage', label: 'View customer directory & edit customer profiles' },
+  { key: 'notes.internal', label: 'View & author internal team notes (@mentions)' },
+  { key: 'settings.manage', label: 'Configure ticket settings, SLA & business policies' },
+  { key: 'subscription.manage', label: 'Manage subscription plan & payment proofs' },
+  { key: 'reports.view', label: 'View activity history, reports & SLA analytics' },
+]
+
+export const MATRIX_ROLES = [
+  { key: 'BUSINESS_OWNER', label: 'Business Owner', locked: true },
+  { key: 'MANAGER', label: 'Manager', locked: false },
+  { key: 'L1_AGENT', label: 'L1 Agent', locked: false },
+  { key: 'L2_AGENT', label: 'L2 Agent', locked: false },
+  { key: 'CUSTOMER', label: 'Customer', locked: false },
+]
+
+export const DEFAULT_ROLE_MATRIX = {
+  BUSINESS_OWNER: {
+    'tickets.manage': true,
+    'tickets.escalate': true,
+    'team.manage': true,
+    'customers.manage': true,
+    'notes.internal': true,
+    'settings.manage': true,
+    'subscription.manage': true,
+    'reports.view': true,
+  },
+  MANAGER: {
+    'tickets.manage': true,
+    'tickets.escalate': true,
+    'team.manage': true,
+    'customers.manage': true,
+    'notes.internal': true,
+    'settings.manage': true,
+    'subscription.manage': false,
+    'reports.view': true,
+  },
+  L1_AGENT: {
+    'tickets.manage': true,
+    'tickets.escalate': false,
+    'team.manage': false,
+    'customers.manage': true,
+    'notes.internal': true,
+    'settings.manage': false,
+    'subscription.manage': false,
+    'reports.view': false,
+  },
+  L2_AGENT: {
+    'tickets.manage': true,
+    'tickets.escalate': false,
+    'team.manage': false,
+    'customers.manage': false,
+    'notes.internal': true,
+    'settings.manage': false,
+    'subscription.manage': false,
+    'reports.view': false,
+  },
+  CUSTOMER: {
+    'tickets.manage': true,
+    'tickets.escalate': false,
+    'team.manage': false,
+    'customers.manage': false,
+    'notes.internal': false,
+    'settings.manage': false,
+    'subscription.manage': false,
+    'reports.view': false,
+  },
+}

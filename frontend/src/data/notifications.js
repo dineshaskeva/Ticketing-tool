@@ -101,3 +101,13 @@ export const SEED_NOTIFICATIONS = [
     createdAt: hoursAgoIso(18),
   },
 ]
+
+export const NOTIFICATION_CATEGORIES = ['all', 'Ticket Updates', 'SLA Alerts', 'Subscription', 'Payments', 'System Updates']
+
+export const DEFAULT_NOTIFICATION_PREFS = {
+  'Ticket Updates': { inApp: true, email: true, whatsapp: false },
+  'SLA Alerts': { inApp: true, email: true, whatsapp: true },
+  Subscription: { inApp: true, email: true, whatsapp: false },
+  Payments: { inApp: true, email: true, whatsapp: false },
+  'System Updates': { inApp: true, email: false, whatsapp: false },
+}

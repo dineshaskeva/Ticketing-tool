@@ -9,6 +9,40 @@ import { getSeedCompanyPermissions } from '@/utils/entities/permissionUtils'
 import { getSeedKbArticles } from '@/utils/entities/settingsUtils'
 import { getSeedAccounts, getSeedUsers } from '@/utils/entities/userUtils'
 
+import { normalizeRole } from '@/utils/domain/permissions'
+import { storageService, STORAGE_KEYS } from '@/utils/storage/storageService'
+import {
+  getSeedInternalAudit,
+  getSeedInternalCustomers,
+  getSeedInternalFollowups,
+  getSeedInternalNotifications,
+  getSeedInternalProducts,
+} from '@/utils/entities/internalSupportUtils'
+import {
+  getDefaultIntegrations,
+  getDefaultPlatformSettings,
+  getSeedDepartments,
+  getSeedInvoices,
+  getSeedModuleUsage,
+  getSeedMrrSeries,
+  getSeedPaymentVerifications,
+  getSeedPlans,
+  getSeedPlatformAudit,
+  getSeedPlatformLeads,
+  getSeedSubscriptionRequests,
+  getSeedSupportEmployees,
+  getSeedTenants,
+  getSeedTrialFeedback,
+} from '@/utils/entities/platformUtils'
+import { patchUsers } from '@/redux/slices/usersSlice'
+import { patchPlatform } from '@/redux/slices/platformSlice'
+import { patchTickets } from '@/redux/slices/ticketsSlice'
+import { notificationsPatched } from '@/redux/slices/notificationsSlice'
+import { patchFinance } from '@/redux/slices/financeSlice'
+import { patchInternalSupport } from '@/redux/slices/internalSupportSlice'
+import { permissionsPatched } from '@/redux/slices/permissionsSlice'
+import { addToast } from '@/redux/slices/toastsSlice'
+
 const SEED_ACCOUNTS = getSeedAccounts()
 const SEED_COMPANIES = getSeedCompanies()
 const SEED_COMPANY_FINANCE = getSeedCompanyFinance()
@@ -18,39 +52,25 @@ const SEED_LEADS = getSeedLeads()
 const SEED_NOTIFICATIONS = getSeedNotifications()
 const SEED_PLATFORM_FINANCE = getSeedPlatformFinance()
 const SEED_USERS = getSeedUsers()
-import { normalizeRole } from '@/utils/domain/permissions'
-import { storageService, STORAGE_KEYS } from '@/utils/storage/storageService'
-import { useFinanceStore } from '@/store/financeStore'
-import {
-  SEED_INTERNAL_AUDIT,
-  SEED_INTERNAL_CUSTOMERS,
-  SEED_INTERNAL_FOLLOWUPS,
-  SEED_INTERNAL_NOTIFICATIONS,
-  SEED_INTERNAL_PRODUCTS,
-  useInternalSupportStore,
-} from '@/store/internalSupportStore'
-import { useNotificationStore } from '@/store/notificationStore'
-import { usePermissionStore } from '@/store/permissionStore'
-import {
-  DEFAULT_INTEGRATIONS,
-  DEFAULT_PLATFORM_SETTINGS,
-  SEED_DEPARTMENTS,
-  SEED_INVOICES,
-  SEED_MODULE_USAGE,
-  SEED_MRR_SERIES,
-  SEED_PAYMENT_VERIFICATIONS,
-  SEED_PLANS,
-  SEED_PLATFORM_AUDIT,
-  SEED_PLATFORM_LEADS,
-  SEED_SUBSCRIPTION_REQUESTS,
-  SEED_SUPPORT_EMPLOYEES,
-  SEED_TENANTS,
-  SEED_TRIAL_FEEDBACK,
-  usePlatformStore,
-} from '@/store/platformStore'
-import { useTicketStore } from '@/store/ticketStore'
-import { useToastStore } from '@/store/toastStore'
-import { useUserStore } from '@/store/userStore'
+const SEED_INTERNAL_AUDIT = getSeedInternalAudit()
+const SEED_INTERNAL_CUSTOMERS = getSeedInternalCustomers()
+const SEED_INTERNAL_FOLLOWUPS = getSeedInternalFollowups()
+const SEED_INTERNAL_NOTIFICATIONS = getSeedInternalNotifications()
+const SEED_INTERNAL_PRODUCTS = getSeedInternalProducts()
+const DEFAULT_INTEGRATIONS = getDefaultIntegrations()
+const DEFAULT_PLATFORM_SETTINGS = getDefaultPlatformSettings()
+const SEED_DEPARTMENTS = getSeedDepartments()
+const SEED_INVOICES = getSeedInvoices()
+const SEED_MODULE_USAGE = getSeedModuleUsage()
+const SEED_MRR_SERIES = getSeedMrrSeries()
+const SEED_PAYMENT_VERIFICATIONS = getSeedPaymentVerifications()
+const SEED_PLANS = getSeedPlans()
+const SEED_PLATFORM_AUDIT = getSeedPlatformAudit()
+const SEED_PLATFORM_LEADS = getSeedPlatformLeads()
+const SEED_SUBSCRIPTION_REQUESTS = getSeedSubscriptionRequests()
+const SEED_SUPPORT_EMPLOYEES = getSeedSupportEmployees()
+const SEED_TENANTS = getSeedTenants()
+const SEED_TRIAL_FEEDBACK = getSeedTrialFeedback()
 
 function mergeById(existing = [], seeds = []) {
   const list = Array.isArray(existing) ? existing : []
@@ -74,17 +94,17 @@ function mergeUsers(existing = [], seeds = []) {
  * Preserves Super Admin login access, subscription plans & entitlements, platform settings,
  * permissions, and application defaults.
  */
-export function cleanDemoBusinessData() {
+export const cleanDemoBusinessData = () => (dispatch) => {
   // 1. User & Company store: keep only SUPER_ADMIN account(s)
-  useUserStore.setState((state) => ({
+  dispatch(patchUsers((state) => ({
     companies: [],
     users: (state.users || []).filter((u) => normalizeRole(u.role, u.tier) === 'SUPER_ADMIN'),
     accounts: [],
     kbArticles: [],
-  }))
+  })))
 
   // 2. Platform store: preserve plans, settings, and industry catalog; clear demo business records
-  usePlatformStore.setState({
+  dispatch(patchPlatform({
     tenants: [],
     invoices: [],
     leads: [],
@@ -96,24 +116,24 @@ export function cleanDemoBusinessData() {
     auditLogs: [],
     moduleUsage: {},
     mrrSeries: [],
-  })
+  }))
 
   // 3. Ticket store: preserve cannedReplies & counters; clear demo tickets, messages, audit & approvals
-  useTicketStore.setState({
+  dispatch(patchTickets({
     tickets: [],
     messages: [],
     activityLog: [],
     approvals: [],
     activeViewers: {},
-  })
+  }))
 
   // 4. Notification store: clear demo notifications
-  useNotificationStore.setState({
+  dispatch(notificationsPatched({
     notifications: [],
-  })
+  }))
 
   // 5. Finance & settings store: preserve businessHours, holidays, companyTicketSettings, macros
-  useFinanceStore.setState({
+  dispatch(patchFinance({
     leads: [],
     companyFinance: {},
     platformFinance: {
@@ -121,24 +141,24 @@ export function cleanDemoBusinessData() {
       invoices: [],
       payoutAccounts: [],
     },
-  })
+  }))
 
   // 6. Internal Support store: preserve products catalog; clear demo enquiries, customers & follow-ups
-  useInternalSupportStore.setState({
+  dispatch(patchInternalSupport({
     customers: [],
     tickets: [],
     messages: [],
     escalations: [],
     notifications: [],
     auditEvents: [],
-  })
+  }))
 
-  useToastStore.getState().addToast({
+  dispatch(addToast({
     title: 'Demo business data cleared',
     message:
       'Ready for fresh testing. Super Admin login, subscription plans, and platform settings were preserved.',
     type: 'success',
-  })
+  }))
 
   return { ok: true }
 }
@@ -150,42 +170,42 @@ export function cleanDemoBusinessData() {
  * - Never inserts demo tickets, ticket messages, ticket activity logs, or escalations
  * - Never overwrites or clears existing tickets
  */
-export function seedAllDemoData() {
+export const seedAllDemoData = () => (dispatch, getState) => {
   console.group('[ASKEVA Seed] seedAllDemoData() started')
   try {
     const before = {
-      tenants: usePlatformStore.getState().tenants.length,
-      users: useUserStore.getState().users.length,
-      companies: useUserStore.getState().companies.length,
-      tickets: useTicketStore.getState().tickets.length,
-      notifications: useNotificationStore.getState().notifications.length,
-      internalCustomers: useInternalSupportStore.getState().customers.length,
+      tenants: getState().platform.tenants.length,
+      users: getState().users.users.length,
+      companies: getState().users.companies.length,
+      tickets: getState().tickets.tickets.length,
+      notifications: getState().notifications.notifications.length,
+      internalCustomers: getState().internalSupport.customers.length,
     }
     console.log('[ASKEVA Seed] Before store counts:', before)
 
-    useUserStore.setState((s) => ({
+    dispatch(patchUsers((s) => ({
       companies: mergeById(s.companies, SEED_COMPANIES),
       users: mergeUsers(s.users, SEED_USERS),
       accounts: mergeById(s.accounts, SEED_ACCOUNTS),
       kbArticles: mergeById(s.kbArticles, SEED_KB_ARTICLES),
-    }))
-    console.log('[ASKEVA Seed] Populated useUserStore:', {
-      companies: useUserStore.getState().companies.length,
-      users: useUserStore.getState().users.length,
-      accounts: useUserStore.getState().accounts.length,
+    })))
+    console.log('[ASKEVA Seed] Populated users:', {
+      companies: getState().users.companies.length,
+      users: getState().users.users.length,
+      accounts: getState().users.accounts.length,
     })
 
-    usePermissionStore.setState((s) => ({
+    dispatch(permissionsPatched({
       companyPermissions: {
         ...SEED_COMPANY_PERMISSIONS,
-        ...(s.companyPermissions || {}),
+        ...(getState().permissions.companyPermissions || {}),
       },
     }))
-    console.log('[ASKEVA Seed] Populated usePermissionStore:', {
-      companyPermissions: Object.keys(usePermissionStore.getState().companyPermissions || {}).length,
+    console.log('[ASKEVA Seed] Populated permissions:', {
+      companyPermissions: Object.keys(getState().permissions.companyPermissions || {}).length,
     })
 
-    usePlatformStore.setState((s) => ({
+    dispatch(patchPlatform((s) => ({
       plans: mergeById(
         s.plans,
         SEED_PLANS.map((p) => ({ status: 'active', ...p }))
@@ -209,25 +229,25 @@ export function seedAllDemoData() {
         ...SEED_MODULE_USAGE,
         ...(s.moduleUsage || {}),
       },
-    }))
-    console.log('[ASKEVA Seed] Populated usePlatformStore:', {
-      tenants: usePlatformStore.getState().tenants.length,
-      plans: usePlatformStore.getState().plans.length,
-      invoices: usePlatformStore.getState().invoices.length,
-      leads: usePlatformStore.getState().leads.length,
-      subscriptionRequests: usePlatformStore.getState().subscriptionRequests.length,
-      paymentVerifications: usePlatformStore.getState().paymentVerifications.length,
-      supportTickets: usePlatformStore.getState().supportTickets.length,
+    })))
+    console.log('[ASKEVA Seed] Populated platform:', {
+      tenants: getState().platform.tenants.length,
+      plans: getState().platform.plans.length,
+      invoices: getState().platform.invoices.length,
+      leads: getState().platform.leads.length,
+      subscriptionRequests: getState().platform.subscriptionRequests.length,
+      paymentVerifications: getState().platform.paymentVerifications.length,
+      supportTickets: getState().platform.supportTickets.length,
     })
 
-    useNotificationStore.setState((s) => ({
-      notifications: mergeById(s.notifications, SEED_NOTIFICATIONS),
+    dispatch(notificationsPatched({
+      notifications: mergeById(getState().notifications.notifications, SEED_NOTIFICATIONS),
     }))
-    console.log('[ASKEVA Seed] Populated useNotificationStore:', {
-      notifications: useNotificationStore.getState().notifications.length,
+    console.log('[ASKEVA Seed] Populated notifications:', {
+      notifications: getState().notifications.notifications.length,
     })
 
-    useFinanceStore.setState((s) => {
+    dispatch(patchFinance((s) => {
       const mergedCompanyFinance = { ...(s.companyFinance || {}) }
       Object.entries(SEED_COMPANY_FINANCE).forEach(([cid, seedData]) => {
         if (!mergedCompanyFinance[cid]) {
@@ -242,13 +262,13 @@ export function seedAllDemoData() {
         companyFinance: mergedCompanyFinance,
         leads: mergeById(s.leads, SEED_LEADS),
       }
-    })
-    console.log('[ASKEVA Seed] Populated useFinanceStore:', {
-      companyFinanceKeys: Object.keys(useFinanceStore.getState().companyFinance || {}).length,
-      leads: useFinanceStore.getState().leads.length,
+    }))
+    console.log('[ASKEVA Seed] Populated finance:', {
+      companyFinanceKeys: Object.keys(getState().finance.companyFinance || {}).length,
+      leads: getState().finance.leads.length,
     })
 
-    useInternalSupportStore.setState((s) => ({
+    dispatch(patchInternalSupport((s) => ({
       products: mergeById(s.products, SEED_INTERNAL_PRODUCTS),
       customers: mergeById(s.customers, SEED_INTERNAL_CUSTOMERS),
       // Never insert demo internal support tickets/messages/escalations
@@ -258,12 +278,12 @@ export function seedAllDemoData() {
       notifications: mergeById(s.notifications, SEED_INTERNAL_NOTIFICATIONS),
       auditEvents: mergeById(s.auditEvents, SEED_INTERNAL_AUDIT),
       followUps: mergeById(s.followUps, SEED_INTERNAL_FOLLOWUPS),
-    }))
-    console.log('[ASKEVA Seed] Populated useInternalSupportStore:', {
-      products: useInternalSupportStore.getState().products.length,
-      customers: useInternalSupportStore.getState().customers.length,
-      followUps: useInternalSupportStore.getState().followUps.length,
-      tickets: useInternalSupportStore.getState().tickets.length,
+    })))
+    console.log('[ASKEVA Seed] Populated internalSupport:', {
+      products: getState().internalSupport.products.length,
+      customers: getState().internalSupport.customers.length,
+      followUps: getState().internalSupport.followUps.length,
+      tickets: getState().internalSupport.tickets.length,
     })
 
     const persistedVerification = {
@@ -278,34 +298,34 @@ export function seedAllDemoData() {
     console.log('[ASKEVA Seed] Verified localStorage read-back counts:', persistedVerification)
     console.groupEnd()
 
-    useToastStore.getState().addToast({
+    dispatch(addToast({
       title: 'Non-ticket demo data loaded',
       message: `Verified in localStorage: ${persistedVerification.tenants} tenants, ${persistedVerification.users} users, ${persistedVerification.internalCustomers} internal customers (0 demo tickets).`,
       type: 'success',
-    })
+    }))
 
     return {
       ok: true,
       before,
       persistedVerification,
       counts: {
-        tenants: usePlatformStore.getState().tenants.length,
-        users: useUserStore.getState().users.length,
-        tickets: useTicketStore.getState().tickets.length,
-        notifications: useNotificationStore.getState().notifications.length,
-        internalCustomers: useInternalSupportStore.getState().customers.length,
-        internalTickets: useInternalSupportStore.getState().tickets.length,
-        supportTickets: usePlatformStore.getState().supportTickets.length,
+        tenants: getState().platform.tenants.length,
+        users: getState().users.users.length,
+        tickets: getState().tickets.tickets.length,
+        notifications: getState().notifications.notifications.length,
+        internalCustomers: getState().internalSupport.customers.length,
+        internalTickets: getState().internalSupport.tickets.length,
+        supportTickets: getState().platform.supportTickets.length,
       },
     }
   } catch (err) {
     console.error('[ASKEVA Seed] Failed:', err)
     console.groupEnd()
-    useToastStore.getState().addToast({
+    dispatch(addToast({
       title: 'Demo seed failed',
       message: err?.message || 'Unexpected error while populating demo data.',
       type: 'error',
-    })
+    }))
     return { ok: false, error: err?.message || 'Unknown error' }
   }
 }

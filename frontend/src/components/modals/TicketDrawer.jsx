@@ -44,7 +44,7 @@ import {
   Select,
   Tabs,
   Textarea,
-} from '@/components/ui'
+} from '@/components/elements'
 import { usePermission } from '@/hooks/usePermission'
 import { normalizeRole } from '@/utils/domain/permissions'
 import { computeSlaDeadline } from '@/utils/domain/sla'
@@ -55,11 +55,26 @@ import {
   STATUS_LABELS,
   ticketService,
 } from '@/services/ticketService'
-import { useAuthStore } from '@/store/authStore'
-import { useFinanceStore } from '@/store/financeStore'
-import { useTicketStore } from '@/store/ticketStore'
-import { useToastStore } from '@/store/toastStore'
-import { useUserStore } from '@/store/userStore'
+import { useDispatch, useSelector, useStore } from 'react-redux'
+import { selectTicketSettings } from '@/redux/slices/financeSlice'
+import {
+  addMessage,
+  addTimeEntry,
+  assignTicket,
+  changePriority,
+  clearViewingTicket,
+  devComplete,
+  escalateTicket,
+  moveTicket,
+  pushToJira,
+  requestApproval,
+  requestEscalation,
+  requestPriorityChangeNote,
+  setViewingTicket,
+  simulateReviewElapsed,
+  updateTags,
+} from '@/redux/slices/ticketsSlice'
+import { addToast } from '@/redux/slices/toastsSlice'
 import { cn } from '@/utils/helpers/cn'
 import { formatDateTime, formatRelativeTime } from '@/utils/helpers/formatters'
 
@@ -71,36 +86,20 @@ const SOURCE_ICON = {
 }
 
 export function TicketDrawer({ ticketId, open, onClose }) {
+  const dispatch = useDispatch()
+  const store = useStore()
   const { can } = usePermission()
-  const currentUser = useAuthStore((s) => s.currentUser)
-  const tickets = useTicketStore((s) => s.tickets)
-  const messages = useTicketStore((s) => s.messages)
-  const activityLog = useTicketStore((s) => s.activityLog)
-  const cannedReplies = useTicketStore((s) => s.cannedReplies)
-  const activeViewers = useTicketStore((s) => s.activeViewers)
+  const currentUser = useSelector((s) => s.auth.currentUser)
+  const tickets = useSelector((s) => s.tickets.tickets)
+  const messages = useSelector((s) => s.tickets.messages)
+  const activityLog = useSelector((s) => s.tickets.activityLog)
+  const cannedReplies = useSelector((s) => s.tickets.cannedReplies)
+  const activeViewers = useSelector((s) => s.tickets.activeViewers)
 
-  const addMessage = useTicketStore((s) => s.addMessage)
-  const assignTicket = useTicketStore((s) => s.assignTicket)
-  const moveTicket = useTicketStore((s) => s.moveTicket)
-  const changePriority = useTicketStore((s) => s.changePriority)
-  const updateTags = useTicketStore((s) => s.updateTags)
-  const pushToJira = useTicketStore((s) => s.pushToJira)
-  const devComplete = useTicketStore((s) => s.devComplete)
-  const escalateTicket = useTicketStore((s) => s.escalateTicket)
-  const requestEscalation = useTicketStore((s) => s.requestEscalation)
-  const addTimeEntry = useTicketStore((s) => s.addTimeEntry)
-  const applyMacro = useTicketStore((s) => s.applyMacro)
-  const simulateReviewElapsed = useTicketStore((s) => s.simulateReviewElapsed)
-  const setViewingTicket = useTicketStore((s) => s.setViewingTicket)
-  const clearViewingTicket = useTicketStore((s) => s.clearViewingTicket)
-  const requestApproval = useTicketStore((s) => s.requestApproval)
-  const requestPriorityChangeNote = useTicketStore((s) => s.requestPriorityChangeNote)
 
-  const getTicketSettings = useFinanceStore((s) => s.getTicketSettings)
-  const users = useUserStore((s) => s.users)
-  const accounts = useUserStore((s) => s.accounts)
-  const developers = useUserStore((s) => s.developers)
-  const addToast = useToastStore((s) => s.addToast)
+  const users = useSelector((s) => s.users.users)
+  const accounts = useSelector((s) => s.users.accounts)
+  const developers = useSelector((s) => s.users.developers)
 
   const [replyMode, setReplyMode] = useState('public')
   const [replyBody, setReplyBody] = useState('')
@@ -140,14 +139,14 @@ export function TicketDrawer({ ticketId, open, onClose }) {
   // Collision detection & live timer while open
   useEffect(() => {
     if (!open || !ticketId || !currentUser?.id) return
-    setViewingTicket(ticketId, currentUser)
+    dispatch(setViewingTicket(ticketId, currentUser))
     setElapsedSec(0)
     const interval = setInterval(() => setElapsedSec((s) => s + 1), 1000)
     return () => {
       clearInterval(interval)
-      clearViewingTicket(ticketId, currentUser.id)
+      dispatch(clearViewingTicket(ticketId, currentUser.id))
     }
-  }, [open, ticketId, currentUser, setViewingTicket, clearViewingTicket])
+  }, [open, ticketId, currentUser, dispatch])
 
   const customer = useMemo(
     () => (ticket ? users.find((u) => u.id === ticket.customerId) : null),
@@ -174,8 +173,8 @@ export function TicketDrawer({ ticketId, open, onClose }) {
 
   const companyMacros = useMemo(() => {
     if (!ticket) return []
-    return getTicketSettings(ticket.companyId)?.macros || []
-  }, [ticket, getTicketSettings])
+    return selectTicketSettings(store.getState(), ticket.companyId)?.macros || []
+  }, [ticket, store])
 
   const otherViewers = useMemo(() => {
     if (!ticket) return []
@@ -271,23 +270,23 @@ export function TicketDrawer({ ticketId, open, onClose }) {
     if (!ticket) return
     navigator.clipboard?.writeText(ticket.id)
     setCopied(true)
-    addToast({ title: `Copied ${ticket.id}`, type: 'info' })
+    dispatch(addToast({ title: `Copied ${ticket.id}`, type: 'info' }))
     setTimeout(() => setCopied(false), 1600)
   }
 
   const handleSend = (e) => {
     e.preventDefault()
     if (!ticket || !replyBody.trim() || !currentUser) return
-    addMessage(ticket.id, {
+    dispatch(addMessage(ticket.id, {
       body: replyBody,
       type: replyMode,
       senderId: currentUser.id,
-    })
+    }))
     setReplyBody('')
-    addToast({
+    dispatch(addToast({
       title: replyMode === 'internal' ? 'Internal note logged' : 'Public reply sent',
       type: 'success',
-    })
+    }))
   }
 
   const handleInsertCanned = (item) => {
@@ -303,22 +302,22 @@ export function TicketDrawer({ ticketId, open, onClose }) {
     if (!clean || !ticket) return
     const existing = ticket.tags || []
     if (!existing.includes(clean)) {
-      updateTags(ticket.id, [...existing, clean])
+      dispatch(updateTags(ticket.id, [...existing, clean]))
     }
     setNewTag('')
   }
 
   const handleRemoveTag = (tag) => {
     if (!ticket) return
-    updateTags(
+    dispatch(updateTags(
       ticket.id,
       (ticket.tags || []).filter((t) => t !== tag)
-    )
+    ))
   }
 
   const handleConfirmResolve = () => {
     if (!ticket || !currentUser) return
-    const res = moveTicket(ticket.id, 'resolved', currentUser, 'Marked resolved from Ticket Drawer')
+    const res = dispatch(moveTicket(ticket.id, 'resolved', currentUser, 'Marked resolved from Ticket Drawer'))
     setResolveConfirmOpen(false)
     if (res.ok) {
       setJustResolvedId(ticket.id)
@@ -329,7 +328,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
   const handlePushJira = (e) => {
     e.preventDefault()
     if (!ticket || !currentUser) return
-    pushToJira(ticket.id, { summary: jiraSummary || ticket.title }, currentUser)
+    dispatch(pushToJira(ticket.id, { summary: jiraSummary || ticket.title }, currentUser))
     setJiraModalOpen(false)
     setJiraSummary('')
   }
@@ -337,7 +336,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
   const handleRequestPriorityChange = (e) => {
     e.preventDefault()
     if (!ticket || !currentUser || !reqPriorityReason.trim()) return
-    requestPriorityChangeNote(ticket.id, reqPriorityVal, reqPriorityReason, currentUser)
+    dispatch(requestPriorityChangeNote(ticket.id, reqPriorityVal, reqPriorityReason, currentUser))
     setReqPriorityOpen(false)
     setReqPriorityReason('')
   }
@@ -345,7 +344,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
   const handleRequestApproval = (e) => {
     e.preventDefault()
     if (!ticket || !currentUser || !approvalModule.trim() || !approvalDesc.trim()) return
-    requestApproval(
+    dispatch(requestApproval(
       ticket.id,
       {
         module: approvalModule,
@@ -355,7 +354,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
         riskLevel: approvalRisk,
       },
       currentUser
-    )
+    ))
     setReqApprovalOpen(false)
     setApprovalModule('')
     setApprovalDesc('')
@@ -366,7 +365,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
   const handleLogManualTime = (e) => {
     e.preventDefault()
     if (!ticket || !currentUser) return
-    addTimeEntry(ticket.id, { minutes: Number(timeMins) || 15, note: timeNote }, currentUser)
+    dispatch(addTimeEntry(ticket.id, { minutes: Number(timeMins) || 15, note: timeNote }, currentUser))
     setTimeModalOpen(false)
     setTimeNote('')
   }
@@ -375,25 +374,25 @@ export function TicketDrawer({ ticketId, open, onClose }) {
     e.preventDefault()
     if (!ticket || !currentUser) return
     if (can('ticket.handoff.request') || can('ticket.escalate.request')) {
-      const res = requestEscalation(
+      const res = dispatch(requestEscalation(
         {
           ticketId: ticket.id,
           reason: escalateReason,
           diagnostics: 'Submitted from Ticket Drawer',
         },
         currentUser
-      )
+      ))
       if (!res?.ok && res?.error) {
-        addToast?.({ title: 'Escalation Request', description: res.error, tone: 'warning' })
+        dispatch(addToast({ title: 'Escalation Request', description: res.error, tone: 'warning' }))
       } else {
-        addToast?.({
+        dispatch(addToast({
           title: 'Escalation Submitted',
           description: `Manager approval requested for ${ticket.id}.`,
           tone: 'success',
-        })
+        }))
       }
     } else {
-      escalateTicket(ticket.id, escalateReason || 'SLA or urgency escalation', currentUser)
+      dispatch(escalateTicket(ticket.id, escalateReason || 'SLA or urgency escalation', currentUser))
     }
     setEscalateOpen(false)
     setEscalateReason('')
@@ -420,32 +419,32 @@ export function TicketDrawer({ ticketId, open, onClose }) {
         size="xl"
         title={
           ticket ? (
-            <div className="wrap-row">
-              <span className="ticket-drawer-id-label">
+            <div className="row wrap-gap-2">
+              <span className="text-body text-primary mono-bold bg-primary-50 p-0-5x2-5 ticket-drawer-id-label">
                 {ticket.id}
               </span>
               <button
                 type="button"
                 onClick={handleCopyId}
-                className="ticket-drawer-copy-ticket-id-button"
+                className="hover-body text-faint p-1 hover-bg-surface-subtle rounded-1"
                 aria-label="Copy ticket ID"
               >
                 {copied ? (
-                  <Check className="icon-sm-success" />
+                  <Check className="icon-sm text-success-600" />
                 ) : (
                   <Copy className="icon-sm" />
                 )}
               </button>
               {ticket.escalated && (
                 <Badge tone="rose">
-                  <Flame className="icon-xs-inline" />
+                  <Flame className="icon-xs mr-1 inline" />
                   Escalated
                 </Badge>
               )}
               <PriorityDropdown
                 currentPriority={ticket.priority}
                 onConfirmChange={(next, reason) =>
-                  changePriority(ticket.id, next, reason, currentUser)
+                  dispatch(changePriority(ticket.id, next, reason, currentUser))
                 }
               />
               <RequirePermission permission="ticket.requestPriorityChange">
@@ -456,7 +455,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     setReqPriorityReason('')
                     setReqPriorityOpen(true)
                   }}
-                  className="ticket-drawer-request-change-button"
+                  className="text-small text-primary hover-primary-dark medium underline ticket-drawer-request-change-button"
                 >
                   Request change
                 </button>
@@ -470,7 +469,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     className="ticket-drawer-move-ticket-button"
                     leftIcon={<PauseCircle className="icon-sm" />}
                     onClick={() =>
-                      moveTicket(ticket.id, 'on_hold', currentUser, 'Waiting on external confirmation')
+                      dispatch(moveTicket(ticket.id, 'on_hold', currentUser, 'Waiting on external confirmation'))
                     }
                   >
                     On Hold
@@ -484,10 +483,10 @@ export function TicketDrawer({ ticketId, open, onClose }) {
         subtitle={ticket?.title}
         footer={
           ticket && (
-            <div className="ticket-drawer-close-bar">
-              <div className="row">
+            <div className="row between gap-3 full-width">
+              <div className="row gap-2">
                 {justResolvedId === ticket.id && (
-                  <div className="ticket-drawer-resolved-customer-notified-row">
+                  <div className="row text-small medium text-success-700 gap-2">
                     <ConfettiCheck />
                     <span>Resolved & customer notified</span>
                   </div>
@@ -511,7 +510,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                   )}
                 </RequirePermission>
               </div>
-              <div className="ticket-drawer-close-row">
+              <div className="row gap-2-5 push-right">
                 <Button variant="secondary" onClick={onClose}>
                   Close
                 </Button>
@@ -532,14 +531,14 @@ export function TicketDrawer({ ticketId, open, onClose }) {
           <div className="stack-md">
             {/* Top Action Bar (only for non-top-admin roles when actions exist) */}
             {!isTopAdmin && (
-              <div className="ticket-drawer-panel">
-                <div className="wrap-row">
+              <div className="row rounded-3-border between wrap-gap-2-5 p-3-bg-surface-muted">
+                <div className="row wrap-gap-2">
                   {canTransition(currentUser?.role, ticket.status, 'in_progress') &&
                     ticket.status !== 'in_progress' && (
                       <Button
                         size="sm"
                         leftIcon={<Play className="icon-sm" />}
-                        onClick={() => moveTicket(ticket.id, 'in_progress', currentUser)}
+                        onClick={() => dispatch(moveTicket(ticket.id, 'in_progress', currentUser))}
                       >
                         Start Work
                       </Button>
@@ -548,8 +547,8 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     <Button
                       size="sm"
                       variant="secondary"
-                      leftIcon={<Terminal className="ticket-drawer-terminal-icon" />}
-                      onClick={() => devComplete(ticket.id, {}, currentUser)}
+                      leftIcon={<Terminal className="icon-sm ticket-drawer-terminal-icon" />}
+                      onClick={() => dispatch(devComplete(ticket.id, {}, currentUser))}
                     >
                       Dev Complete
                     </Button>
@@ -575,8 +574,8 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     <Button
                       size="sm"
                       variant="secondary"
-                      leftIcon={<Clock className="ticket-drawer-clock-icon" />}
-                      onClick={() => simulateReviewElapsed(ticket.id, 48)}
+                      leftIcon={<Clock className="icon-sm text-warning-600" />}
+                      onClick={() => dispatch(simulateReviewElapsed(ticket.id, 48))}
                     >
                       Simulate 48h
                     </Button>
@@ -585,30 +584,30 @@ export function TicketDrawer({ ticketId, open, onClose }) {
               </div>
             )}
 
-            <div className="dashboard-grid">
+            <div className="grid-1 gap-6 dashboard-grid">
             {/* LEFT COLUMN: Description, Customer, Attachments, Tags */}
-            <div className="ticket-drawer-description-stack">
-              <div className="ticket-drawer-description-panel">
-                <div className="caps-label">
+            <div className="stack-md ticket-drawer-description-stack">
+              <div className="stack-xs rounded-3-border p-4-bg-surface-muted">
+                <div className="text-small text-muted text-semibold caps">
                   Description
                 </div>
-                <p className="ticket-drawer-description-text">
+                <p className="leading-1-625 text-body-2 pre-line text-body-3">
                   {ticket.description}
                 </p>
               </div>
 
-              <div className="ticket-drawer-customer-data-panel">
-                <div className="caps-label">
+              <div className="stack-sm rounded-3-border p-4">
+                <div className="text-small text-muted text-semibold caps">
                   Customer Data
                 </div>
                 {(customer || ticket.customerName) && (
-                  <div className="row-md">
+                  <div className="row gap-2-5">
                     <Avatar name={customer?.name || ticket.customerName} size="sm" />
                     <div className="can-shrink">
-                      <div className="ticket-drawer-text">
+                      <div className="clip-medium-strong text-body">
                         {customer?.name || ticket.customerName}
                       </div>
-                      <div className="text-small-muted-clipped">
+                      <div className="clip-muted text-small">
                         {customer?.organization ||
                           customer?.email ||
                           ticket.customerCompany ||
@@ -618,31 +617,31 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     </div>
                   </div>
                 )}
-                <div className="ticket-drawer-category-grid">
+                <div className="half-grid text-small pt-2-border-top-light">
                   <div>
-                    <span className="ticket-drawer-category-label">Category</span>
-                    <span className="text-medium-weight-title">{ticket.category}</span>
+                    <span className="text-faint block">Category</span>
+                    <span className="medium text-title">{ticket.category}</span>
                   </div>
                   <div>
-                    <span className="ticket-drawer-category-label">Source</span>
-                    <span className="ticket-drawer-label">
+                    <span className="text-faint block">Source</span>
+                    <span className="inline-row medium text-title gap-1">
                       <SourceIcon className="icon-sm-faint" />
                       {SOURCE_LABELS[ticket.source] || ticket.source}
                     </span>
                   </div>
                   <div>
-                    <span className="ticket-drawer-category-label">Requested Priority</span>
+                    <span className="text-faint block">Requested Priority</span>
                     <PriorityBadge priority={ticket.requestedPriority} className="ticket-drawer-priority-badge" />
                   </div>
                   <div>
-                    <span className="ticket-drawer-category-label">Created</span>
-                    <span className="text-medium-weight-title">
+                    <span className="text-faint block">Created</span>
+                    <span className="medium text-title">
                       {formatDateTime(ticket.createdAt)}
                     </span>
                   </div>
                   <div className="span-two">
-                    <span className="ticket-drawer-category-label">Due Date</span>
-                    <span className="text-medium-weight-title">
+                    <span className="text-faint block">Due Date</span>
+                    <span className="medium text-title">
                       {formatDateTime(
                         ticket.slaDeadline || computeSlaDeadline(ticket.priority, ticket.createdAt)
                       )}
@@ -652,32 +651,32 @@ export function TicketDrawer({ ticketId, open, onClose }) {
               </div>
 
               {/* Attachments with lightbox */}
-              <div className="ticket-drawer-attachments-panel">
-                <div className="caps-label">
+              <div className="rounded-3-border stack-sm-tight p-4">
+                <div className="text-small text-muted text-semibold caps">
                   Attachments ({ticket.attachments?.length || 0})
                 </div>
                 {!ticket.attachments?.length ? (
-                  <p className="text-small-faint">No files attached.</p>
+                  <p className="text-small text-faint">No files attached.</p>
                 ) : (
-                  <div className="ticket-drawer-grid">
+                  <div className="grid-1 gap-2">
                     {ticket.attachments.map((att, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => setLightboxIdx(idx)}
-                        className="ticket-drawer-lightbox-idx-button"
+                        className="row rounded-2-border between p-2-5 clickable ticket-drawer-lightbox-idx-button"
                       >
-                        <span className="row-shrink">
+                        <span className="row gap-2 can-shrink">
                           {att.type?.startsWith('image/') ? (
-                            <Paperclip className="ticket-drawer-paperclip-icon" />
+                            <Paperclip className="icon-sm text-primary keep-size" />
                           ) : (
-                            <FileText className="ticket-drawer-file-text-icon" />
+                            <FileText className="icon-sm text-muted keep-size" />
                           )}
-                          <span className="ticket-drawer-name-label">
+                          <span className="text-small ellipsis medium text-title">
                             {att.name}
                           </span>
                         </span>
-                        <span className="ticket-drawer-size-label">{att.size}</span>
+                        <span className="text-tiny-faint keep-size">{att.size}</span>
                       </button>
                     ))}
                   </div>
@@ -686,8 +685,8 @@ export function TicketDrawer({ ticketId, open, onClose }) {
             </div>
 
             {/* CENTER COLUMN: Public / Internal Conversation + Canned Replies */}
-            <div className={cn('ticket-drawer-post-internal-note-box', isTopAdmin ? 'ticket-drawer-post-internal-note-box-top-admin' : 'layout-side')}>
-              <div className="ticket-drawer-bar">
+            <div className={cn('overflow-hidden border-border stack-column rounded-3 bg-surface ticket-drawer-post-internal-note-box', isTopAdmin ? 'ticket-drawer-post-internal-note-box-top-admin' : 'layout-side')}>
+              <div className="row border-bottom between pt-2 gap-2 ticket-drawer-bar">
                 <Tabs
                   activeTab={replyMode}
                   onChange={setReplyMode}
@@ -697,15 +696,15 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     {
                       key: 'internal',
                       label: 'Internal Note',
-                      icon: <Lock className="ticket-drawer-clock-icon" />,
+                      icon: <Lock className="icon-sm text-warning-600" />,
                     },
                   ]}
                 />
               </div>
 
-              <div className="ticket-drawer-stack">
+              <div className="stack-sm overflow-y-auto grow-p-4 ticket-drawer-stack">
                 {ticketMessages.length === 0 ? (
-                  <p className="ticket-drawer-conversation-history-yet-text">
+                  <p className="text-center-muted text-small pt-8-pb-8">
                     No conversation history yet.
                   </p>
                 ) : (
@@ -713,26 +712,26 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     <div
                       key={m.id}
                       className={cn(
-                        'ticket-drawer-body-panel',
+                        'field-stack text-small rounded-3 p-3-5 outlined',
                         m.type === 'internal'
                           ? 'notice-warning'
                           : m.type === 'system'
-                          ? 'ticket-drawer-body-panel-system'
-                          : 'ticket-drawer-body-panel-not-system'
+                          ? 'border-border text-secondary ticket-drawer-body-panel-system'
+                          : 'border-border bg-surface-shadow'
                       )}
                     >
-                      <div className="bar-gap">
-                        <span className="ticket-drawer-label-2">
+                      <div className="row between gap-2">
+                        <span className="row gap-1-5 text-semibold text-strong-2">
                           {getUserName(m.senderId)}
                           {m.type === 'internal' && (
-                            <span className="ticket-drawer-team-only-label">
-                              <Lock className="ticket-drawer-lock-icon" /> Team only
+                            <span className="inline-row text-10px medium p-0-5x1-5 gap-1 ticket-drawer-team-only-label">
+                              <Lock className="size-2-5" /> Team only
                             </span>
                           )}
                         </span>
                         <span className="text-faint">{formatRelativeTime(m.createdAt)}</span>
                       </div>
-                      <p className="ticket-drawer-body-text">{m.body}</p>
+                      <p className="leading-1-625 text-body-2 pre-line">{m.body}</p>
                     </div>
                   ))
                 )}
@@ -741,13 +740,13 @@ export function TicketDrawer({ ticketId, open, onClose }) {
               <form
                 onSubmit={handleSend}
                 className={cn(
-                  'ticket-drawer-post-internal-note-form',
-                  replyMode === 'internal' ? 'ticket-drawer-post-internal-note-form-internal' : 'ticket-drawer-post-internal-note-form-not-internal'
+                  'stack-sm-tight border-border p-3-5 smooth ticket-drawer-post-internal-note-form',
+                  replyMode === 'internal' ? 'bg-warning-50' : 'bg-surface'
                 )}
               >
                 {replyMode === 'internal' && (
-                  <div className="ticket-drawer-visible-team-only-bar">
-                    <span className="row-sm">
+                  <div className="row text-11px between medium gap-2 ticket-drawer-visible-team-only-bar">
+                    <span className="row gap-1-5">
                       <Lock className="icon-sm" />
                       Visible to team only — type @ to mention a teammate
                     </span>
@@ -755,7 +754,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                 )}
 
                 {replyMode === 'public' && companyCanned.length > 0 && (
-                  <div className="row">
+                  <div className="row gap-2">
                     <select
                       aria-label="Insert reply template"
                       value=""
@@ -763,7 +762,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                         const found = companyCanned.find((c) => c.id === e.target.value)
                         if (found) handleInsertCanned(found)
                       }}
-                      className="ticket-drawer-insert-reply-template-select"
+                      className="input input-sm clickable"
                     >
                       <option value="">Insert Reply Template...</option>
                       {companyCanned.map((tpl) => (
@@ -788,7 +787,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     className={replyMode === 'internal' ? 'ticket-drawer-reply-body-textarea-internal' : ''}
                   />
                   {mentionCandidates.length > 0 && (
-                    <div className="ticket-drawer-box">
+                    <div className="divided-list overflow-hidden rounded-3 mb-1 bg-surface ticket-drawer-box">
                       {mentionCandidates.map((m) => (
                         <button
                           key={m.id}
@@ -797,10 +796,10 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                             e.preventDefault()
                             insertMention(m)
                           }}
-                          className="ticket-drawer-name-button"
+                          className="row text-small between full-width clickable ticket-drawer-name-button"
                         >
-                          <span className="text-semibold-strong">@{m.name}</span>
-                          <span className="text-tiny-muted">
+                          <span className="text-semibold text-strong-2">@{m.name}</span>
+                          <span className="text-11px text-muted">
                             {m.tier || normalizeRole(m.role, m.tier)}
                           </span>
                         </button>
@@ -808,7 +807,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     </div>
                   )}
                 </div>
-                <div className="align-end">
+                <div className="justify-end flex">
                   <Button
                     type="submit"
                     size="sm"
@@ -823,8 +822,8 @@ export function TicketDrawer({ ticketId, open, onClose }) {
 
             {/* RIGHT COLUMN: Controls (non-top-admin only) */}
             {!isTopAdmin && (
-              <div className="ticket-drawer-stack-2">
-                <div className="ticket-drawer-card">
+              <div className="stack-md ticket-drawer-stack-2">
+                <div className="stack-sm rounded-3-border p-4 bg-surface">
                   <Select
                     label="Status"
                     value={ticket.status}
@@ -832,7 +831,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                     onChange={(e) => {
                       const next = e.target.value
                       if (next && next !== ticket.status) {
-                        moveTicket(ticket.id, next, currentUser)
+                        dispatch(moveTicket(ticket.id, next, currentUser))
                       }
                     }}
                     options={[
@@ -855,7 +854,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
                       value={ticket.assigneeId || ''}
                       placeholder="Unassigned"
                       onChange={(e) => {
-                        if (e.target.value) assignTicket(ticket.id, e.target.value, currentUser)
+                        if (e.target.value) dispatch(assignTicket(ticket.id, e.target.value, currentUser))
                       }}
                       options={[
                         ...assignableStaff.agents.map(({ agent, openCount }) => ({
@@ -889,8 +888,8 @@ export function TicketDrawer({ ticketId, open, onClose }) {
         }
         size="md"
         footer={
-          <div className="ticket-drawer-prev-bar">
-            <div className="row-sm">
+          <div className="row between full-width">
+            <div className="row gap-1-5">
               <Button
                 size="sm"
                 variant="secondary"
@@ -923,14 +922,14 @@ export function TicketDrawer({ ticketId, open, onClose }) {
         }
       >
         {ticket?.attachments?.[lightboxIdx] && (
-          <div className="ticket-drawer-name-panel">
+          <div className="stack-sm-tight p-6 rounded-3 text-center ticket-drawer-name-panel">
             <div className="ticket-drawer-icon-box">
               <FileText className="icon-xl" />
             </div>
-            <p className="card-title-ink">
+            <p className="text-body semibold-ink">
               {ticket.attachments[lightboxIdx].name}
             </p>
-            <p className="text-small-secondary">
+            <p className="text-small text-secondary">
               Size: {ticket.attachments[lightboxIdx].size} • Type:{' '}
               {ticket.attachments[lightboxIdx].type}
             </p>
@@ -963,7 +962,7 @@ export function TicketDrawer({ ticketId, open, onClose }) {
             onChange={(e) => setJiraSummary(e.target.value)}
             required
           />
-          <p className="text-small-muted">
+          <p className="text-small text-muted">
             A sequential Jira key (e.g., ASK-JRA-45) will be assigned automatically.
           </p>
         </form>

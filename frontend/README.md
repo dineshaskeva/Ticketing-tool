@@ -1,8 +1,8 @@
 # AskEva Ticketing Tool
 
-A multi-tenant SaaS technical support ticketing UI built with **React 18**, **Vite**, plain CSS (`src/global.css`), **Framer Motion**, **React Router v6**, **Zustand**, **Recharts**, and **@dnd-kit**.
+A multi-tenant SaaS technical support ticketing UI built with **React 18**, **Vite**, plain CSS (`src/global.css`), **Framer Motion**, **React Router v6**, **Redux Toolkit**, **Recharts**, and **@dnd-kit**.
 
-> **Frontend-only demo:** All data lives in mock-seeded Zustand stores persisted to browser storage (`localStorage` for workspace/ticket data across refreshes + `sessionStorage` for the active session, with a **Reset demo data** button on `/login`).
+> **Frontend-only demo:** All data lives in Redux Toolkit slices seeded with demo data and persisted to browser storage (`localStorage` for workspace/ticket data across refreshes + `sessionStorage` for the active session, with a **Reset demo data** button on `/login`).
 
 ---
 
@@ -16,6 +16,37 @@ npm run dev
 *(If opening from the outer folder `d:\Ticketing Tools`, first `cd frontend`.)*
 
 Open `http://localhost:5173` (or `http://localhost:5173/login`) in your browser.
+
+### Project structure
+
+```
+src/
+├── assets          images + assets.js
+├── components
+│   ├── elements    shared UI pieces (Button, Modal, DataTable, ...)
+│   ├── layout      AppLayout, SideBar, NavBar, PortalLayout
+│   ├── modals
+│   └── tabs
+├── context
+├── data            all demo and page data
+├── hooks
+├── pages           one folder per feature, never per role
+├── redux
+│   ├── apis        RTK Query base API
+│   ├── slices      state and actions
+│   ├── persistence.js
+│   └── store.js
+├── routes          TicketingRouter (all pages and role access), Guard (403 page)
+├── services
+├── theme           theme.js + theme.jsx (light / dark mode)
+└── utils           helpers; utils/entities exports the data
+```
+
+**Styles:** everything is in `src/global.css`. Use `input` (with `input-sm` or `input-area`) for fields and `btn btn-primary btn-sm` for buttons.
+Reuse the shared classes (`row`, `text-small`, `text-muted`, ...) before adding a new page class.
+
+**Role-based access:** `src/routes/TicketingRouter.jsx` lists every page with the roles that can open it, and
+`src/components/layout/navigation.js` holds each role's menu. To give a role a page, add the role there.
 
 ### Scripts
 - `npm run dev` — Start Vite development server
@@ -66,7 +97,7 @@ Any non-empty password works on `/login`, or use the **Quick demo login** row / 
 
 ### Architecture & RBAC
 - [x] Multi-tenant isolation (`currentUser.companyId`) across tickets, accounts, customers, users, finances, approvals, macros, KB articles, and notifications
-- [x] Role-guarded routes (`ProtectedRoute`) and `<RequirePermission>` hiding unauthorized controls
+- [x] Role-guarded routes (`Guard`) and `<RequirePermission>` hiding unauthorized controls
 - [x] Live per-company permission toggles in Superadmin **Access Control**
 - [x] Strict billing privacy: Admins never see AskEva pricing, invoices, or purchase amounts
 

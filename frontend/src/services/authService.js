@@ -1,4 +1,3 @@
-import { useAuthStore } from '@/store/authStore'
 import { ROLE_HOME_ROUTES } from '@/utils/domain/permissions'
 
 /**
@@ -26,18 +25,6 @@ export function verifyPassword(plain, storedHash) {
   return hashPassword(plain) === storedHash
 }
 
-export function loginWithCredentials(identifier, password) {
-  return useAuthStore.getState().login(identifier, password)
-}
-
-export function logoutSession() {
-  return useAuthStore.getState().logout()
-}
-
-export function getCurrentSessionUser() {
-  return useAuthStore.getState().currentUser
-}
-
 export function getHomeRouteForUser(user) {
   if (!user) return '/login'
   return ROLE_HOME_ROUTES[user.role] || '/login'
@@ -46,8 +33,5 @@ export function getHomeRouteForUser(user) {
 export const authService = {
   hashPassword,
   verifyPassword,
-  login: loginWithCredentials,
-  logout: logoutSession,
-  getCurrentUser: getCurrentSessionUser,
   getHomeRoute: getHomeRouteForUser,
 }
