@@ -138,3 +138,9 @@ export const SEED_COMPANIES = [
     createdAt: daysFromNowIso(-17),
   },
 ]
+
+
+const test = [{
+  id : 1,
+  name : "Madhan"
+}]
