@@ -1,7 +1,0 @@
-export * from './companies'
-export * from './finance'
-export * from './notifications'
-export * from './permissions'
-export * from './settings'
-export * from './tickets'
-export * from './users'
