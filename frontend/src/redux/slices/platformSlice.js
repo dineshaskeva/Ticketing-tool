@@ -571,6 +571,10 @@ export const addPlan =
       tagline: planData.tagline?.trim() || '',
       monthlyPrice: Number(planData.monthlyPrice) || 0,
       annualPrice: Number(planData.annualPrice) || 0,
+      annualSavePercent:
+        planData.annualSavePercent === null || planData.annualSavePercent === undefined || planData.annualSavePercent === ''
+          ? null
+          : Number(planData.annualSavePercent),
       status: planData.status === 'inactive' ? 'inactive' : 'active',
       maxDepartments: Number(planData.maxDepartments) || 3,
       maxAgents: Number(planData.maxAgents) || 10,

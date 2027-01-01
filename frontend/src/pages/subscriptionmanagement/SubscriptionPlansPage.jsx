@@ -1,13 +1,16 @@
 import { useState } from 'react'
-import { CheckCircle2, Edit3, Plus, Power, Trash2, XCircle } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronUp, Edit3, Plus, Power, Tag, Trash2, Users } from 'lucide-react'
 import { Badge, Button, ConfirmDialog } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addPlan, deletePlan, togglePlanStatus, updatePlan } from '@/redux/slices/platformSlice'
+import { getPlanSavePercent } from '@/utils/entities/planUtils'
 import { getDefaultTicketingModules } from '@/utils/entities/platformUtils'
+import { getModuleGroups } from '@/utils/entities/subscriptionUtils'
 import { formatINR } from '@/utils/helpers/formatters'
 import { PlanEditorModal } from '@/components/modals/subscriptionmanagement/PlanEditorModal'
 
 const DEFAULT_TICKETING_MODULES = getDefaultTicketingModules()
+const MODULE_GROUPS = getModuleGroups()
 
 export default function SubscriptionPlansPage() {
   const dispatch = useDispatch()
@@ -18,9 +21,13 @@ export default function SubscriptionPlansPage() {
   const [editor, setEditor] = useState({ open: false, plan: null, key: 0 })
   const [toggleTarget, setToggleTarget] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [expandedPlanIds, setExpandedPlanIds] = useState({})
 
   const openEditor = (plan = null) => setEditor((prev) => ({ open: true, plan, key: prev.key + 1 }))
   const closeEditor = () => setEditor((prev) => ({ ...prev, open: false }))
+
+  const toggleFeatures = (planId) =>
+    setExpandedPlanIds((prev) => ({ ...prev, [planId]: !prev[planId] }))
 
   const handleSave = (payload) => {
     dispatch(editor.plan ? updatePlan(editor.plan.id, payload) : addPlan(payload))
@@ -56,11 +63,14 @@ export default function SubscriptionPlansPage() {
           const ownerCount = tenants.filter((t) => t.planId === plan.id).length
           const isActive = plan.status !== 'inactive'
           const enabledSet = new Set(plan.enabledModules || [])
+          const enabledModules = DEFAULT_TICKETING_MODULES.filter((mod) => enabledSet.has(mod))
+          const savePercent = getPlanSavePercent(plan)
+          const isExpanded = Boolean(expandedPlanIds[plan.id])
 
           return (
             <div
               key={plan.id}
-              className="gap-5 rounded-4-border-80 between p-6-bg-surface-shadow stack-column"
+              className="gap-5 rounded-4-border-80 between p-6-bg-surface-shadow stack-column subscription-plans-card"
             >
               <div className="stack-md">
                 <div className="row-top between gap-3">
@@ -73,50 +83,83 @@ export default function SubscriptionPlansPage() {
                     </div>
                     <p className="text-small text-muted mt-0-5">{plan.tagline}</p>
                   </div>
-                  <span className="text-small nowrap text-semibold bg-success-50 text-primary-dark subscription-plans-owner-count-label">
+                  <span className="inline-row gap-1-5 text-small nowrap text-semibold bg-success-50 text-primary-dark subscription-plans-owner-count-label">
+                    <Users className="icon-xs keep-size" />
                     {ownerCount} {ownerCount === 1 ? 'Owner' : 'Owners'}
                   </span>
                 </div>
 
-                <div className="between pt-2-border-top-light flex subscription-plans-mo-bar">
+                <div className="between pt-3-border-top-light row wrap gap-2 subscription-plans-mo-bar">
                   <div>
                     <span className="page-title-wide">{formatINR(plan.monthlyPrice)}</span>
                     <span className="text-small text-muted"> / mo</span>
                   </div>
-                  <div className="text-small text-muted">
-                    Annual: <strong className="text-title">{formatINR(plan.annualPrice)}</strong>
+                  <div className="inline-row gap-2 wrap">
+                    <span className="text-small text-muted">
+                      Annual: <strong className="text-title">{formatINR(plan.annualPrice)}</strong>
+                    </span>
+                    {savePercent > 0 && (
+                      <span className="inline-row gap-1 text-tiny bold subscription-plans-save-tag">
+                        <Tag className="icon-xs keep-size" />
+                        Save {savePercent}%
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div className="text-small half-grid-tight p-3-bg-surface-muted rounded-3 subscription-plans-max-agents-panel">
-                  <div>Max Agents: <strong>{plan.maxAgents}</strong></div>
-                  <div>Max Depts: <strong>{plan.maxDepartments}</strong></div>
-                  <div>Max Queues: <strong>{plan.maxQueues}</strong></div>
-                  <div>Tickets/mo: <strong>{plan.maxTicketsPerMonth}</strong></div>
-                  <div className="span-two">Messages/mo: <strong>{plan.maxMessagesPerMonth}</strong></div>
+                <div className="text-small p-3-bg-surface-muted rounded-3 subscription-plans-max-agents-panel">
+                  <div className="subscription-plans-limits-col">
+                    <div>Max Agents: <strong>{plan.maxAgents}</strong></div>
+                    <div>Max Queues: <strong>{plan.maxQueues}</strong></div>
+                    <div>Messages/mo: <strong>{Number(plan.maxMessagesPerMonth || 0).toLocaleString('en-IN')}</strong></div>
+                  </div>
+                  <div className="subscription-plans-limits-divider" aria-hidden="true" />
+                  <div className="subscription-plans-limits-col">
+                    <div>Max Depts: <strong>{plan.maxDepartments}</strong></div>
+                    <div>Tickets/mo: <strong>{Number(plan.maxTicketsPerMonth || 0).toLocaleString('en-IN')}</strong></div>
+                  </div>
                 </div>
 
-                <div className="field-stack">
-                  <div className="text-tiny-faint text-semibold caps">
-                    Feature Entitlements ({enabledSet.size}/{DEFAULT_TICKETING_MODULES.length})
-                  </div>
-                  <div className="stack-tight overflow-y-auto subscription-plans-stack">
-                    {DEFAULT_TICKETING_MODULES.slice(0, 6).map((mod) => {
-                      const on = enabledSet.has(mod)
-                      return (
-                        <div key={mod} className="row text-small gap-2">
-                          {on ? (
-                            <CheckCircle2 className="icon-sm text-success-600 keep-size" />
-                          ) : (
-                            <XCircle className="icon-sm keep-size text-pale" />
-                          )}
-                          <span className={on ? 'text-title' : 'text-faint subscription-plans-mod-label-not-state'}>
-                            {mod}
-                          </span>
+                <div className="stack-sm-tight">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleFeatures(plan.id)}
+                    className="subscription-plans-features-toggle"
+                  >
+                    <span>View All Features ({enabledModules.length})</span>
+                    {isExpanded ? (
+                      <ChevronUp className="icon-sm keep-size" />
+                    ) : (
+                      <ChevronDown className="icon-sm keep-size" />
+                    )}
+                  </button>
+
+                  {isExpanded && (
+                    <div className="subscription-plans-features-drawer">
+                      {enabledModules.length === 0 ? (
+                        <p className="text-small text-muted">No modules enabled for this plan.</p>
+                      ) : (
+                        <div className="stack-sm">
+                          {MODULE_GROUPS.map((group) => {
+                            const groupItems = group.items.filter((mod) => enabledSet.has(mod))
+                            if (groupItems.length === 0) return null
+                            return (
+                              <div key={group.title} className="stack-tight">
+                                <div className="text-tiny-faint text-semibold caps">{group.title}</div>
+                                {groupItems.map((mod) => (
+                                  <div key={mod} className="row text-small gap-2">
+                                    <CheckCircle2 className="icon-sm text-success-600 keep-size" />
+                                    <span className="text-title">{mod}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )
+                          })}
                         </div>
-                      )
-                    })}
-                  </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 

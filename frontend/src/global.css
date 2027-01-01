@@ -9991,6 +9991,14 @@ html.dark .companies-mod-label {
    pages/subscriptionmanagement/SubscriptionPlansPage.jsx
    ========================================================================== */
 
+.subscription-plans-card {
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.subscription-plans-card:hover {
+  border-color: var(--primary-200);
+}
+
 .subscription-plans-owner-count-label {
   padding: 0.25rem 0.625rem;
   border-radius: 0.5rem;
@@ -10001,8 +10009,63 @@ html.dark .companies-mod-label {
   align-items: baseline;
 }
 
+.subscription-plans-save-tag {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary-300) 70%, transparent);
+  background-color: color-mix(in srgb, var(--primary-50) 80%, var(--surface));
+  color: var(--primary-dark);
+  white-space: nowrap;
+}
+
 .subscription-plans-max-agents-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: stretch;
   border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.subscription-plans-limits-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.subscription-plans-limits-divider {
+  width: 1px;
+  background-color: var(--border);
+}
+
+.subscription-plans-features-toggle {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid color-mix(in srgb, var(--primary-300) 65%, transparent);
+  background-color: color-mix(in srgb, var(--primary-50) 65%, var(--surface));
+  color: var(--primary-dark);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-colors);
+}
+
+.subscription-plans-features-toggle:hover {
+  background-color: color-mix(in srgb, var(--primary-100) 70%, var(--surface));
+  border-color: var(--primary-300);
+}
+
+.subscription-plans-features-drawer {
+  padding: 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  max-height: 14rem;
+  overflow-y: auto;
 }
 
 .subscription-plans-stack {
@@ -10027,8 +10090,33 @@ html.dark .companies-mod-label {
 }
 
 .subscription-plans-title-panel {
-  border: 1px solid color-mix(in srgb, var(--primary-200) 70%, transparent);
-  background-color: color-mix(in srgb, var(--primary-50) 35%, transparent);
+  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
+}
+
+.subscription-plans-group-header {
+  border-bottom: 1px solid var(--border-light);
+}
+
+.subscription-plans-toolbar {
+  border: 1px solid var(--border);
+}
+
+.subscription-plans-check-item {
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.625rem;
+  border: 1px solid transparent;
+  background-color: var(--surface);
+  transition: var(--transition-colors);
+}
+
+.subscription-plans-check-item:hover {
+  border-color: var(--primary-200);
+}
+
+.subscription-plans-check-item.is-checked {
+  border-color: color-mix(in srgb, var(--primary-300) 75%, transparent);
+  background-color: color-mix(in srgb, var(--primary-50) 55%, var(--surface));
 }
 
 /* The step tabs stay in view while a long step scrolls */
@@ -10036,7 +10124,7 @@ html.dark .companies-mod-label {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding-bottom: 1rem;
+  padding-bottom: 0.75rem;
   background-color: var(--surface);
 }
 
@@ -11631,6 +11719,10 @@ html.dark .companies-mod-label {
   .subscription-plans-summary-grid,
   .subscription-plans-option-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .subscription-plans-limits-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   /* pages/support/SupportManagementPage.jsx */

@@ -20,13 +20,27 @@ const INTEGRATIONS = getPlanIntegrations()
 const STEPS = ['basics', 'limits', 'modules', 'integrations']
 
 function CheckboxGroup({ title, options, selected, onToggle }) {
+  const selectedCount = options.filter((o) => selected.includes(o.value)).length
   return (
     <div role="group" aria-label={title} className="stack-sm-tight p-4 rounded-3 subscription-plans-title-panel">
-      <div className="text-11px text-muted bold caps">{title}</div>
-      <div className="grid-1 gap-2-5 subscription-plans-option-grid">
-        {options.map(({ value, label }) => (
-          <Checkbox key={value} checked={selected.includes(value)} onChange={() => onToggle(value)} label={label} />
-        ))}
+      <div className="row between gap-2 pb-2 subscription-plans-group-header">
+        <div className="text-11px text-muted bold caps">{title}</div>
+        <span className="text-tiny-faint text-semibold">
+          {selectedCount}/{options.length}
+        </span>
+      </div>
+      <div className="grid-1 gap-2 subscription-plans-option-grid">
+        {options.map(({ value, label }) => {
+          const isChecked = selected.includes(value)
+          return (
+            <div
+              key={value}
+              className={`subscription-plans-check-item ${isChecked ? 'is-checked' : ''}`}
+            >
+              <Checkbox checked={isChecked} onChange={() => onToggle(value)} label={label} />
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -57,6 +71,11 @@ function PlanSummary({ form }) {
               {form[key] === null ? '—' : formatINR(form[key])}
             </SummaryItem>
           ))}
+          <SummaryItem label="Annual Save (%)">
+            {form.annualSavePercent === null || form.annualSavePercent === undefined || form.annualSavePercent === ''
+              ? 'Auto'
+              : `${form.annualSavePercent}%`}
+          </SummaryItem>
           {PLAN_LIMIT_FIELDS.map(({ key, label }) => (
             <SummaryItem key={key} label={label}>
               {form[key] === null ? '—' : form[key].toLocaleString('en-IN')}
@@ -113,10 +132,8 @@ export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
     return Boolean(invalid)
   }
 
-  // Going back is always allowed; going forward needs valid steps on the way
+  // Allow free navigation between tabs/steps; validate all steps on final save
   const goTo = (target) => {
-    const targetIndex = STEPS.indexOf(target)
-    if (targetIndex > stepIndex && stopAtInvalid(STEPS.slice(0, targetIndex))) return
     setStep(target)
   }
 
@@ -176,37 +193,69 @@ export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
         </div>
 
         {step === 'basics' && (
-          <div className="grid-1 gap-4 form-grid">
-            <Input
-              label="Plan Name"
-              value={form.name}
-              onChange={(e) => update({ name: e.target.value })}
-              error={shownErrors.name}
-              required
-            />
-            <Input
-              label="Tagline / Description"
-              value={form.tagline}
-              onChange={(e) => update({ tagline: e.target.value })}
-            />
-            {PLAN_PRICE_FIELDS.map(numberField)}
-            <Select
-              label="Plan Status"
-              options={PLAN_STATUS_OPTIONS}
-              value={form.status}
-              onChange={(e) => update({ status: e.target.value })}
-              error={shownErrors.status}
-              required
-            />
+          <div className="stack-md">
+            <FormSection title="Plan Details">
+              <Input
+                label="Plan Name"
+                placeholder="e.g. Growth, Enterprise"
+                value={form.name}
+                onChange={(e) => update({ name: e.target.value })}
+                error={shownErrors.name}
+                required
+              />
+              <Select
+                label="Plan Status"
+                options={PLAN_STATUS_OPTIONS}
+                value={form.status}
+                onChange={(e) => update({ status: e.target.value })}
+                error={shownErrors.status}
+                required
+              />
+              <div className="form-wide">
+                <Input
+                  label="Tagline / Description"
+                  placeholder="Short summary of who this plan is built for"
+                  value={form.tagline}
+                  onChange={(e) => update({ tagline: e.target.value })}
+                />
+              </div>
+            </FormSection>
+
+            <FormSection title="Pricing (INR)" columns={false}>
+              <div className="grid-1 gap-4 subscription-plans-limits-grid">
+                {PLAN_PRICE_FIELDS.map(numberField)}
+                <NumberInput
+                  label="Annual Save (%)"
+                  min={0}
+                  max={100}
+                  placeholder="e.g. 17"
+                  value={form.annualSavePercent}
+                  onChange={(value) => update({ annualSavePercent: value })}
+                  error={shownErrors.annualSavePercent}
+                />
+              </div>
+            </FormSection>
           </div>
         )}
 
-        {step === 'limits' && <div className="grid-1 gap-4 form-grid">{PLAN_LIMIT_FIELDS.map(numberField)}</div>}
+        {step === 'limits' && (
+          <div className="stack-md">
+            <FormSection title="Workspace Capacity" columns={false}>
+              <div className="grid-1 gap-4 subscription-plans-limits-grid">
+                {PLAN_LIMIT_FIELDS.slice(0, 3).map(numberField)}
+              </div>
+            </FormSection>
+
+            <FormSection title="Monthly Usage Quotas">
+              {PLAN_LIMIT_FIELDS.slice(3).map(numberField)}
+            </FormSection>
+          </div>
+        )}
 
         {step === 'modules' && (
           <div className="stack-md">
-            <div className="row between wrap gap-2">
-              <span className="text-small text-muted" aria-live="polite">
+            <div className="row between wrap gap-3 p-3-bg-surface-muted rounded-3 subscription-plans-toolbar">
+              <span className="text-small text-semibold text-title" aria-live="polite">
                 {form.enabledModules.length}/{ALL_MODULES.length} modules selected
               </span>
               <div className="row wrap gap-2">
@@ -235,8 +284,10 @@ export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
 
         {step === 'integrations' && (
           <div className="stack-md">
-            <div className="text-small text-muted" aria-live="polite">
-              {form.enabledIntegrations.length}/{INTEGRATIONS.length} integrations selected
+            <div className="row between wrap gap-2 p-3-bg-surface-muted rounded-3 subscription-plans-toolbar">
+              <span className="text-small text-semibold text-title" aria-live="polite">
+                {form.enabledIntegrations.length}/{INTEGRATIONS.length} integrations selected
+              </span>
             </div>
             <CheckboxGroup
               title="Platform Integrations"

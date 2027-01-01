@@ -31,6 +31,7 @@ const NEW_PLAN_FORM = {
   tagline: '',
   monthlyPrice: null,
   annualPrice: null,
+  annualSavePercent: null,
   status: 'active',
   maxAgents: 10,
   maxDepartments: 3,
@@ -39,6 +40,16 @@ const NEW_PLAN_FORM = {
   maxMessagesPerMonth: 2000,
   enabledModules: getCoreModules(),
   enabledIntegrations: ['int-biz-razorpay'],
+}
+
+export function getPlanSavePercent(plan) {
+  if (plan?.annualSavePercent !== null && plan?.annualSavePercent !== undefined && plan?.annualSavePercent !== '') {
+    return Math.max(0, Math.min(100, Number(plan.annualSavePercent) || 0))
+  }
+  const monthly = Number(plan?.monthlyPrice) || 0
+  const annual = Number(plan?.annualPrice) || 0
+  if (monthly <= 0 || annual <= 0 || annual >= monthly * 12) return 0
+  return Math.round((1 - annual / (monthly * 12)) * 100)
 }
 
 export function getPlanIntegrations() {
@@ -88,6 +99,9 @@ export function validatePlanForm(form, otherPlans = []) {
     if (isBlank(form[key])) basics[key] = `${label} is required.`
     else if (form[key] < 0) basics[key] = 'Price cannot be negative.'
   })
+  if (!isBlank(form.annualSavePercent) && (form.annualSavePercent < 0 || form.annualSavePercent > 100)) {
+    basics.annualSavePercent = 'Enter a percentage between 0 and 100.'
+  }
   if (!form.status) basics.status = 'Plan status is required.'
 
   PLAN_LIMIT_FIELDS.forEach(({ key, label }) => {
