@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlarmClock, Bell, Bookmark, CalendarClock, CheckCircle2, Clock, Trash2, X } from 'lucide-react'
+import {
+  AlarmClock,
+  Bell,
+  Bookmark,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  Trash2,
+} from 'lucide-react'
 import { TicketDrawer } from '@/components/elements/TicketDrawer'
 import {
   Badge,
   Button,
+  FilterBar,
   Form,
   Input,
   PriorityBadge,
-  Select,
   StatusBadge,
 } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
@@ -188,14 +196,6 @@ export default function CustomerFollowUpsPage() {
     setSlaFilter(p.slaFilter || 'all')
   }
 
-  const handleClearFilters = () => {
-    setSelectedDate('')
-    setAgentFilter('all')
-    setPriorityFilter('all')
-    setStatusFilter('all')
-    setSlaFilter('all')
-  }
-
   const handleLogFollowUp = (e, ticketId) => {
     e.preventDefault()
     e.stopPropagation()
@@ -254,94 +254,68 @@ export default function CustomerFollowUpsPage() {
     <div className="stack-lg">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Customer Management <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Follow-ups</span>
-          </div>
           <h1 className="page-title">Follow-ups</h1>
           <p className="text-body text-muted mt-0-5">
             Track overdue tickets, today&apos;s pending tickets, hold tickets, and completed tickets
           </p>
         </div>
-
-        {(selectedDate || agentFilter !== 'all' || priorityFilter !== 'all' || statusFilter !== 'all' || slaFilter !== 'all') && (
-          <Button
-            variant="plain"
-            onClick={handleClearFilters}
-            className="inline-row text-small gap-1-medium-clickable text-danger-600 customer-follow-ups-clear-filters-button"
-          >
-            <X className="icon-sm" />
-            Reset Filters
-          </Button>
-        )}
       </div>
 
       {/* Advanced Follow-up Filters + Saved Presets (Change 37) */}
-      <div className="stack-sm toolbar-box">
-        <div className="row wrap-gap-2">
-          <Select
-            bare
-            size="small"
-            aria-label="Filter by assigned agent"
-            value={agentFilter}
-            onChange={(e) => setAgentFilter(e.target.value)}
-          >
-            <option value="all">All Agents</option>
-            {agents.map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
-            ))}
-          </Select>
-          <Select
-            bare
-            size="small"
-            aria-label="Filter by priority"
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-          >
-            <option value="all">All Priorities</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </Select>
-          <Select
-            bare
-            size="small"
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">All Statuses</option>
-            <option value="new">New</option>
-            <option value="open">Open</option>
-            <option value="in_progress">In Progress</option>
-            <option value="pending_customer">Pending Customer</option>
-            <option value="on_hold">On Hold</option>
-            <option value="resolved">Resolved</option>
-            <option value="closed">Closed</option>
-          </Select>
-          <Select
-            bare
-            size="small"
-            aria-label="Filter by SLA status"
-            value={slaFilter}
-            onChange={(e) => setSlaFilter(e.target.value)}
-          >
-            <option value="all">All SLA States</option>
-            <option value="breached">Breached / Overdue</option>
-            <option value="warning">Nearly Breached</option>
-            <option value="healthy">On Track</option>
-          </Select>
-          <Input
-            bare
-            size="small"
-            type="date"
-            aria-label="Filter follow-ups by date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-          />
-
-          <div className="row gap-1-5 push-right">
+      <FilterBar
+        filters={[
+          {
+            label: 'Agent',
+            value: agentFilter,
+            onChange: setAgentFilter,
+            options: [
+              { value: 'all', label: 'All Agents' },
+              ...agents.map((a) => ({ value: a.id, label: a.name })),
+            ],
+          },
+          {
+            label: 'Priority',
+            value: priorityFilter,
+            onChange: setPriorityFilter,
+            options: [
+              { value: 'all', label: 'All Priorities' },
+              { value: 'critical', label: 'Critical' },
+              { value: 'high', label: 'High' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'low', label: 'Low' },
+            ],
+          },
+          {
+            label: 'Status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'all', label: 'All Statuses' },
+              { value: 'new', label: 'New' },
+              { value: 'open', label: 'Open' },
+              { value: 'in_progress', label: 'In Progress' },
+              { value: 'pending_customer', label: 'Pending Customer' },
+              { value: 'on_hold', label: 'On Hold' },
+              { value: 'resolved', label: 'Resolved' },
+              { value: 'closed', label: 'Closed' },
+            ],
+          },
+          {
+            label: 'SLA',
+            value: slaFilter,
+            onChange: setSlaFilter,
+            options: [
+              { value: 'all', label: 'All SLA States' },
+              { value: 'breached', label: 'Breached / Overdue' },
+              { value: 'warning', label: 'Nearly Breached' },
+              { value: 'healthy', label: 'On Track' },
+            ],
+          },
+          { label: 'Date', type: 'date', value: selectedDate, onChange: setSelectedDate },
+        ]}
+        count={filteredTickets.length}
+        actions={
+          <>
             <Input
               bare
               size="small"
@@ -359,9 +333,9 @@ export default function CustomerFollowUpsPage() {
               <Bookmark className="icon-sm" />
               Save Filter
             </Button>
-          </div>
-        </div>
-
+          </>
+        }
+      >
         {savedPresets.length > 0 && (
           <div className="row wrap-gap-2 pad-top border-top-light">
             <span className="text-11px text-muted text-semibold">Saved Filters:</span>
@@ -389,7 +363,7 @@ export default function CustomerFollowUpsPage() {
             ))}
           </div>
         )}
-      </div>
+      </FilterBar>
 
       {/* 4-Column Board (Overdue / Today / Hold Tickets / Completed) */}
       <div className="grid-1 gap-4 align-stretch customer-follow-ups-grid">

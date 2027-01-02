@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Edit3, MoreVertical, Plus, Power, Search } from 'lucide-react'
-import { Avatar, Badge, Button, ConfirmDialog, Dropdown, Input, Table } from '@/components/elements'
+import { Edit3, MoreVertical, Plus, Power } from 'lucide-react'
+import {
+  Avatar,
+  Badge,
+  Button,
+  ConfirmDialog,
+  Dropdown,
+  FilterBar,
+  Table,
+} from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { createEmployee, toggleEmployeeStatus, updateEmployee } from '@/redux/slices/internalSupportSlice'
 import { AddInternalEmployeeModal } from '@/components/modals/usermanagement/AddInternalEmployeeModal'
@@ -89,19 +97,9 @@ export default function InternalTeamPage({ filterMode = 'all' }) {
         </Button>
       </div>
 
-      <div className="toolbar-box">
-        <div className="anchor max-w-96">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search employee name or email..."
-            className="full-width-pl-9"
-          />
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search employee name or email' }}
+      />
 
       <div className="table-card">
         <div className="table-scroll">

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowRight, CheckCircle2, Clock, Headphones } from 'lucide-react'
-import { Badge, Button } from '@/components/elements'
+import { Badge, Button, StatCard, WelcomeBanner } from '@/components/elements'
 import { useSelector } from 'react-redux'
 
 export default function SupportDeskDashboardPage() {
@@ -20,20 +20,16 @@ export default function SupportDeskDashboardPage() {
   }, [supportTickets, currentUser])
 
   const kpis = [
-    { label: 'My Assigned Tickets', value: stats.myCount, icon: Headphones, bg: 'tone-success' },
-    { label: 'Open Software Tickets', value: stats.open, icon: AlertCircle, bg: 'tone-warning' },
-    { label: 'In Progress', value: stats.inProgress, icon: Clock, bg: 'tone-sky' },
-    { label: 'Resolved', value: stats.resolved, icon: CheckCircle2, bg: 'tone-success' },
+    { label: 'My Assigned Tickets', value: stats.myCount, icon: Headphones, tone: 'green', sub: 'Assigned to you' },
+    { label: 'Open Software Tickets', value: stats.open, icon: AlertCircle, tone: 'amber', sub: 'Waiting to be picked up' },
+    { label: 'In Progress', value: stats.inProgress, icon: Clock, tone: 'sky', sub: 'Being worked on' },
+    { label: 'Resolved', value: stats.resolved, icon: CheckCircle2, tone: 'emerald', sub: 'Completed requests' },
   ]
 
   return (
     <div className="stack-xl">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Platform Support <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Dashboard</span>
-          </div>
           <h1 className="page-title">
             ASKEVA Platform Support Desk
           </h1>
@@ -46,21 +42,26 @@ export default function SupportDeskDashboardPage() {
         </Button>
       </div>
 
+      <WelcomeBanner
+        message="here is how the support desk is doing"
+        stats={[
+          { label: 'All tickets', value: stats.total },
+          { label: 'Still active', value: stats.open + stats.inProgress },
+        ]}
+      />
+
       <div className="grid-1 gap-4 stat-grid">
-        {kpis.map((k) => {
-          const Icon = k.icon
-          return (
-            <div key={k.label} className="stack-xs p-5-bg-surface-shadow rounded-4-border-80">
-              <div className="row between">
-                <span className="text-small text-muted text-semibold">{k.label}</span>
-                <span className={`platform-support-dashboard-label ${k.bg}`}>
-                  <Icon className="icon-md" />
-                </span>
-              </div>
-              <div className="bold-tabular-strong text-3xl">{k.value}</div>
-            </div>
-          )
-        })}
+        {kpis.map(({ icon: Icon, ...k }, index) => (
+          <StatCard
+            key={k.label}
+            title={k.label}
+            value={k.value}
+            subtitle={k.sub}
+            tone={k.tone}
+            icon={<Icon className="icon-lg" />}
+            index={index}
+          />
+        ))}
       </div>
 
       <div className="table-card">

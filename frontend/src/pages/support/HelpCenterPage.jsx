@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Headphones, Plus, Search } from 'lucide-react'
-import { Badge, Button, Input, Select } from '@/components/elements'
+import { Headphones, Plus } from 'lucide-react'
+import { Badge, Button, FilterBar } from '@/components/elements'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import {
   addSupportTicket,
@@ -221,83 +221,48 @@ export default function HelpCenterPage() {
       </div>
 
       {/* Filters above Your ASKEVA Software Support Tickets (Change 57) */}
-      <div className="row toolbar-box wrap-gap-2-5">
-        <Select
-          bare
-          size="small"
-          aria-label="Filter by status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="all">All Statuses</option>
-          {LIFECYCLE_STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </Select>
-        <Select
-          bare
-          size="small"
-          aria-label="Filter by category"
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-        >
-          <option value="all">All Categories</option>
-          {Object.keys(SUBCATEGORIES).map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </Select>
-        <Select
-          bare
-          size="small"
-          aria-label="Filter by priority"
-          value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value)}
-        >
-          <option value="all">All Priorities</option>
-          <option value="HIGH">HIGH</option>
-          <option value="MEDIUM">MEDIUM</option>
-          <option value="LOW">LOW</option>
-        </Select>
-        <Input
-          bare
-          size="small"
-          type="date"
-          aria-label="Filter by submission date"
-          value={dateFilter}
-          onChange={(e) => setDateFilter(e.target.value)}
-        />
-        {(statusFilter !== 'all' || categoryFilter !== 'all' || priorityFilter !== 'all' || dateFilter) && (
-          <Button
-            variant="plain"
-            onClick={() => {
-              setStatusFilter('all')
-              setCategoryFilter('all')
-              setPriorityFilter('all')
-              setDateFilter('')
-            }}
-            className="text-small medium clickable text-danger-600 push-right help-center-clear-filters-button"
-          >
-            Clear Filters
-          </Button>
-        )}
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search your platform support tickets' }}
+        filters={[
+          {
+            label: 'Status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'all', label: 'All Statuses' },
+              ...LIFECYCLE_STATUSES.map((s) => ({ value: s, label: s })),
+            ],
+          },
+          {
+            label: 'Category',
+            value: categoryFilter,
+            onChange: setCategoryFilter,
+            options: [
+              { value: 'all', label: 'All Categories' },
+              ...Object.keys(SUBCATEGORIES).map((c) => ({ value: c, label: c })),
+            ],
+          },
+          {
+            label: 'Priority',
+            value: priorityFilter,
+            onChange: setPriorityFilter,
+            options: [
+              { value: 'all', label: 'All Priorities' },
+              { value: 'HIGH', label: 'HIGH' },
+              { value: 'MEDIUM', label: 'MEDIUM' },
+              { value: 'LOW', label: 'LOW' },
+            ],
+          },
+          { label: 'Submitted on', type: 'date', value: dateFilter, onChange: setDateFilter },
+        ]}
+        count={myPlatformTickets.length}
+      />
 
       <div className="table-card">
         <div className="row border-bottom between gap-3 p-4 help-center-askeva-software-support-bar">
           <div className="row text-body gap-2-bold-strong">
             <Headphones className="icon-md text-primary" />
             <span>Your ASKEVA Software Support Tickets ({myPlatformTickets.length})</span>
-          </div>
-          <div className="relative-full-width help-center-block">
-            <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-            <Input
-              bare
-              size="small"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search your platform support tickets..."
-              className="full-width-pl-9"
-            />
           </div>
         </div>
         {myPlatformTickets.length === 0 ? (

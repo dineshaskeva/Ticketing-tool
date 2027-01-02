@@ -1,20 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Checkbox, Form, FormSection, Input, Modal, NumberInput, Select, Tabs } from '@/components/elements'
+import { ArrowLeft, ArrowRight, Check, CheckCheck, X } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Form,
+  FormSection,
+  Input,
+  Modal,
+  NumberInput,
+  PlanBadge,
+  PlanOverview,
+  Select,
+  Tabs,
+} from '@/components/elements'
 import { getDefaultTicketingModules } from '@/utils/entities/platformUtils'
 import {
+  ANNUAL_RULE_FIELDS,
+  ANNUAL_RULE_OPTIONS,
   createPlanForm,
+  getAnnualPrice,
+  getAnnualSaving,
   getPlanIntegrations,
+  getPlanSavePercent,
   PLAN_LIMIT_FIELDS,
   PLAN_PRICE_FIELDS,
   PLAN_STATUS_OPTIONS,
   planFormToPayload,
   validatePlanForm,
 } from '@/utils/entities/planUtils'
-import { getCoreModules, getModuleGroups } from '@/utils/entities/subscriptionUtils'
+import { getModuleGroups } from '@/utils/entities/subscriptionUtils'
+import { getPlanStyle } from '@/utils/entities/planStyle'
 import { formatINR } from '@/utils/helpers/formatters'
 
 const ALL_MODULES = getDefaultTicketingModules()
-const CORE_MODULES = getCoreModules()
 const MODULE_GROUPS = getModuleGroups()
 const INTEGRATIONS = getPlanIntegrations()
 const STEPS = ['basics', 'limits', 'modules', 'integrations']
@@ -46,49 +65,70 @@ function CheckboxGroup({ title, options, selected, onToggle }) {
   )
 }
 
-function SummaryItem({ label, children }) {
+/** "5/14 modules selected" with buttons to select or clear them all. */
+function SelectionToolbar({ selected, all, noun, onChange }) {
   return (
-    <div className="can-shrink">
-      <dt className="text-small text-muted">{label}</dt>
-      <dd className="text-body medium text-title subscription-plans-summary-value">{children}</dd>
+    <div className="row between wrap gap-3 p-3-bg-surface-muted rounded-3 subscription-plans-toolbar">
+      <span className="text-small text-semibold text-title" aria-live="polite">
+        {selected.length}/{all.length} {noun} selected
+      </span>
+      <div className="row wrap gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          leftIcon={<CheckCheck className="icon-sm" />}
+          disabled={selected.length === all.length}
+          onClick={() => onChange(all)}
+        >
+          Select All
+        </Button>
+        <Button
+          size="sm"
+          variant="danger-outline"
+          leftIcon={<X className="icon-sm" />}
+          disabled={selected.length === 0}
+          onClick={() => onChange([])}
+        >
+          Clear All
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** The annual price the chosen billing rule gives, and what it saves over 12 monthly payments. */
+function AnnualPriceResult({ form }) {
+  const annualPrice = getAnnualPrice(form)
+  const saving = getAnnualSaving(form.monthlyPrice, annualPrice)
+  return (
+    <div className="annual-price-result" aria-live="polite">
+      <span className="text-small text-muted">Calculated Annual Price</span>
+      <div>
+        <strong className="annual-price-value">{annualPrice === null ? '—' : formatINR(annualPrice)}</strong>
+        <span className="text-small text-muted"> / yr</span>
+      </div>
+      {saving > 0 && (
+        <span className="annual-price-saving">
+          Saves {formatINR(saving)} ({getPlanSavePercent({ ...form, annualPrice })}% off)
+        </span>
+      )}
     </div>
   )
 }
 
 function PlanSummary({ form }) {
-  const integrationNames = INTEGRATIONS.filter((i) => form.enabledIntegrations.includes(i.id)).map((i) => i.name)
+  const isActive = form.status !== 'inactive'
+  const name = form.name.trim() || 'New Plan'
   return (
     <FormSection title="Plan Summary" columns={false}>
-      <dl className="stack-md">
-        <div className="grid-1 gap-4 subscription-plans-summary-grid">
-          <SummaryItem label="Plan Name">{form.name.trim() || '—'}</SummaryItem>
-          <SummaryItem label="Plan Status">
-            {PLAN_STATUS_OPTIONS.find((o) => o.value === form.status)?.label || '—'}
-          </SummaryItem>
-          <SummaryItem label="Tagline / Description">{form.tagline.trim() || '—'}</SummaryItem>
-          {PLAN_PRICE_FIELDS.map(({ key, label }) => (
-            <SummaryItem key={key} label={label}>
-              {form[key] === null ? '—' : formatINR(form[key])}
-            </SummaryItem>
-          ))}
-          <SummaryItem label="Annual Save (%)">
-            {form.annualSavePercent === null || form.annualSavePercent === undefined || form.annualSavePercent === ''
-              ? 'Auto'
-              : `${form.annualSavePercent}%`}
-          </SummaryItem>
-          {PLAN_LIMIT_FIELDS.map(({ key, label }) => (
-            <SummaryItem key={key} label={label}>
-              {form[key] === null ? '—' : form[key].toLocaleString('en-IN')}
-            </SummaryItem>
-          ))}
+      <div className={`stack-md plan-tone-${getPlanStyle(name).color}`}>
+        <div className="row wrap gap-2">
+          <PlanBadge name={name} size="lg" />
+          <Badge tone={isActive ? 'emerald' : 'slate'} dot>{isActive ? 'Active' : 'Inactive'}</Badge>
+          {form.tagline.trim() && <span className="text-small text-muted">{form.tagline.trim()}</span>}
         </div>
-        <SummaryItem label={`Modules (${form.enabledModules.length}/${ALL_MODULES.length})`}>
-          {form.enabledModules.join(', ') || 'None selected'}
-        </SummaryItem>
-        <SummaryItem label={`Integrations (${integrationNames.length}/${INTEGRATIONS.length})`}>
-          {integrationNames.join(', ') || 'None selected'}
-        </SummaryItem>
-      </dl>
+        <PlanOverview plan={{ ...form, annualPrice: getAnnualPrice(form) }} showLimits />
+      </div>
     </FormSection>
   )
 }
@@ -116,6 +156,13 @@ export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
   const isLastStep = stepIndex === STEPS.length - 1
 
   const update = (patch) => setForm((prev) => ({ ...prev, ...patch }))
+  // Switching to a custom price starts from the price the last rule gave
+  const changeAnnualRule = (annualBillingRule) =>
+    setForm((prev) => ({
+      ...prev,
+      annualBillingRule,
+      annualPrice: annualBillingRule === 'custom' ? getAnnualPrice(prev) : prev.annualPrice,
+    }))
   const toggle = (field, value) =>
     setForm((prev) => ({
       ...prev,
@@ -154,11 +201,13 @@ export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
     { key: 'integrations', label: `4. Integrations (${form.enabledIntegrations.length}/${INTEGRATIONS.length})` },
   ]
 
-  const numberField = ({ key, label }) => (
+  const numberField = ({ key, label, min = 0, max }) => (
     <NumberInput
       key={key}
       label={label}
       value={form[key]}
+      min={min}
+      {...(max && { max })}
       onChange={(value) => update({ [key]: value })}
       error={shownErrors[key]}
       required
@@ -177,10 +226,20 @@ export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
           <Button variant="secondary" className="subscription-plans-cancel" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="secondary" disabled={stepIndex === 0} onClick={() => goTo(STEPS[stepIndex - 1])}>
+          <Button
+            variant="secondary"
+            leftIcon={<ArrowLeft className="icon-sm" />}
+            disabled={stepIndex === 0}
+            onClick={() => goTo(STEPS[stepIndex - 1])}
+          >
             Previous
           </Button>
-          <Button type="submit" form="plan-editor-form">
+          <Button
+            type="submit"
+            form="plan-editor-form"
+            leftIcon={isLastStep && <Check className="icon-sm" />}
+            rightIcon={!isLastStep && <ArrowRight className="icon-sm" />}
+          >
             {isLastStep ? 'Save Plan Changes' : 'Next'}
           </Button>
         </>
@@ -222,17 +281,21 @@ export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
             </FormSection>
 
             <FormSection title="Pricing (INR)" columns={false}>
-              <div className="grid-1 gap-4 subscription-plans-limits-grid">
-                {PLAN_PRICE_FIELDS.map(numberField)}
-                <NumberInput
-                  label="Annual Save (%)"
-                  min={0}
-                  max={100}
-                  placeholder="e.g. 17"
-                  value={form.annualSavePercent}
-                  onChange={(value) => update({ annualSavePercent: value })}
-                  error={shownErrors.annualSavePercent}
-                />
+              <div className="stack-md">
+                <div className="grid-1 gap-4 form-grid">
+                  {numberField(PLAN_PRICE_FIELDS[0])}
+                  <Select
+                    label="Annual Billing Rule"
+                    options={ANNUAL_RULE_OPTIONS}
+                    value={form.annualBillingRule}
+                    onChange={(e) => changeAnnualRule(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="annual-price-panel">
+                  {numberField(ANNUAL_RULE_FIELDS[form.annualBillingRule])}
+                  <AnnualPriceResult form={form} />
+                </div>
               </div>
             </FormSection>
           </div>
@@ -254,22 +317,12 @@ export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
 
         {step === 'modules' && (
           <div className="stack-md">
-            <div className="row between wrap gap-3 p-3-bg-surface-muted rounded-3 subscription-plans-toolbar">
-              <span className="text-small text-semibold text-title" aria-live="polite">
-                {form.enabledModules.length}/{ALL_MODULES.length} modules selected
-              </span>
-              <div className="row wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={() => update({ enabledModules: ALL_MODULES })}>
-                  Enable All
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => update({ enabledModules: [] })}>
-                  Disable All
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => update({ enabledModules: CORE_MODULES })}>
-                  Core Only
-                </Button>
-              </div>
-            </div>
+            <SelectionToolbar
+              selected={form.enabledModules}
+              all={ALL_MODULES}
+              noun="modules"
+              onChange={(enabledModules) => update({ enabledModules })}
+            />
             {MODULE_GROUPS.map((group) => (
               <CheckboxGroup
                 key={group.title}
@@ -284,11 +337,12 @@ export function PlanEditorModal({ open, plan, plans, onClose, onSave }) {
 
         {step === 'integrations' && (
           <div className="stack-md">
-            <div className="row between wrap gap-2 p-3-bg-surface-muted rounded-3 subscription-plans-toolbar">
-              <span className="text-small text-semibold text-title" aria-live="polite">
-                {form.enabledIntegrations.length}/{INTEGRATIONS.length} integrations selected
-              </span>
-            </div>
+            <SelectionToolbar
+              selected={form.enabledIntegrations}
+              all={INTEGRATIONS.map((item) => item.id)}
+              noun="integrations"
+              onChange={(enabledIntegrations) => update({ enabledIntegrations })}
+            />
             <CheckboxGroup
               title="Platform Integrations"
               options={INTEGRATIONS.map((i) => ({ value: i.id, label: i.name }))}

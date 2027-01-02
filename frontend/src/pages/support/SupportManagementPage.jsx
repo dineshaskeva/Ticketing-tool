@@ -1,20 +1,13 @@
 import { useMemo, useState } from 'react'
-import {
-  CheckCircle2,
-  Eye,
-  MoreVertical,
-  Search,
-  Send,
-  UserPlus,
-} from 'lucide-react'
+import { CheckCircle2, Eye, MoreVertical, Send, UserPlus } from 'lucide-react'
 import {
   Badge,
   Button,
   ConfirmDialog,
   Drawer,
   Dropdown,
+  FilterBar,
   Form,
-  Input,
   Select,
   Table,
   Textarea,
@@ -81,11 +74,6 @@ export default function SupportManagementPage() {
   return (
     <div className="stack-lg">
       <div>
-        <div className="text-small text-muted mb-1">
-          Super Admin <span className="text-pale dot-separator">/</span> Platform Support{' '}
-          <span className="text-pale dot-separator">/</span>{' '}
-          <span className="medium text-title">ASKEVA Platform Support</span>
-        </div>
         <h1 className="page-title">
           ASKEVA Platform Support
         </h1>
@@ -95,36 +83,24 @@ export default function SupportManagementPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="row toolbar-box gap-3 wrap">
-        <div className="fill-space anchor search-box">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search ticket ID, business, owner, or subject..."
-            className="full-width-pl-9"
-          />
-        </div>
-        <Select
-          bare
-          size="small"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="All">All Statuses</option>
-          <option value="Open">Open</option>
-          <option value="In Progress">In Progress</option>
-          <option value="Resolved">Resolved</option>
-        </Select>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search ticket ID, business, owner, or subject' }}
+        filters={[
+          {
+            label: 'Status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'All', label: 'All Statuses' },
+              { value: 'Open', label: 'Open' },
+              { value: 'In Progress', label: 'In Progress' },
+              { value: 'Resolved', label: 'Resolved' },
+            ],
+          },
+        ]}
+        count={filtered.length}
+        onChange={() => setPage(1)}
+      />
 
       {/* Table */}
       <div className="table-card">

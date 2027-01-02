@@ -134,8 +134,16 @@ export default function NotificationsPage() {
       else if (role === 'SUPER_ADMIN') navigate(`/superadmin`)
       return
     }
-    if ((cat === 'Subscription' || cat === 'Payments') && role === 'BUSINESS_OWNER') {
-      navigate('/owner/subscription')
+    if (/^integration request/i.test(notif.title) && ['BUSINESS_OWNER', 'SUPER_ADMIN'].includes(role)) {
+      navigate(role === 'SUPER_ADMIN' ? '/superadmin/integrations/approvals' : '/owner/integrations/requests')
+    } else if (cat === 'Payments' && role === 'BUSINESS_OWNER') {
+      navigate('/owner/billing/invoices')
+    } else if (cat === 'Subscription' && role === 'BUSINESS_OWNER') {
+      navigate(/plan request/i.test(notif.title) ? '/owner/subscriptions/requests' : '/owner/subscriptions/plans')
+    } else if (cat === 'Payments' && role === 'SUPER_ADMIN') {
+      navigate(`/superadmin/finance?tab=${/ready to invoice/i.test(notif.title) ? 'ready' : 'payments'}`)
+    } else if (cat === 'Subscription' && role === 'SUPER_ADMIN') {
+      navigate('/superadmin/approvals')
     } else if (cat === 'System Updates' && role === 'BUSINESS_OWNER') {
       navigate('/owner/audit')
     }

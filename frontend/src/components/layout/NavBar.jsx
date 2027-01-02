@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Building2,
-  Calendar,
   ChevronDown,
   Compass,
   LogOut,
@@ -15,27 +14,12 @@ import {
 } from 'lucide-react'
 import { Avatar, Badge, Button, Dropdown } from '@/components/elements'
 import { NotificationBell } from '@/components/elements/NotificationBell'
+import { HeaderGreeting } from '@/components/layout/HeaderGreeting'
 import { getRoleLabel, isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import { updateCurrentUser } from '@/redux/slices/authSlice'
 import { setAvailability } from '@/redux/slices/usersSlice'
 import { cn } from '@/utils/helpers/cn'
-
-function getGreeting() {
-  const hr = new Date().getHours()
-  if (hr < 12) return 'Good Morning'
-  if (hr < 17) return 'Good Afternoon'
-  return 'Good Evening'
-}
-
-function getFormattedToday() {
-  return new Date().toLocaleDateString('en-IN', {
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  })
-}
 
 export function NavBar({
   criticalAlertCount,
@@ -77,11 +61,7 @@ export function NavBar({
         >
           <PanelLeft className="icon-md" />
         </Button>
-        <div className="can-shrink">
-          <h1 className="ellipsis bold text-ink leading-1-25 app-layout-first-name-title">
-            {getGreeting()}, <span className="text-primary">{firstName}</span>
-          </h1>
-        </div>
+        <HeaderGreeting name={firstName} role={getRoleLabel(currentUser)} />
       </div>
 
       <div className="row gap-2 app-layout-view-tour-row">
@@ -139,12 +119,6 @@ export function NavBar({
             }))}
           />
         )}
-
-        {/* Date Pill */}
-        <div className="is-hidden text-small gap-1-5 text-semibold no-shrink-rounded-3 app-layout-panel">
-          <Calendar className="icon-sm text-primary-dark" />
-          <span>{getFormattedToday()}</span>
-        </div>
 
         {/* Quick Role Switch Modal Button */}
         <Button

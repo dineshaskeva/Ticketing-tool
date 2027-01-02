@@ -22,6 +22,7 @@ import { NavBar } from '@/components/layout/NavBar'
 import { SideBar } from '@/components/layout/SideBar'
 import { buildNavItems } from '@/components/layout/navigation'
 import { applyTheme, useTheme } from '@/theme/theme.js'
+import { PlanActivatedModal } from '@/components/modals/subscriptionmanagement/PlanActivatedModal'
 import { SwitchRoleModal } from '@/components/modals/layout/SwitchRoleModal'
 
 export function AppLayout() {
@@ -440,6 +441,8 @@ export function AppLayout() {
           )
         })()}
       </AnimatePresence>
+
+      <PlanActivatedModal />
 
       {/* Quick Role Switch Modal */}
       <SwitchRoleModal

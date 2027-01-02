@@ -2,19 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
-  ArrowRightLeft,
-  Check,
-  Copy,
+  CheckCircle2,
+  Clock,
   Edit2,
   Eye,
   EyeOff,
-  KeyRound,
   MoreVertical,
   Plus,
   Power,
   ShieldAlert,
-  ShieldCheck,
   Ticket,
+  Timer,
   Trash2,
 } from 'lucide-react'
 import { TicketDrawer } from '@/components/elements/TicketDrawer'
@@ -26,10 +24,12 @@ import {
   DataTable,
   Drawer,
   Dropdown,
+  FilterBar,
   Form,
   Input,
   PriorityBadge,
   Select,
+  StatCard,
   StatusBadge,
 } from '@/components/elements'
 import { usePermission } from '@/hooks/usePermission'
@@ -312,10 +312,6 @@ export default function TeamPage() {
       {/* Header */}
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Business <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Team Management</span>
-          </div>
           <h1 className="page-title">Team Management</h1>
           <p className="text-body text-muted mt-0-5">
             Create managers and support agents (L1/L2), manage roles, and monitor workload in one place
@@ -361,55 +357,54 @@ export default function TeamPage() {
           emptyTitle="No team members found"
           emptyDescription="Add managers or L1/L2 support agents to start routing and resolving tickets."
           filtersSlot={
-            <div className="row wrap-gap-2">
-              <Select
-                bare
-                size="small"
-                aria-label="Filter by role"
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
-              >
-                <option value="all">All Roles ({allTeamMembers.length})</option>
-                <option value="MANAGER">Managers</option>
-                <option value="L1_AGENT">L1 Support Agents</option>
-                <option value="L2_AGENT">L2 Support Agents</option>
-              </Select>
-              <Select
-                bare
-                size="small"
-                aria-label="Filter by status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="all">All Status</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </Select>
-              <Select
-                bare
-                size="small"
-                aria-label="Filter by availability"
-                value={availabilityFilter}
-                onChange={(e) => setAvailabilityFilter(e.target.value)}
-              >
-                <option value="all">All Availability</option>
-                <option value="online">Online</option>
-                <option value="away">Away</option>
-                <option value="offline">Offline</option>
-              </Select>
-              <Select
-                bare
-                size="small"
-                aria-label="Filter by workload"
-                value={workloadFilter}
-                onChange={(e) => setWorkloadFilter(e.target.value)}
-              >
-                <option value="all">All Workloads</option>
-                <option value="available">Within Capacity</option>
-                <option value="near">Near Capacity</option>
-                <option value="over">Over Capacity</option>
-              </Select>
-            </div>
+            <FilterBar
+              embedded
+              filters={[
+                {
+                  label: 'Role',
+                  value: roleFilter,
+                  onChange: setRoleFilter,
+                  options: [
+                    { value: 'all', label: `All Roles (${allTeamMembers.length})` },
+                    { value: 'MANAGER', label: 'Managers' },
+                    { value: 'L1_AGENT', label: 'L1 Support Agents' },
+                    { value: 'L2_AGENT', label: 'L2 Support Agents' },
+                  ],
+                },
+                {
+                  label: 'Status',
+                  value: statusFilter,
+                  onChange: setStatusFilter,
+                  options: [
+                    { value: 'all', label: 'All Status' },
+                    { value: 'active', label: 'Active' },
+                    { value: 'inactive', label: 'Inactive' },
+                  ],
+                },
+                {
+                  label: 'Availability',
+                  value: availabilityFilter,
+                  onChange: setAvailabilityFilter,
+                  options: [
+                    { value: 'all', label: 'All Availability' },
+                    { value: 'online', label: 'Online' },
+                    { value: 'away', label: 'Away' },
+                    { value: 'offline', label: 'Offline' },
+                  ],
+                },
+                {
+                  label: 'Workload',
+                  value: workloadFilter,
+                  onChange: setWorkloadFilter,
+                  options: [
+                    { value: 'all', label: 'All Workloads' },
+                    { value: 'available', label: 'Within Capacity' },
+                    { value: 'near', label: 'Near Capacity' },
+                    { value: 'over', label: 'Over Capacity' },
+                  ],
+                },
+              ]}
+            />
           }
           columns={[
             {
@@ -754,18 +749,9 @@ export default function TeamPage() {
               </div>
 
               <div className="gap-3 grid-cols-3">
-                <div className="rounded-3-border p-3-bg-surface">
-                  <div className="text-11px text-muted">Pending</div>
-                  <div className="text-xl bold tabular text-warning-600">{stats.pending}</div>
-                </div>
-                <div className="rounded-3-border p-3-bg-surface">
-                  <div className="text-11px text-muted">In Progress</div>
-                  <div className="text-xl bold tabular text-sky-600">{stats.inProgress}</div>
-                </div>
-                <div className="rounded-3-border p-3-bg-surface">
-                  <div className="text-11px text-muted">Completed</div>
-                  <div className="text-xl text-success-600 bold tabular">{stats.completed}</div>
-                </div>
+                <StatCard title="Pending" value={stats.pending} icon={<Clock className="icon-lg" />} tone="amber" />
+                <StatCard title="In Progress" value={stats.inProgress} icon={<Timer className="icon-lg" />} tone="sky" index={1} />
+                <StatCard title="Completed" value={stats.completed} icon={<CheckCircle2 className="icon-lg" />} tone="emerald" index={2} />
               </div>
 
               <div>

@@ -11,6 +11,7 @@ const TONE_CLASSES = {
   emerald: 'badge-tone-emerald',
   rose: 'badge-tone-rose',
   indigo: 'badge-tone-indigo',
+  violet: 'badge-tone-violet',
 }
 
 const DOT_CLASSES = {
@@ -22,6 +23,7 @@ const DOT_CLASSES = {
   emerald: 'bar-success',
   rose: 'bar-danger',
   indigo: 'bar-primary',
+  violet: 'badge-dot-violet',
 }
 
 export function Badge({ children, tone = 'slate', dot = false, className = '' }) {

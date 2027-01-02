@@ -158,12 +158,6 @@ export default function TicketQueuePage() {
       <div className="stack-column-gap-4 between page-header-center">
         <div className="row gap-3 wrap">
           <h1 className="page-title-ink">Tickets Management</h1>
-          <span className="is-hidden text-pale dot-separator-wide">|</span>
-          <div className="row text-small text-muted gap-1-5">
-            <span className="text-primary medium">Home</span>
-            <span>&gt;</span>
-            <span className="text-semibold text-primary-dark">Tickets Management</span>
-          </div>
         </div>
 
         <div className="row wrap-gap-2">

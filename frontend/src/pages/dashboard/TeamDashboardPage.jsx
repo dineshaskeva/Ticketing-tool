@@ -14,6 +14,14 @@ import {
   ArrowRight,
   CheckCircle2,
   CheckSquare,
+  Clock,
+  Code2,
+  Eye,
+  Inbox,
+  ListTodo,
+  PauseCircle,
+  ShieldCheck,
+  Timer,
 } from 'lucide-react'
 import { TicketDrawer } from '@/components/elements/TicketDrawer'
 import {
@@ -23,7 +31,9 @@ import {
   PriorityBadge,
   Select,
   SLARing,
+  StatCard,
   StatusBadge,
+  WelcomeBanner,
 } from '@/components/elements'
 import { ticketService } from '@/services/ticketService'
 import { useDispatch, useSelector } from 'react-redux'
@@ -62,20 +72,21 @@ export default function TeamDashboardPage() {
       return riskLevel === 'critical' || riskLevel === 'warning'
     }).length
 
-    return [
-      { label: 'Total Tickets', value: companyTickets.length, tone: 'text-strong' },
-      { label: 'New Tickets', value: countBy('new'), tone: 'manager-dashboard-new-tickets-tone' },
-      { label: 'To Do', value: countBy('assigned'), tone: 'manager-dashboard-do-tone' },
-      { label: 'In Progress', value: countBy('in_progress'), tone: 'text-warning-dark' },
-      { label: 'On Hold', value: countBy('on_hold'), tone: 'manager-dashboard-hold-tone' },
-      { label: 'Approval Pending', value: countBy('approval'), tone: 'manager-dashboard-approval-pending-tone' },
-      { label: 'With Developer', value: countBy('jira_dev'), tone: 'manager-dashboard-developer-tone' },
-      { label: 'Review', value: countBy('resolved'), tone: 'text-success-dark' },
-      { label: 'Completed', value: countBy('closed'), tone: 'manager-dashboard-completed-tone' },
-      { label: 'Overdue Tickets', value: overdue, tone: 'text-danger-dark' },
-      { label: 'SLA Breached', value: overdue, tone: 'text-danger-dark' },
-      { label: 'SLA At Risk', value: slaAtRisk, tone: 'text-warning-dark' },
-    ]
+    return {
+      breached: overdue,
+      cards: [
+        { label: 'New Tickets', value: countBy('new'), icon: Inbox, tone: 'sky' },
+        { label: 'To Do', value: countBy('assigned'), icon: ListTodo, tone: 'violet' },
+        { label: 'In Progress', value: countBy('in_progress'), icon: Timer, tone: 'amber' },
+        { label: 'On Hold', value: countBy('on_hold'), icon: PauseCircle, tone: 'orange' },
+        { label: 'Approval Pending', value: countBy('approval'), icon: ShieldCheck, tone: 'violet' },
+        { label: 'With Developer', value: countBy('jira_dev'), icon: Code2, tone: 'sky' },
+        { label: 'Review', value: countBy('resolved'), icon: Eye, tone: 'green' },
+        { label: 'Completed', value: countBy('closed'), icon: CheckCircle2, tone: 'emerald' },
+        { label: 'Overdue Tickets', value: overdue, icon: AlertTriangle, tone: 'rose' },
+        { label: 'SLA At Risk', value: slaAtRisk, icon: Clock, tone: 'amber' },
+      ],
+    }
   }, [companyTickets])
 
   const l1Loads = useMemo(
@@ -170,13 +181,25 @@ export default function TeamDashboardPage() {
         </div>
       </div>
 
-      {/* 12 Live KPI Cards */}
-      <div className="half-grid manager-dashboard-grid">
-        {kpis.map((k) => (
-          <div key={k.label} className="p-3-5-bg-surface rounded-3 shadow manager-dashboard-label-card">
-            <div className="text-11px text-muted text-semibold">{k.label}</div>
-            <div className={`manager-dashboard-value-text ${k.tone}`}>{k.value}</div>
-          </div>
+      <WelcomeBanner
+        message="here is how your team is doing"
+        stats={[
+          { label: 'Total tickets', value: companyTickets.length },
+          { label: 'SLA breached', value: kpis.breached },
+        ]}
+      />
+
+      {/* Live KPI cards */}
+      <div className="compact-stat-grid">
+        {kpis.cards.map(({ icon: Icon, ...k }, index) => (
+          <StatCard
+            key={k.label}
+            title={k.label}
+            value={k.value}
+            tone={k.tone}
+            icon={<Icon className="icon-md" />}
+            index={index}
+          />
         ))}
       </div>
 

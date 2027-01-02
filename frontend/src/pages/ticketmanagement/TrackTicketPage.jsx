@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import {
   Avatar,
+  BackButton,
   Badge,
   Button,
   EmptyState,
@@ -342,9 +343,7 @@ export default function TrackTicketPage() {
                         Reopen Ticket
                       </Button>
                     )}
-                    <Button variant="ghost" onClick={() => navigate('/customer')}>
-                      Back to My Tickets
-                    </Button>
+                    <BackButton onClick={() => navigate('/customer')}>Back to My Tickets</BackButton>
                   </div>
                 </div>
               </>

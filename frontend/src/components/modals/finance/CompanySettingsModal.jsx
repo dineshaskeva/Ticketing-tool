@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Mail, RotateCcw, Save, Trash2, Upload } from 'lucide-react'
 import { Button, FilePicker, Input, Modal } from '@/components/elements'
-import { DEFAULT_COMPANY_SETTINGS, ProformaPreviewSheet } from '@/components/tabs/ProformaInvoiceStudio'
+import { InvoiceSheet } from '@/components/tabs/InvoiceSheet'
+import { DEFAULT_COMPANY_SETTINGS } from '@/components/tabs/ProformaInvoiceStudio'
 import { addToast } from '@/redux/slices/toastsSlice'
 
 export function CompanySettingsModal({ open, onClose, settings, onSave }) {
@@ -19,13 +20,10 @@ export function CompanySettingsModal({ open, onClose, settings, onSave }) {
 
   const sampleDoc = {
     proformaNumber: 'ASK/PI/0000/001',
-    dateDisplay: new Date().toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    }),
+    date: new Date().toISOString(),
     heading: 'WEBSITE PURCHASE',
-    customerName: 'Sample Customer,',
+    customerName: 'Sample Customer',
+    attention: 'Contact person',
     billingAddress: 'No 7, Industrial Estate,\nMain Road,\nCity,\nTamil Nadu 600001.',
     items: [{ description: 'Website purchase (example.com)', amount: 2500 }],
     discount: 0,
@@ -238,7 +236,7 @@ export function CompanySettingsModal({ open, onClose, settings, onSave }) {
         {/* Right Live Preview */}
         <div className="rounded-3 bg-surface-subtle can-shrink p-3 proforma-invoice-studio-box">
           <div className="full-width can-shrink proforma-invoice-studio-block-2">
-            <ProformaPreviewSheet doc={sampleDoc} company={draft} />
+            <InvoiceSheet doc={sampleDoc} company={draft} />
           </div>
         </div>
       </div>

@@ -1,8 +1,16 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, Clock, Ticket } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Clock, Inbox, ListTodo, PauseCircle, Ticket, Timer } from 'lucide-react'
 import { TicketDrawer } from '@/components/elements/TicketDrawer'
-import { Badge, Button, PriorityBadge, SLARing, StatusBadge } from '@/components/elements'
+import {
+  Badge,
+  Button,
+  PriorityBadge,
+  SLARing,
+  StatCard,
+  StatusBadge,
+  WelcomeBanner,
+} from '@/components/elements'
 import { useSelector } from 'react-redux'
 import { formatRelativeTime } from '@/utils/helpers/formatters'
 import { getSlaStatus } from '@/utils/domain/sla'
@@ -42,15 +50,18 @@ export default function MyWorkDashboardPage() {
   const kpis = useMemo(() => {
     const byStatus = (st) => myTickets.filter((t) => t.status === st).length
     return [
-      { label: isL1 ? 'Assigned L1 Tickets' : 'Assigned L2 Tickets', value: myTickets.length },
-      { label: 'New', value: byStatus('new') },
-      { label: 'To Do', value: byStatus('assigned') },
-      { label: 'In Progress', value: byStatus('in_progress') },
-      { label: 'On Hold', value: byStatus('on_hold') },
-      { label: isL1 ? 'Pending Escalation' : 'Pending Handoff', value: myPendingEscalations },
-      { label: 'Completed', value: myTickets.filter((t) => ['resolved', 'closed'].includes(t.status)).length },
+      { label: 'New', value: byStatus('new'), icon: Inbox, tone: 'sky' },
+      { label: 'To Do', value: byStatus('assigned'), icon: ListTodo, tone: 'violet' },
+      { label: 'In Progress', value: byStatus('in_progress'), icon: Timer, tone: 'amber' },
+      { label: 'On Hold', value: byStatus('on_hold'), icon: PauseCircle, tone: 'orange' },
+      {
+        label: 'Completed',
+        value: myTickets.filter((t) => ['resolved', 'closed'].includes(t.status)).length,
+        icon: CheckCircle2,
+        tone: 'emerald',
+      },
     ]
-  }, [myTickets, myPendingEscalations, isL1])
+  }, [myTickets])
 
   const priorityDist = useMemo(
     () =>
@@ -102,13 +113,25 @@ export default function MyWorkDashboardPage() {
         </div>
       </div>
 
+      <WelcomeBanner
+        message="here is your work queue"
+        stats={[
+          { label: isL1 ? 'Assigned L1 tickets' : 'Assigned L2 tickets', value: myTickets.length },
+          { label: isL1 ? 'Pending escalation' : 'Pending handoff', value: myPendingEscalations },
+        ]}
+      />
+
       {/* KPIs */}
-      <div className="half-grid agent-dashboard-grid">
-        {kpis.map((k) => (
-          <div key={k.label} className="rounded-3-border p-3-5-bg-surface shadow">
-            <div className="text-11px text-muted text-semibold">{k.label}</div>
-            <div className="bold-tabular-strong text-3xl mt-1">{k.value}</div>
-          </div>
+      <div className="compact-stat-grid">
+        {kpis.map(({ icon: Icon, ...k }, index) => (
+          <StatCard
+            key={k.label}
+            title={k.label}
+            value={k.value}
+            tone={k.tone}
+            icon={<Icon className="icon-md" />}
+            index={index}
+          />
         ))}
       </div>
 

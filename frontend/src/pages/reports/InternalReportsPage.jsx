@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useSelector } from 'react-redux'
+import { ArrowUpRight, CheckCircle2, Ticket } from 'lucide-react'
+import { StatCard } from '@/components/elements'
 import { getInternalStatuses } from '@/utils/entities/internalSupportUtils'
 
 const INTERNAL_STATUSES = getInternalStatuses()
@@ -38,20 +40,9 @@ export default function InternalReportsPage() {
       </div>
 
       <div className="grid-1 gap-4 three-column-grid">
-        <div className="p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="text-small text-muted text-semibold">Total Internal Tickets</div>
-          <div className="text-3xl bold mt-1 text-strong-2">{tickets.length}</div>
-        </div>
-        <div className="p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="text-small text-muted text-semibold">Resolved / Closed</div>
-          <div className="text-3xl bold text-success-700 mt-1">
-            {tickets.filter((t) => ['Resolved', 'Closed'].includes(t.status)).length}
-          </div>
-        </div>
-        <div className="p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="text-small text-muted text-semibold">L1-to-L2 Escalations</div>
-          <div className="text-3xl bold mt-1 text-warning-700">{escalations.length}</div>
-        </div>
+        <StatCard title="Total Internal Tickets" value={tickets.length} icon={<Ticket className="icon-lg" />} tone="green" />
+        <StatCard title="Resolved / Closed" value={tickets.filter((t) => ['Resolved', 'Closed'].includes(t.status)).length} icon={<CheckCircle2 className="icon-lg" />} tone="emerald" index={1} />
+        <StatCard title="L1-to-L2 Escalations" value={escalations.length} icon={<ArrowUpRight className="icon-lg" />} tone="amber" index={2} />
       </div>
 
       <div className="grid-1 gap-5 internal-reports-tickets-status-grid">

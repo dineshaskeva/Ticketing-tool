@@ -48,10 +48,6 @@ export default function BusinessSettingsPage() {
     <div ref={containerRef} className="stack-xl">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Administrator <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Business Settings</span>
-          </div>
           <h1 className="page-title">Business Settings</h1>
           <p className="text-body text-muted mt-0-5">
             Manage your business profile, branding, sidebar layout, customer portal, and ticket policies in one place

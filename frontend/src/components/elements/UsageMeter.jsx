@@ -1,17 +1,17 @@
 import { Progress } from 'antd'
 import { DetailIcon } from '@/components/elements/DetailPanel'
 
-/** Share of a limit that is used, in percent. It can be above 100. */
-export const getUsagePercent = (used, limit) => Math.round((used / Math.max(1, limit)) * 100)
+/** Share of a limit that is used, in percent. Rounded down, so 100 means the limit is really reached. */
+export const getUsagePercent = (used, limit) => Math.floor((used * 100) / Math.max(1, limit))
 
 function getBarColor(percent) {
   if (percent >= 100) return 'var(--danger)'
-  if (percent >= 80) return 'var(--warning)'
+  if (percent >= 50) return 'var(--warning)'
   return 'var(--primary)'
 }
 
-/** "Label, used / limit" with a bar below. The bar turns amber at 80% and red when full. */
-export function UsageBar({ label, used, limit }) {
+/** "Label, used / limit" with a bar below. The bar turns amber at 50% and red when full. */
+function UsageBar({ label, used, limit }) {
   const percent = getUsagePercent(used, limit)
   return (
     <div className="full-width can-shrink">
@@ -38,6 +38,28 @@ export function UsageMeter({ icon, tone, ...bar }) {
     <div className="detail-tile">
       <DetailIcon icon={icon} tone={tone} />
       <UsageBar {...bar} />
+    </div>
+  )
+}
+
+/** One compact line for tables: icon, label, short bar and "used / limit". */
+export function UsageLine({ icon, tone, label, used, limit }) {
+  const percent = getUsagePercent(used, limit)
+  return (
+    <div className="usage-line">
+      <DetailIcon icon={icon} tone={tone} />
+      <span className="text-muted">{label}</span>
+      <Progress
+        // A small use still shows a little colour
+        percent={used > 0 ? Math.min(100, Math.max(4, percent)) : 0}
+        showInfo={false}
+        size="small"
+        strokeColor={getBarColor(percent)}
+        aria-label={`${label}: ${used} of ${limit} used`}
+      />
+      <span className="text-muted tabular">
+        <strong className="text-strong">{used.toLocaleString('en-IN')}</strong> / {limit.toLocaleString('en-IN')}
+      </span>
     </div>
   )
 }

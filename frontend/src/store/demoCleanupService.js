@@ -105,6 +105,7 @@ export const cleanDemoBusinessData = () => (dispatch) => {
 
   // 2. Platform store: preserve plans, settings, and industry catalog; clear demo business records
   dispatch(patchPlatform({
+    planHistory: [],
     tenants: [],
     invoices: [],
     leads: [],
@@ -206,6 +207,8 @@ export const seedAllDemoData = () => (dispatch, getState) => {
     })
 
     dispatch(patchPlatform((s) => ({
+      // Demo businesses are not new, so they are not logged
+      planHistory: s.planHistory || [],
       plans: mergeById(
         s.plans,
         SEED_PLANS.map((p) => ({ status: 'active', ...p }))

@@ -53,7 +53,9 @@ export function ChangeSubscriptionModal({
         <div className="stack-sm-tight">
           {plans.filter((p) => p.status !== 'inactive').map((p, idx) => {
             const currentIdx = plans.findIndex((cp) => cp.id === editingTenant?.planId)
-            const isCurrent = p.id === editingTenant?.planId
+            // A trial has not bought any plan, so none is "Current" yet
+            const isTrial = editingTenant?.status === 'trial'
+            const isCurrent = !isTrial && p.id === editingTenant?.planId
             const isSelected = p.id === nextPlanId
             const relation = isCurrent ? 'Current' : idx > currentIdx ? 'Upgrade' : 'Downgrade'
             const price = billingCycle === 'Annual' ? p.annualPrice : p.monthlyPrice
@@ -72,7 +74,7 @@ export function ChangeSubscriptionModal({
                 <div className="stack-tight">
                   <div className="row gap-2">
                     <span className="text-body bold text-strong-2">{p.name}</span>
-                    <span
+                    {!isTrial && <span
                       className={cn(
                         'text-10px text-semibold p-0-5x2 rounded-1-5',
                         isCurrent
@@ -83,7 +85,7 @@ export function ChangeSubscriptionModal({
                       )}
                     >
                       {relation}
-                    </span>
+                    </span>}
                   </div>
                   <div className="text-11px text-muted">
                     Depts: <strong>{p.maxDepartments}</strong> · Agents: <strong>{p.maxAgents}</strong> · Queues:{' '}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Edit3, Eye, MoreVertical, Plus, Power, Search } from 'lucide-react'
+import { Edit3, Eye, MoreVertical, Plus, Power } from 'lucide-react'
 import {
   Avatar,
   Badge,
@@ -7,8 +7,7 @@ import {
   ConfirmDialog,
   Drawer,
   Dropdown,
-  Input,
-  Select,
+  FilterBar,
   Table,
 } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
@@ -116,11 +115,6 @@ export default function SupportStaffPage() {
     <div className="stack-lg">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Super Admin <span className="text-pale dot-separator">/</span> Platform Support{' '}
-            <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Internal Support Team</span>
-          </div>
           <h1 className="page-title">
             ASKEVA Internal Support Team
           </h1>
@@ -141,35 +135,23 @@ export default function SupportStaffPage() {
       </div>
 
       {/* Filters */}
-      <div className="row toolbar-box gap-3 wrap">
-        <div className="fill-space anchor search-box">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search employee name, email, or title..."
-            className="full-width-pl-9"
-          />
-        </div>
-        <Select
-          bare
-          size="small"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="all">All Employees</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </Select>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search employee name, email, or title' }}
+        filters={[
+          {
+            label: 'Status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'all', label: 'All Employees' },
+              { value: 'active', label: 'Active' },
+              { value: 'inactive', label: 'Inactive' },
+            ],
+          },
+        ]}
+        count={rows.length}
+        onChange={() => setPage(1)}
+      />
 
       {/* Table */}
       <div className="table-card">

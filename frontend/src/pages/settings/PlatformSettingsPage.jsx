@@ -37,10 +37,6 @@ export default function PlatformSettingsPage() {
   return (
     <div className="stack-xl">
       <div>
-        <div className="text-small text-muted mb-1">
-          Super Admin <span className="text-pale dot-separator">/</span>{' '}
-          <span className="medium text-title">Settings</span>
-        </div>
         <h1 className="page-title">Platform Settings</h1>
         <p className="text-body text-muted mt-0-5">
         </p>

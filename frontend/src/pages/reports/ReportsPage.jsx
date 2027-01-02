@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
-import { CheckCircle2, Clock, Download, ShieldAlert, Ticket } from 'lucide-react'
+import { ArrowLeftRight, CheckCircle2, Clock, Download, ShieldAlert, Ticket, Users, Wrench } from 'lucide-react'
 import {
   Avatar,
   Badge,
   Button,
   DataTable,
-  Input,
-  Select,
+  FilterBar,
   StarRating,
   StatCard,
 } from '@/components/elements'
@@ -215,50 +214,62 @@ export default function ReportsPage() {
       </div>
 
       {/* Filters */}
-      <div className="row text-small rounded-3-border p-3-5-bg-surface gap-3 reports-time-card">
-        <Select bare size="small" value={preset} onChange={(e) => setPreset(e.target.value)} >
-          <option value="all">All Time</option>
-          <option value="today">Today</option>
-          <option value="week">This Week</option>
-          <option value="month">This Month</option>
-          <option value="custom">Custom Range</option>
-        </Select>
-        {preset === 'custom' && (
-          <>
-            <Input
-              bare
-              size="small"
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-            />
-            <Input
-              bare
-              size="small"
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-            />
-          </>
-        )}
-        <Select bare size="small" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} >
-          <option value="all">All Priorities</option>
-          {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
-        </Select>
-        <Select bare size="small" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} >
-          <option value="all">All Statuses</option>
-          {TICKET_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>)}
-        </Select>
-        <Select bare size="small" value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} >
-          <option value="all">All Teams (L1 &amp; L2)</option>
-          <option value="L1">L1 Team</option>
-          <option value="L2">L2 Team</option>
-        </Select>
-        <Select bare size="small" value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} >
-          <option value="all">All Agents</option>
-          {companyAgents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </Select>
-      </div>
+      <FilterBar
+        filters={[
+          {
+            label: 'Period',
+            value: preset,
+            onChange: setPreset,
+            options: [
+              { value: 'all', label: 'All Time' },
+              { value: 'today', label: 'Today' },
+              { value: 'week', label: 'This Week' },
+              { value: 'month', label: 'This Month' },
+              { value: 'custom', label: 'Custom Range' },
+            ],
+          },
+          preset === 'custom' && { label: 'From date', type: 'date', value: fromDate, onChange: setFromDate },
+          preset === 'custom' && { label: 'To date', type: 'date', value: toDate, onChange: setToDate },
+          {
+            label: 'Priority',
+            value: priorityFilter,
+            onChange: setPriorityFilter,
+            options: [
+              { value: 'all', label: 'All Priorities' },
+              ...PRIORITIES.map((p) => ({ value: p, label: p })),
+            ],
+          },
+          {
+            label: 'Status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'all', label: 'All Statuses' },
+              ...TICKET_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] || s })),
+            ],
+          },
+          {
+            label: 'Team',
+            value: teamFilter,
+            onChange: setTeamFilter,
+            options: [
+              { value: 'all', label: 'All Teams (L1 & L2)' },
+              { value: 'L1', label: 'L1 Team' },
+              { value: 'L2', label: 'L2 Team' },
+            ],
+          },
+          {
+            label: 'Agent',
+            value: agentFilter,
+            onChange: setAgentFilter,
+            options: [
+              { value: 'all', label: 'All Agents' },
+              ...companyAgents.map((a) => ({ value: a.id, label: a.name })),
+            ],
+          },
+        ]}
+        count={summary.total}
+      />
 
       {/* Summary KPIs */}
       <div className="grid-1 gap-4 stat-grid">
@@ -269,19 +280,10 @@ export default function ReportsPage() {
       </div>
 
       {/* L1 vs L2 Workload Summary */}
-      <div className="grid-1 text-small gap-4 reports-l1-team-assigned-grid">
-        <div className="rounded-3-border p-4 bg-surface">
-          <div className="text-muted text-semibold">L1 Team Assigned</div>
-          <div className="text-3xl bold mt-1 text-strong-2">{summary.l1Tickets}</div>
-        </div>
-        <div className="rounded-3-border p-4 bg-surface">
-          <div className="text-muted text-semibold">L2 Team Assigned</div>
-          <div className="text-3xl bold mt-1 text-strong-2">{summary.l2Tickets}</div>
-        </div>
-        <div className="rounded-3-border p-4 bg-surface">
-          <div className="text-muted text-semibold">Escalation / Handoff Requests</div>
-          <div className="text-3xl bold mt-1 text-strong-2">{summary.approvalCount}</div>
-        </div>
+      <div className="grid-1 gap-4 three-column-grid">
+        <StatCard title="L1 Team Assigned" value={summary.l1Tickets} icon={<Users className="icon-lg" />} tone="sky" />
+        <StatCard title="L2 Team Assigned" value={summary.l2Tickets} icon={<Wrench className="icon-lg" />} tone="violet" index={1} />
+        <StatCard title="Escalation / Handoff Requests" value={summary.approvalCount} icon={<ArrowLeftRight className="icon-lg" />} tone="orange" index={2} />
       </div>
 
       {/* Agent Performance Table */}

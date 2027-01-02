@@ -1,4 +1,5 @@
-import { Modal, StatusBadge } from '@/components/elements'
+import { CheckCircle2, ShieldCheck, Ticket } from 'lucide-react'
+import { Modal, StatCard, StatusBadge } from '@/components/elements'
 import { getSlaStatus } from '@/utils/domain/sla'
 import { formatDate } from '@/utils/helpers/formatters'
 
@@ -25,18 +26,9 @@ export function PerformanceHistoryModal({
         return (
           <div className="stack-md">
             <div className="gap-3 grid-cols-3">
-              <div className="rounded-3-border p-3-bg-surface-muted">
-                <div className="text-11px text-muted">Total Handled</div>
-                <div className="bold-tabular-strong text-xl">{memberTickets.length}</div>
-              </div>
-              <div className="rounded-3-border p-3-bg-surface-muted">
-                <div className="text-11px text-muted">Resolved / Closed</div>
-                <div className="text-xl text-success-600 bold tabular">{resolved.length}</div>
-              </div>
-              <div className="rounded-3-border p-3-bg-surface-muted">
-                <div className="text-11px text-muted">SLA Compliance</div>
-                <div className="text-xl text-bold-primary-dark tabular">{compliance}%</div>
-              </div>
+              <StatCard title="Total Handled" value={memberTickets.length} icon={<Ticket className="icon-lg" />} tone="green" />
+              <StatCard title="Resolved / Closed" value={resolved.length} icon={<CheckCircle2 className="icon-lg" />} tone="emerald" index={1} />
+              <StatCard title="SLA Compliance" value={`${compliance}%`} icon={<ShieldCheck className="icon-lg" />} tone="sky" index={2} />
             </div>
             <div className="stack-xs overflow-y-auto admin-team-stack-2">
               {memberTickets.length === 0 ? (

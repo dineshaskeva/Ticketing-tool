@@ -64,10 +64,6 @@ export default function PortalBrandingPage({ embedded = false }) {
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
-            <div className="text-small text-muted mb-1">
-              Company Settings <span className="text-pale dot-separator">/</span>{' '}
-              <span className="medium text-title">Customer Portal Branding</span>
-            </div>
             <h1 className="page-title">
               Customer Portal Branding
             </h1>

@@ -101,3 +101,10 @@ export function completeUrl(text) {
   const url = (text || '').trim()
   return url && !/^https?:\/\//i.test(url) ? `https://${url}` : url
 }
+
+/** Date as written on documents, e.g., "2 January 2027". */
+export function formatLongDate(value) {
+  const d = new Date(value)
+  if (!value || Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
+}

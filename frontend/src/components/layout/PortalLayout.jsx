@@ -6,7 +6,6 @@ import {
   Bell,
   BookOpen,
   Bot,
-  Calendar,
   ChevronDown,
   ClipboardList,
   LayoutDashboard,
@@ -20,6 +19,7 @@ import { images } from '@/assets/assets'
 import { AiAssistantWidget } from '@/components/elements/AiAssistantWidget'
 import { Avatar, Badge, Button, Dropdown, SkeletonCard, SkeletonTable } from '@/components/elements'
 import { NotificationBell } from '@/components/elements/NotificationBell'
+import { HeaderGreeting } from '@/components/layout/HeaderGreeting'
 import { getRoleLabel } from '@/utils/domain/permissions'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { logout } from '@/redux/slices/authSlice'
@@ -27,22 +27,6 @@ import { selectNotificationsForUser } from '@/redux/slices/notificationsSlice'
 import { runAutoReviewChecks } from '@/redux/slices/ticketsSlice'
 import { cn } from '@/utils/helpers/cn'
 import { PortalSwitchRoleModal } from '@/components/modals/layout/PortalSwitchRoleModal'
-
-function getGreeting() {
-  const hr = new Date().getHours()
-  if (hr < 12) return 'Good Morning'
-  if (hr < 17) return 'Good Afternoon'
-  return 'Good Evening'
-}
-
-function getFormattedToday() {
-  return new Date().toLocaleDateString('en-IN', {
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  })
-}
 
 export function PortalLayout() {
   const dispatch = useDispatch()
@@ -107,7 +91,7 @@ export function PortalLayout() {
     const isIconOnly = !isMobile && collapsed
 
     return (
-      <div className="stack-column on-primary h-100 customer-layout-column askeva-sidebar-bg">
+      <div className="stack-column h-100 customer-layout-column askeva-sidebar-bg">
         {/* Brand Header */}
         <div className="row between keep-size pr-4 customer-layout-bar">
           <NavLink to="/customer" className="row-lg-shrink">
@@ -118,7 +102,7 @@ export function PortalLayout() {
             />
             {!isIconOnly && (
               <div className={cn('can-shrink', !isMobile && 'is-hidden customer-layout-ask-eva-block-not-mobile')}>
-                <div className="text-body ellipsis bold tracking-0-025em on-primary">ASK EVA</div>
+                <div className="text-body ellipsis bold tracking-0-025em">ASK EVA</div>
                 <div className="text-11px ellipsis customer-layout-company-name-text">{companyName}</div>
               </div>
             )}
@@ -128,7 +112,7 @@ export function PortalLayout() {
               variant="plain"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
-              className="p-1-5-rounded-2 hover-white hover-bg-white-10 customer-layout-close-navigation-button"
+              className="p-1-5-rounded-2 sidebar-hover customer-layout-close-navigation-button"
             >
               <X className="icon-lg" />
             </Button>
@@ -139,7 +123,7 @@ export function PortalLayout() {
         <nav className="stack-tight overflow-y-auto fill-space customer-layout-customer-sidebar-navigation-nav" aria-label="Customer Sidebar Navigation">
           {navItems.map((item, idx) => {
             if (item.header) {
-              if (isIconOnly) return <div key={`hdr-${idx}`} className="mb-2 mt-2 border-top-white-15" />
+              if (isIconOnly) return <div key={`hdr-${idx}`} className="mb-2 mt-2 sidebar-divider" />
               return (
                 <div
                   key={`hdr-${idx}`}
@@ -175,7 +159,7 @@ export function PortalLayout() {
               >
                 {isActive && (
                   <motion.span
-                    layoutId={shouldReduceMotion ? undefined : 'customerActiveNav'}
+                    layoutId={isMobile || shouldReduceMotion ? undefined : 'customerActiveNav'}
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                     className="customer-layout-label askeva-sidebar-active"
                   />
@@ -183,7 +167,7 @@ export function PortalLayout() {
                 <Icon
                   className={cn(
                     'customer-layout-icon',
-                    isActive ? 'on-primary' : 'customer-layout-icon-inactive'
+                    !isActive && 'customer-layout-icon-inactive'
                   )}
                 />
                 {!isIconOnly && (
@@ -195,7 +179,7 @@ export function PortalLayout() {
                   <span
                     className={cn(
                       'customer-layout-badge-label',
-                      isActive ? 'customer-layout-badge-label-active' : 'on-primary count-on-primary',
+                      isActive ? 'customer-layout-badge-label-active' : 'sidebar-count',
                       !isMobile && 'customer-layout-badge-label-not-mobile'
                     )}
                   >
@@ -220,10 +204,10 @@ export function PortalLayout() {
                 <Bot className="icon-md" />
               </div>
               <div className="can-shrink">
-                <div className="text-11px ellipsis text-semibold on-primary">
+                <div className="text-11px ellipsis text-semibold">
                   Hi {firstName}, I'm Eva
                 </div>
-                <div className="ellipsis text-10px text-success-200-80">
+                <div className="ellipsis text-10px app-layout-support-assistant-text">
                   Your support assistant
                 </div>
               </div>
@@ -290,28 +274,10 @@ export function PortalLayout() {
             >
               <PanelLeft className="icon-md" />
             </Button>
-            <div className="can-shrink">
-              <h1 className="ellipsis bold text-ink leading-1-25 customer-layout-first-name-title">
-                {getGreeting()}, <span className="text-primary">{firstName}</span>
-              </h1>
-              <div className="row text-11px ellipsis gap-1-5">
-                <span className="text-10px text-semibold caps rounded-1 text-primary-800 customer-layout-label-3">
-                  {getRoleLabel(currentUser)}
-                </span>
-                <span className="text-pale">•</span>
-                <span className="clip-muted">
-                  {pageTitle} · {companyName}
-                </span>
-              </div>
-            </div>
+            <HeaderGreeting name={firstName} role={`${pageTitle} · ${companyName}`} />
           </div>
 
           <div className="row gap-2 customer-layout-row-2">
-            <div className="is-hidden text-small gap-1-5 text-semibold no-shrink-rounded-3 customer-layout-panel">
-              <Calendar className="icon-sm text-primary-dark" />
-              <span>{getFormattedToday()}</span>
-            </div>
-
             <Button
               variant="plain"
               onClick={() => setRoleModalOpen(true)}

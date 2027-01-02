@@ -273,10 +273,6 @@ export default function BusinessProfileSettingsPage({ embedded = false }) {
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
-            <div className="text-small text-muted mb-1">
-              Company Settings <span className="text-pale dot-separator">/</span>{' '}
-              <span className="medium text-title">Business Profile &amp; Tax</span>
-            </div>
             <h1 className="business-profile-settings-business-profile-tax-title">
               Business Profile &amp; Tax
               {isDirty && <Badge tone="amber">Unsaved Changes</Badge>}

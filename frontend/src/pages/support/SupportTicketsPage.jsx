@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
-import { CheckCircle2, Eye, Lock, Search, Send } from 'lucide-react'
+import { CheckCircle2, Eye, Lock, Send } from 'lucide-react'
 import {
   Badge,
   Button,
   Checkbox,
   ConfirmDialog,
   Drawer,
+  FilterBar,
   Form,
-  Input,
   Select,
   Table,
   Textarea,
@@ -79,10 +79,6 @@ export default function SupportTicketsPage({ historyOnly = false }) {
   return (
     <div className="stack-lg">
       <div>
-        <div className="text-small text-muted mb-1">
-          Platform Support <span className="text-pale dot-separator">/</span>{' '}
-          <span className="medium text-title">{historyOnly ? 'Ticket History' : 'My Tickets'}</span>
-        </div>
         <h1 className="page-title">
           {historyOnly ? 'Resolved Ticket History' : 'ASKEVA Software Support Tickets'}
         </h1>
@@ -94,50 +90,33 @@ export default function SupportTicketsPage({ historyOnly = false }) {
       </div>
 
       {/* Filter Bar */}
-      <div className="row toolbar-box gap-3 wrap">
-        <div className="fill-space anchor search-box">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search ID, business, owner, or subject..."
-            className="full-width-pl-9"
-          />
-        </div>
-        <Select
-          bare
-          size="small"
-          value={scopeFilter}
-          onChange={(e) => {
-            setScopeFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="all">All Platform Tickets</option>
-          <option value="mine">Assigned to Me</option>
-        </Select>
-        {!historyOnly && (
-          <Select
-            bare
-            size="small"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="All">All Statuses</option>
-            <option value="Open">Open</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Resolved">Resolved</option>
-          </Select>
-        )}
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search ID, business, owner, or subject' }}
+        filters={[
+          {
+            label: 'Tickets',
+            value: scopeFilter,
+            onChange: setScopeFilter,
+            options: [
+              { value: 'all', label: 'All Platform Tickets' },
+              { value: 'mine', label: 'Assigned to Me' },
+            ],
+          },
+          !historyOnly && {
+            label: 'Status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'All', label: 'All Statuses' },
+              { value: 'Open', label: 'Open' },
+              { value: 'In Progress', label: 'In Progress' },
+              { value: 'Resolved', label: 'Resolved' },
+            ],
+          },
+        ]}
+        count={filtered.length}
+        onChange={() => setPage(1)}
+      />
 
       {/* Table */}
       <div className="table-card">

@@ -21,6 +21,7 @@ import {
   SkeletonCard,
   StatCard,
   Table,
+  WelcomeBanner,
 } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { customerApproveReview, deleteTicket } from '@/redux/slices/ticketsSlice'
@@ -88,8 +89,6 @@ export default function MyTicketsPage() {
     })
   }, [myTickets, filter, search])
 
-  const firstName = currentUser?.name?.split(' ')[0] || 'there'
-
   if (loading) {
     return (
       <div className="stack-xl">
@@ -109,10 +108,10 @@ export default function MyTicketsPage() {
 
   return (
     <div className="stack-xl">
-      {/* Greeting Header */}
+      {/* Header */}
       <div className="stack-column-gap-4 my-tickets-hello-column">
         <div>
-          <h1 className="page-title-soft">Hello, {firstName}</h1>
+          <h1 className="page-title">My Support Requests</h1>
           <p className="text-body mt-0-5-secondary">
             Create support requests, monitor ticket status, and chat with our specialists.
           </p>
@@ -121,6 +120,11 @@ export default function MyTicketsPage() {
           Create Ticket
         </Button>
       </div>
+
+      <WelcomeBanner
+        message="here is where your requests stand"
+        stats={[{ label: 'Open requests', value: counts.all - counts.resolved - counts.closed }]}
+      />
 
       {/* 3 Summary KPI Cards */}
       <div className="grid-1 gap-4 three-column-grid">

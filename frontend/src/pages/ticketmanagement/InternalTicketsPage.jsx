@@ -1,21 +1,12 @@
 import { useMemo, useState } from 'react'
-import {
-  ArrowUpRight,
-  Eye,
-  Lock,
-  Plus,
-  RotateCcw,
-  Search,
-  Send,
-  UserCheck,
-} from 'lucide-react'
+import { ArrowUpRight, Eye, Lock, Plus, RotateCcw, Send, UserCheck } from 'lucide-react'
 import {
   Badge,
   Button,
   Checkbox,
   Drawer,
+  FilterBar,
   Form,
-  Input,
   Select,
   Table,
   Textarea,
@@ -212,50 +203,31 @@ export default function InternalTicketsPage({ scope = 'all' }) {
       </div>
 
       {/* Filters */}
-      <div className="row toolbar-box gap-3 wrap">
-        <div className="fill-space anchor search-box">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search ID, subject, or customer..."
-            className="full-width-pl-9"
-          />
-        </div>
-        <Select
-          bare
-          size="small"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="All">All Statuses</option>
-          {INTERNAL_STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </Select>
-        <Select
-          bare
-          size="small"
-          value={priorityFilter}
-          onChange={(e) => {
-            setPriorityFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="All">All Priorities</option>
-          {INTERNAL_PRIORITIES.map((p) => (
-            <option key={p} value={p}>{p}</option>
-          ))}
-        </Select>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search ID, subject, or customer' }}
+        filters={[
+          {
+            label: 'Status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'All', label: 'All Statuses' },
+              ...INTERNAL_STATUSES.map((s) => ({ value: s, label: s })),
+            ],
+          },
+          {
+            label: 'Priority',
+            value: priorityFilter,
+            onChange: setPriorityFilter,
+            options: [
+              { value: 'All', label: 'All Priorities' },
+              ...INTERNAL_PRIORITIES.map((p) => ({ value: p, label: p })),
+            ],
+          },
+        ]}
+        count={filtered.length}
+        onChange={() => setPage(1)}
+      />
 
       {/* Table */}
       <div className="table-card">

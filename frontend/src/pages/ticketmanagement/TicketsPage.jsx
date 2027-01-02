@@ -28,6 +28,7 @@ import {
   PriorityBadge,
   RequirePermission,
   Select,
+  StatCard,
   StatusBadge,
   Table,
 } from '@/components/elements'
@@ -345,14 +346,14 @@ export default function TicketsPage() {
       </div>
 
       {/* Clickable Overview Cards */}
-      <div className="gap-3-5 grid admin-tickets-grid">
+      <div className="grid-1 gap-4 stat-grid">
         {[
           {
             key: 'all',
             label: 'All Tickets',
             count: allCompanyTickets.length,
             icon: Layers,
-            tone: 'admin-tickets-tone',
+            tone: 'green',
             isActive: activeTab === 'all' && !statusFilter,
             onClick: () => {
               setActiveTab('all')
@@ -364,7 +365,7 @@ export default function TicketsPage() {
             label: 'Pending Tickets',
             count: tabCounts.pending,
             icon: Clock,
-            tone: 'admin-tickets-pending-tone',
+            tone: 'amber',
             isActive: activeTab === 'pending' && !statusFilter,
             onClick: () => {
               setActiveTab('pending')
@@ -376,7 +377,7 @@ export default function TicketsPage() {
             label: 'In Progress',
             count: allCompanyTickets.filter((t) => t.status === 'in_progress').length,
             icon: FileText,
-            tone: 'admin-tickets-progress-tone',
+            tone: 'sky',
             isActive: statusFilter === 'in_progress',
             onClick: () => {
               setActiveTab('all')
@@ -388,38 +389,25 @@ export default function TicketsPage() {
             label: 'Completed',
             count: tabCounts.complete,
             icon: CheckCircle2,
-            tone: 'admin-tickets-completed-tone',
+            tone: 'emerald',
             isActive: activeTab === 'complete' && !statusFilter,
             onClick: () => {
               setActiveTab('complete')
               setStatusFilter('')
             },
           },
-        ].map((card) => {
-          const Icon = card.icon
-          return (
-            <Button
-              key={card.key}
-              variant="plain"
-              onClick={card.onClick}
-              className={`admin-tickets-label-button ${
-                card.isActive
-                  ? 'admin-tickets-label-button-active'
-                  : 'admin-tickets-label-button-inactive'
-              }`}
-            >
-              <div>
-                <div className="text-small text-muted medium">{card.label}</div>
-                <div className="bold-tabular-strong text-3xl mt-0-5">
-                  {card.count}
-                </div>
-              </div>
-              <div className={`admin-tickets-icon-box ${card.tone}`}>
-                <Icon className="icon-lg" />
-              </div>
-            </Button>
-          )
-        })}
+        ].map(({ key, label, count, icon: Icon, tone, isActive, onClick }, index) => (
+          <StatCard
+            key={key}
+            title={label}
+            value={count}
+            icon={<Icon className="icon-lg" />}
+            tone={tone}
+            active={isActive}
+            onClick={onClick}
+            index={index}
+          />
+        ))}
       </div>
 
       {/* Tabs + Controls Toolbar (all in one line, no horizontal scrollbar) */}

@@ -178,10 +178,6 @@ export default function BusinessOwnersPage({ embedded = false }) {
     <div className="stack-lg">
       {!embedded && (
         <div>
-          <div className="text-small text-muted mb-1">
-            Super Admin <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Business Owners</span>
-          </div>
           <h1 className="page-title">
             Business Owners
           </h1>

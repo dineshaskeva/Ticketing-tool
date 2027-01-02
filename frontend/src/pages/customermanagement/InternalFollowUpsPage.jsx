@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Calendar, Plus, Search } from 'lucide-react'
-import { Badge, Button, Input } from '@/components/elements'
+import { Calendar, Plus } from 'lucide-react'
+import { Badge, Button, FilterBar } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addFollowUp } from '@/redux/slices/internalSupportSlice'
 import { formatDate, formatRelativeTime } from '@/utils/helpers/formatters'
@@ -21,14 +21,9 @@ export default function InternalFollowUpsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return (followUps || []).filter((f) => {
-      if (!q) return true
-      return (
-        f.ticketId.toLowerCase().includes(q) ||
-        f.remarks.toLowerCase().includes(q) ||
-        f.actorName.toLowerCase().includes(q)
-      )
-    })
+    return (followUps || []).filter(
+      (f) => !q || [f.ticketId, f.remarks, f.actorName].some((text) => text?.toLowerCase().includes(q))
+    )
   }, [followUps, search])
 
   const handleAdd = (e) => {
@@ -57,19 +52,10 @@ export default function InternalFollowUpsPage() {
         </Button>
       </div>
 
-      <div className="toolbar-box">
-        <div className="anchor max-w-96">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search enquiry ID, remarks, or owner..."
-            className="full-width-pl-9"
-          />
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search enquiry ID, remarks, or owner' }}
+        count={filtered.length}
+      />
 
       <div className="table-card">
         {filtered.length === 0 ? (

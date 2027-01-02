@@ -28,7 +28,7 @@ export function getLeadChannels() {
 export function getStartingPlanOptions(plans) {
   return [
     FREE_TRIAL_OPTION,
-    ...plans.map((p) => ({ value: p.id, label: `${p.name} (${formatINR(p.monthlyPrice)}/mo)` })),
+    ...plans.filter((p) => p.status !== 'inactive').map((p) => ({ value: p.id, label: `${p.name} (${formatINR(p.monthlyPrice)}/mo)` })),
   ]
 }
 

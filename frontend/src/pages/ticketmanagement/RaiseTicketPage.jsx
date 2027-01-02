@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, Copy, MailCheck, Plus, Search } from 'lucide-react'
+import { Check, Copy, MailCheck, Plus, Search } from 'lucide-react'
 import { TicketForm } from '@/components/elements/TicketForm'
-import { Badge, Button, ConfettiCheck, PriorityBadge } from '@/components/elements'
+import { BackButton, Badge, Button, ConfettiCheck, PriorityBadge } from '@/components/elements'
 import { useDispatch } from 'react-redux'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { SLA_LABEL } from '@/utils/domain/sla'
@@ -95,18 +95,12 @@ export default function RaiseTicketPage() {
     <div className="stack-xl">
       <div className="row between gap-4">
         <div>
-          <Button
-            variant="plain"
-            onClick={() => navigate('/customer')}
-            className="inline-row text-small text-muted gap-1-5 medium raise-ticket-navigate-button-2"
-          >
-            <ArrowLeft className="icon-sm" /> Back to Dashboard
-          </Button>
           <h1 className="page-title-soft">Create Ticket</h1>
           <p className="text-body text-secondary mt-1">
             Fill out Ticket Information, Additional Information, and attachments below.
           </p>
         </div>
+        <BackButton onClick={() => navigate('/customer')}>Back to Dashboard</BackButton>
       </div>
 
       <TicketForm mode="customer" onSuccess={setCreatedTicket} onCancel={() => navigate('/customer')} />

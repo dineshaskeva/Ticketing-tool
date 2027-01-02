@@ -1,44 +1,76 @@
 import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeftRight,
   Ban,
   CheckCircle2,
   Download,
   Edit3,
   Eye,
   Plus,
-  Search,
-  ShieldCheck,
   Store,
   Trash2,
-  Users,
 } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, Input, PlanBadge, RowActions, Select, Table } from '@/components/elements'
-import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
-import { getTrialStatus } from '@/services/tenantService'
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  FilterBar,
+  PlanBadge,
+  RowActions,
+  Table,
+} from '@/components/elements'
+import { getPlanClosure, getTrialStatus } from '@/services/tenantService'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   deleteTenant,
-  toggleTenantStatus,
-  updateTenant,
 } from '@/redux/slices/platformSlice'
 import { formatDate, formatINR } from '@/utils/helpers/formatters'
 import { CreateBusinessModal } from '@/components/modals/companymanagement/CreateBusinessModal'
 import { BusinessWelcomeModal } from '@/components/modals/companymanagement/BusinessWelcomeModal'
-import { ChangePlanModal } from '@/components/modals/companymanagement/ChangePlanModal'
 import { BusinessOwnerDetails } from '@/pages/companymanagement/BusinessOwnerDetails'
+import { SuspendBusinessModal } from '@/components/modals/companymanagement/SuspendBusinessModal'
 import { EditBusinessModal } from '@/components/modals/companymanagement/EditBusinessModal'
 
 const PAGE_SIZE = 6
 
-/** End date of the plan or trial, with the days left below. The last week is highlighted. */
-function PlanEnd({ tenant }) {
+const STATUSES = {
+  active: { label: 'Active', tone: 'emerald' },
+  expired: { label: 'Trial Expired', tone: 'amber' },
+  pending: { label: 'Pending', tone: 'sky' },
+  suspended: { label: 'Suspended', tone: 'rose' },
+  deactivated: { label: 'Plan Deactivated', tone: 'rose' },
+}
+
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'All Statuses' },
+  ...Object.entries(STATUSES).map(([value, { label }]) => ({ value, label })),
+]
+
+const PLAN_END_OPTIONS = [
+  { value: 'all', label: 'Any End Date' },
+  { value: '7', label: 'Ends in 7 Days' },
+  { value: '30', label: 'Ends in 30 Days' },
+  { value: 'over', label: 'Already Ended' },
+]
+
+function getStatusKey(tenant, plans) {
+  if (['suspended', 'pending'].includes(tenant.status)) return tenant.status
+  if (getPlanClosure(tenant, plans.find((p) => p.id === tenant.planId))?.isOver) return 'deactivated'
+  return getTrialStatus(tenant).isExpired ? 'expired' : 'active'
+}
+
+/** End date of the plan or trial, and how many days are left. */
+function getPlanEnd(tenant) {
   const trial = getTrialStatus(tenant)
   const end = tenant.renewalDate || trial.trialEndsAt
   const daysLeft = dayjs(end).startOf('day').diff(dayjs().startOf('day'), 'day')
-  const isOver = trial.isExpired || daysLeft < 0
+  return { end, daysLeft, isOver: trial.isExpired || daysLeft < 0 }
+}
+
+/** End date with the days left below. The last week is highlighted. */
+function PlanEnd({ tenant }) {
+  const { end, daysLeft, isOver } = getPlanEnd(tenant)
   return (
     <>
       <div className="medium text-title">{formatDate(end)}</div>
@@ -51,13 +83,10 @@ function PlanEnd({ tenant }) {
 
 export default function CompaniesPage() {
   const dispatch = useDispatch()
-  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const tenants = useSelector((s) => s.platform.tenants)
   const plans = useSelector((s) => s.platform.plans)
-  const industries = useSelector((s) => s.platform.industries)
-  const allUsers = useSelector((s) => s.users.users)
 
   const selectedTenantId = searchParams.get('tenant')
   const selectedTenant = tenants.find((t) => t.id === selectedTenantId) || null
@@ -65,25 +94,26 @@ export default function CompaniesPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [planFilter, setPlanFilter] = useState('all')
+  const [industryFilter, setIndustryFilter] = useState('all')
+  const [planEndFilter, setPlanEndFilter] = useState('all')
   const [page, setPage] = useState(1)
 
   const [onboardOpen, setOnboardOpen] = useState(false)
   const [createdBusiness, setCreatedBusiness] = useState(null)
 
   const [editTarget, setEditTarget] = useState(null)
-  const [editError, setEditError] = useState('')
-  const [changePlanTarget, setChangePlanTarget] = useState(null)
-  const [nextPlanId, setNextPlanId] = useState(plans[1]?.id || 'plan-growth')
   const [confirmToggle, setConfirmToggle] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(null)
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return tenants.filter((t) => {
-      const trial = getTrialStatus(t)
-      const isRowActive = !['suspended', 'pending'].includes(t.status) && !trial.isExpired
-      if (statusFilter === 'active' && !isRowActive) return false
-      if (statusFilter === 'non_active' && isRowActive) return false
+      if (statusFilter !== 'all' && getStatusKey(t, plans) !== statusFilter) return false
+      if (industryFilter !== 'all' && t.industry !== industryFilter) return false
+      if (planEndFilter !== 'all') {
+        const { daysLeft, isOver } = getPlanEnd(t)
+        if (planEndFilter === 'over' ? !isOver : isOver || daysLeft > Number(planEndFilter)) return false
+      }
       if (planFilter === 'trial' && t.status !== 'trial') return false
       if (planFilter !== 'all' && planFilter !== 'trial' && (t.status === 'trial' || t.planId !== planFilter))
         return false
@@ -96,75 +126,20 @@ export default function CompaniesPage() {
         t.industry.toLowerCase().includes(q)
       )
     })
-  }, [tenants, search, statusFilter, planFilter])
+  }, [tenants, plans, search, statusFilter, planFilter, industryFilter, planEndFilter])
+
+  const industryOptions = [...new Set(tenants.map((t) => t.industry).filter(Boolean))].sort()
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
-  const handleEditSave = (e) => {
-    e.preventDefault()
-    if (!editTarget) return
-    setEditError('')
-    const res = dispatch(updateTenant(editTarget.id, {
-      name: editTarget.name,
-      industry: editTarget.industry,
-      ownerName: editTarget.ownerName,
-      phone: editTarget.phone,
-      location: editTarget.location,
-      planId: editTarget.planId,
-    }))
-    if (!res.ok) {
-      setEditError(res.error)
-      return
-    }
-    setEditTarget(null)
-  }
-
   // Used by both the list and the view page
   const dialogs = (
     <>
-      {/* Change Plan Modal */}
-      <ChangePlanModal
-        dispatch={dispatch}
-        plans={plans}
-        changePlanTarget={changePlanTarget}
-        setChangePlanTarget={setChangePlanTarget}
-        nextPlanId={nextPlanId}
-        setNextPlanId={setNextPlanId}
-      />
+      <EditBusinessModal tenant={editTarget} onClose={() => setEditTarget(null)} />
 
-      {/* Edit Business Modal */}
-      <EditBusinessModal
-        plans={plans}
-        industries={industries}
-        editTarget={editTarget}
-        setEditTarget={setEditTarget}
-        editError={editError}
-        handleEditSave={handleEditSave}
-      />
-
-      {/* Suspend / Reactivate Confirmation */}
-      <ConfirmDialog
-        open={Boolean(confirmToggle)}
-        onClose={() => setConfirmToggle(null)}
-        onConfirm={() => {
-          if (confirmToggle) dispatch(toggleTenantStatus(confirmToggle.id))
-          setConfirmToggle(null)
-        }}
-        title={
-          confirmToggle?.status === 'suspended'
-            ? `Reactivate ${confirmToggle?.name}?`
-            : `Suspend ${confirmToggle?.name}?`
-        }
-        description={
-          confirmToggle?.status === 'suspended'
-            ? 'This will restore workspace access for the organization and its users.'
-            : 'Suspending this organization will restrict access until reactivated.'
-        }
-        confirmLabel={confirmToggle?.status === 'suspended' ? 'Reactivate' : 'Suspend'}
-        variant={confirmToggle?.status === 'suspended' ? 'primary' : 'danger'}
-      />
+      <SuspendBusinessModal tenant={confirmToggle} onClose={() => setConfirmToggle(null)} />
 
       {/* Delete Business Confirmation */}
       <ConfirmDialog
@@ -188,10 +163,7 @@ export default function CompaniesPage() {
         <BusinessOwnerDetails
           tenant={selectedTenant}
           onBack={() => setSearchParams({})}
-          onEdit={() => {
-            setEditError('')
-            setEditTarget({ ...selectedTenant })
-          }}
+          onEdit={() => setEditTarget(selectedTenant)}
           onToggleStatus={() => setConfirmToggle(selectedTenant)}
         />
         {dialogs}
@@ -240,61 +212,44 @@ export default function CompaniesPage() {
       </div>
 
       {/* Filters */}
-      <div className="row toolbar-box wrap-gap-2-5">
-        <div className="relative-full-width search-box-narrow">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search org, owner, email..."
-            className="full-width-pl-9"
-          />
-        </div>
-        <Select
-          bare
-          size="small"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="all">Status</option>
-          <option value="active">Active</option>
-          <option value="non_active">Non-Active</option>
-        </Select>
-        <Select
-          bare
-          size="small"
-          value={planFilter}
-          onChange={(e) => {
-            setPlanFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="all">Plan</option>
-          <option value="trial">Trial</option>
-          {plans.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-        <Button
-          onClick={handleExportCsv}
-          variant="secondary"
-          size="sm"
-          className="push-right"
-          leftIcon={<Download className="icon-sm" />}
-        >
-          Export
-        </Button>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search business, owner or email' }}
+        filters={[
+          { label: 'Status', value: statusFilter, onChange: setStatusFilter, options: STATUS_OPTIONS },
+          {
+            label: 'Plan',
+            value: planFilter,
+            onChange: setPlanFilter,
+            options: [
+              { value: 'all', label: 'All Plans' },
+              { value: 'trial', label: 'Trial' },
+              ...plans.map((p) => ({ value: p.id, label: p.name })),
+            ],
+          },
+          {
+            label: 'Industry',
+            value: industryFilter,
+            onChange: setIndustryFilter,
+            options: [
+              { value: 'all', label: 'All Industries' },
+              ...industryOptions.map((name) => ({ value: name, label: name })),
+            ],
+          },
+          { label: 'Plan end', value: planEndFilter, onChange: setPlanEndFilter, options: PLAN_END_OPTIONS },
+        ]}
+        count={filtered.length}
+        onChange={() => setPage(1)}
+        actions={
+          <Button
+            onClick={handleExportCsv}
+            variant="secondary"
+            size="sm"
+            leftIcon={<Download className="icon-sm" />}
+          >
+            Export
+          </Button>
+        }
+      />
 
       {/* Unified Business Owners & Lifecycle Table */}
       <div className="table-card">
@@ -371,48 +326,19 @@ export default function CompaniesPage() {
                 render: (t) => <PlanEnd tenant={t} />,
               },
               {
-                key: 'team_modules',
-                label: <>Team &amp; Modules</>,
-                headerClassName: 'data-cell',
-                className: 'text-11px nowrap data-cell-secondary',
-                render: (t) => {
-                  const plan = plans.find((p) => p.id === t.planId)
-                  const tenantUsers = allUsers.filter((u) => u.companyId === t.id && u.status === 'active')
-                  const agentCount = tenantUsers.filter((u) =>
-                    isAgentRole(normalizeRole(u.role, u.tier))
-                  ).length
-                  const managerCount = tenantUsers.filter(
-                    (u) => normalizeRole(u.role, u.tier) === 'MANAGER'
-                  ).length
-                  return (
-                    <><div className="medium text-title">
-                    Agents: {agentCount}/{plan?.maxAgents || t.maxAgents || 15} · {managerCount} Mgr
-                  </div>
-                  <div className="text-muted">
-                    {(plan?.enabledModules || []).length} modules enabled
-                  </div></>
-                  )
-                },
-              },
-              {
                 key: 'status',
                 label: 'Status',
                 headerClassName: 'data-cell',
                 className: 'nowrap data-cell',
                 render: (t) => {
-                  const trial = getTrialStatus(t)
+                  const { label, tone } = STATUSES[getStatusKey(t, plans)]
                   return (
-                    t.status === 'suspended' || trial.isExpired ? (
-                    <span className="inline-row text-small rounded-full medium bg-danger-50 companies-suspended-label">
-                      <Ban className="icon-xs" /> Non-Active
-                    </span>
-                  ) : t.status === 'pending' ? (
-                    <Badge tone="amber">Pending</Badge>
-                  ) : (
-                    <span className="inline-row text-small rounded-full medium text-success-700 companies-active-label">
-                      <CheckCircle2 className="icon-xs" /> Active
-                    </span>
-                  )
+                    <>
+                      <Badge tone={tone} dot>{label}</Badge>
+                      {t.suspendReason && (
+                        <div className="suspend-reason" title={t.suspendReason}>{t.suspendReason}</div>
+                      )}
+                    </>
                   )
                 },
               },
@@ -434,28 +360,16 @@ export default function CompaniesPage() {
                     name={t.name}
                     actions={[
                       { label: 'View Details', icon: Eye, tone: 'sky', onClick: () => setSearchParams({ tenant: t.id }) },
-                      {
-                        label: 'Edit Details',
-                        icon: Edit3,
-                        tone: 'indigo',
-                        onClick: () => {
-                          setEditError('')
-                          setEditTarget({ ...t })
-                        },
-                      },
-                      {
-                        label: 'Change Plan',
-                        icon: ArrowLeftRight,
-                        tone: 'purple',
-                        onClick: () => {
-                          setNextPlanId(t.planId || plans[0]?.id || 'plan-growth')
-                          setChangePlanTarget(t)
-                        },
-                      },
+                      { label: 'Edit Details', icon: Edit3, tone: 'indigo', onClick: () => setEditTarget(t) },
                       t.status === 'suspended'
                         ? { label: 'Reactivate Business', icon: CheckCircle2, tone: 'green', onClick: () => setConfirmToggle(t) }
-                        : { label: 'Suspend Business', icon: Ban, tone: 'amber', onClick: () => setConfirmToggle(t) },
-                      { label: 'Delete Business', icon: Trash2, tone: 'rose', onClick: () => setConfirmDelete(t) },
+                        : { label: 'Suspend Business', icon: Ban, tone: 'rose', onClick: () => setConfirmToggle(t) },
+                      t.status === 'suspended' && {
+                        label: 'Delete Business',
+                        icon: Trash2,
+                        tone: 'rose',
+                        onClick: () => setConfirmDelete(t),
+                      },
                     ]}
                   />
                 ),

@@ -8,6 +8,8 @@ const ALL_INTEGRATIONS = getDefaultIntegrations()
 const PLAN_INTEGRATIONS = ALL_INTEGRATIONS.filter((i) => i.category === 'communication')
 const PLAN_INTEGRATION_IDS = PLAN_INTEGRATIONS.map((i) => i.id)
 
+const isBlank = (value) => value === null || value === undefined || value === ''
+
 export const PLAN_STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
   { value: 'inactive', label: 'Inactive' },
@@ -17,6 +19,20 @@ export const PLAN_PRICE_FIELDS = [
   { key: 'monthlyPrice', label: 'Monthly Price (INR)' },
   { key: 'annualPrice', label: 'Annual Price (INR)' },
 ]
+
+/** How the annual price is worked out from the monthly price. */
+export const ANNUAL_RULE_OPTIONS = [
+  { value: 'freeMonths', label: 'Free Months (e.g. 2 or 3 months free)' },
+  { value: 'discount', label: 'Discount Percentage (% off)' },
+  { value: 'custom', label: 'Custom Annual Price' },
+]
+
+/** The one field each annual billing rule asks for. */
+export const ANNUAL_RULE_FIELDS = {
+  freeMonths: { key: 'annualFreeMonths', label: 'Free Months', min: 1, max: 11 },
+  discount: { key: 'annualDiscountPercent', label: 'Discount (%)', min: 1, max: 99 },
+  custom: { key: 'annualPrice', label: 'Annual Price (INR)' },
+}
 
 export const PLAN_LIMIT_FIELDS = [
   { key: 'maxAgents', label: 'Max Agents' },
@@ -31,7 +47,9 @@ const NEW_PLAN_FORM = {
   tagline: '',
   monthlyPrice: null,
   annualPrice: null,
-  annualSavePercent: null,
+  annualBillingRule: 'custom',
+  annualFreeMonths: 2,
+  annualDiscountPercent: 10,
   status: 'active',
   maxAgents: 10,
   maxDepartments: 3,
@@ -42,14 +60,35 @@ const NEW_PLAN_FORM = {
   enabledIntegrations: ['int-biz-razorpay'],
 }
 
-export function getPlanSavePercent(plan) {
-  if (plan?.annualSavePercent !== null && plan?.annualSavePercent !== undefined && plan?.annualSavePercent !== '') {
-    return Math.max(0, Math.min(100, Number(plan.annualSavePercent) || 0))
+/** Annual price under the plan's billing rule, or null while a needed value is missing. */
+export function getAnnualPrice(plan) {
+  const rule = ANNUAL_RULE_FIELDS[plan.annualBillingRule] ? plan.annualBillingRule : 'custom'
+  const ruleValue = plan[ANNUAL_RULE_FIELDS[rule].key]
+  if (rule === 'custom') return ruleValue ?? null
+  if (isBlank(plan.monthlyPrice) || isBlank(ruleValue)) return null
+  if (rule === 'freeMonths') return Math.round(plan.monthlyPrice * (12 - ruleValue))
+  return Math.round(plan.monthlyPrice * 12 * (1 - ruleValue / 100))
+}
+
+/** The billing rule in words, such as "2 months free". */
+export function describeAnnualRule(plan) {
+  if (plan.annualBillingRule === 'freeMonths') {
+    return `${plan.annualFreeMonths} ${plan.annualFreeMonths === 1 ? 'month' : 'months'} free`
   }
-  const monthly = Number(plan?.monthlyPrice) || 0
-  const annual = Number(plan?.annualPrice) || 0
-  if (monthly <= 0 || annual <= 0 || annual >= monthly * 12) return 0
-  return Math.round((1 - annual / (monthly * 12)) * 100)
+  if (plan.annualBillingRule === 'discount') return `${plan.annualDiscountPercent}% off`
+  return 'Custom Annual Price'
+}
+
+/** Rupees saved by paying for a year instead of 12 single months. */
+export function getAnnualSaving(monthlyPrice, annualPrice) {
+  const monthly = Number(monthlyPrice) || 0
+  const annual = Number(annualPrice) || 0
+  return annual > 0 ? Math.max(0, monthly * 12 - annual) : 0
+}
+
+export function getPlanSavePercent(plan) {
+  const saving = getAnnualSaving(plan?.monthlyPrice, plan?.annualPrice)
+  return saving > 0 ? Math.round((saving / (plan.monthlyPrice * 12)) * 100) : 0
 }
 
 export function getPlanIntegrations() {
@@ -67,6 +106,9 @@ export function createPlanForm(plan) {
     name: plan.name || '',
     tagline: plan.tagline || '',
     status: plan.status === 'inactive' ? 'inactive' : 'active',
+    annualBillingRule: plan.annualBillingRule || NEW_PLAN_FORM.annualBillingRule,
+    annualFreeMonths: plan.annualFreeMonths ?? NEW_PLAN_FORM.annualFreeMonths,
+    annualDiscountPercent: plan.annualDiscountPercent ?? NEW_PLAN_FORM.annualDiscountPercent,
     enabledModules: ALL_MODULES.filter((m) => plan.enabledModules?.includes(m)),
     enabledIntegrations: PLAN_INTEGRATION_IDS.filter((id) => plan.enabledIntegrations?.includes(id)),
   }
@@ -79,11 +121,10 @@ export function planFormToPayload(form, plan) {
     ...form,
     name: form.name.trim(),
     tagline: form.tagline.trim(),
+    annualPrice: getAnnualPrice(form),
     enabledIntegrations: [...form.enabledIntegrations, ...hidden],
   }
 }
-
-const isBlank = (value) => value === null || value === undefined || value === ''
 
 /** Error messages by step, then by field. A step without errors is an empty object. */
 export function validatePlanForm(form, otherPlans = []) {
@@ -95,13 +136,12 @@ export function validatePlanForm(form, otherPlans = []) {
   else if (otherPlans.some((p) => p.name.trim().toLowerCase() === name)) {
     basics.name = 'Another plan already uses this name.'
   }
-  PLAN_PRICE_FIELDS.forEach(({ key, label }) => {
+  const ruleField = ANNUAL_RULE_FIELDS[form.annualBillingRule]
+  const priceFields = [PLAN_PRICE_FIELDS[0], ruleField]
+  priceFields.forEach(({ key, label, min = 0, max = Infinity }) => {
     if (isBlank(form[key])) basics[key] = `${label} is required.`
-    else if (form[key] < 0) basics[key] = 'Price cannot be negative.'
+    else if (form[key] < min || form[key] > max) basics[key] = `Enter a number from ${min} to ${max}.`
   })
-  if (!isBlank(form.annualSavePercent) && (form.annualSavePercent < 0 || form.annualSavePercent > 100)) {
-    basics.annualSavePercent = 'Enter a percentage between 0 and 100.'
-  }
   if (!form.status) basics.status = 'Plan status is required.'
 
   PLAN_LIMIT_FIELDS.forEach(({ key, label }) => {

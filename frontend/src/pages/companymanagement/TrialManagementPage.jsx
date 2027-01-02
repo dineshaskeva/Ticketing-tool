@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Eye, History, MessageSquareQuote, MoreVertical, Search, ShieldCheck } from 'lucide-react'
-import { Badge, Button, Drawer, Dropdown, Input, Select, Table } from '@/components/elements'
+import { Eye, History, MessageSquareQuote, MoreVertical, ShieldCheck } from 'lucide-react'
+import { Badge, Button, Drawer, Dropdown, FilterBar, Table } from '@/components/elements'
 import { getTrialStatus } from '@/services/tenantService'
 import { useSelector } from 'react-redux'
 import { formatDate, formatINR } from '@/utils/helpers/formatters'
@@ -69,11 +69,6 @@ export default function TrialManagementPage() {
   return (
     <div className="stack-lg">
       <div>
-        <div className="text-small text-muted mb-1">
-          Super Admin <span className="text-pale dot-separator">/</span> Plans &amp; Billing{' '}
-          <span className="text-pale dot-separator">/</span>{' '}
-          <span className="medium text-title">Trial Management</span>
-        </div>
         <h1 className="page-title">
           14-Day Trial Management
         </h1>
@@ -83,37 +78,25 @@ export default function TrialManagementPage() {
       </div>
 
       {/* Filters */}
-      <div className="row toolbar-box gap-3 wrap">
-        <div className="fill-space anchor search-box">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search business or Business Owner..."
-            className="full-width-pl-9"
-          />
-        </div>
-        <Select
-          bare
-          size="small"
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="all">All Trials</option>
-          <option value="active">Active Trials</option>
-          <option value="expiring">Expiring Soon (&le;3 days)</option>
-          <option value="expired">Expired Trials</option>
-          <option value="converted">Converted Trials</option>
-        </Select>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search business or Business Owner' }}
+        filters={[
+          {
+            label: 'Trial',
+            value: filter,
+            onChange: setFilter,
+            options: [
+              { value: 'all', label: 'All Trials' },
+              { value: 'active', label: 'Active Trials' },
+              { value: 'expiring', label: 'Expiring Soon (≤3 days)' },
+              { value: 'expired', label: 'Expired Trials' },
+              { value: 'converted', label: 'Converted Trials' },
+            ],
+          },
+        ]}
+        count={filtered.length}
+        onChange={() => setPage(1)}
+      />
 
       {/* Table */}
       <div className="table-card">

@@ -1,16 +1,13 @@
 import { useState } from 'react'
-import { CheckCircle2, ChevronDown, ChevronUp, Edit3, Plus, Power, Tag, Trash2, Users } from 'lucide-react'
-import { Badge, Button, ConfirmDialog } from '@/components/elements'
+import { Edit3, Plus, Power, Trash2, Users } from 'lucide-react'
+import { Badge, Button, ConfirmDialog, PlanCard } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addPlan, deletePlan, togglePlanStatus, updatePlan } from '@/redux/slices/platformSlice'
-import { getPlanSavePercent } from '@/utils/entities/planUtils'
-import { getDefaultTicketingModules } from '@/utils/entities/platformUtils'
-import { getModuleGroups } from '@/utils/entities/subscriptionUtils'
-import { formatINR } from '@/utils/helpers/formatters'
+import { getTrialStatus } from '@/services/tenantService'
 import { PlanEditorModal } from '@/components/modals/subscriptionmanagement/PlanEditorModal'
+import { PlanFeaturesModal } from '@/components/modals/subscriptionmanagement/PlanFeaturesModal'
 
-const DEFAULT_TICKETING_MODULES = getDefaultTicketingModules()
-const MODULE_GROUPS = getModuleGroups()
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 export default function SubscriptionPlansPage() {
   const dispatch = useDispatch()
@@ -21,13 +18,13 @@ export default function SubscriptionPlansPage() {
   const [editor, setEditor] = useState({ open: false, plan: null, key: 0 })
   const [toggleTarget, setToggleTarget] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
-  const [expandedPlanIds, setExpandedPlanIds] = useState({})
+  const [features, setFeatures] = useState({ open: false, planId: null })
 
   const openEditor = (plan = null) => setEditor((prev) => ({ open: true, plan, key: prev.key + 1 }))
   const closeEditor = () => setEditor((prev) => ({ ...prev, open: false }))
 
-  const toggleFeatures = (planId) =>
-    setExpandedPlanIds((prev) => ({ ...prev, [planId]: !prev[planId] }))
+  const closeFeatures = () => setFeatures((prev) => ({ ...prev, open: false }))
+  const featuresPlan = plans.find((p) => p.id === features.planId)
 
   const handleSave = (payload) => {
     dispatch(editor.plan ? updatePlan(editor.plan.id, payload) : addPlan(payload))
@@ -38,14 +35,9 @@ export default function SubscriptionPlansPage() {
     <div className="stack-xl">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Super Admin <span className="text-pale dot-separator">/</span> Plans &amp; Billing{' '}
-            <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Plans &amp; Pricing</span>
-          </div>
           <h1 className="page-title">Plans &amp; Pricing</h1>
           <p className="text-body text-muted mt-0-5">
-            Manage subscription tiers, quotas, feature entitlements, and plan status
+            Click a plan to see all its features
           </p>
         </div>
         <Button
@@ -58,146 +50,72 @@ export default function SubscriptionPlansPage() {
       </div>
 
       {/* Plan Cards */}
-      <div className="grid-1 gap-5 subscription-plans-grid">
+      <div className="plan-grid">
         {plans.map((plan) => {
-          const ownerCount = tenants.filter((t) => t.planId === plan.id).length
+          // A trial borrows the plan's limits, but that business is not an owner of the plan yet
+          const planTenants = tenants.filter((t) => t.planId === plan.id)
+          const trialCount = planTenants.filter((t) => getTrialStatus(t).isTrial).length
           const isActive = plan.status !== 'inactive'
-          const enabledSet = new Set(plan.enabledModules || [])
-          const enabledModules = DEFAULT_TICKETING_MODULES.filter((mod) => enabledSet.has(mod))
-          const savePercent = getPlanSavePercent(plan)
-          const isExpanded = Boolean(expandedPlanIds[plan.id])
 
           return (
-            <div
+            <PlanCard
               key={plan.id}
-              className="gap-5 rounded-4-border-80 between p-6-bg-surface-shadow stack-column subscription-plans-card"
-            >
-              <div className="stack-md">
-                <div className="row-top between gap-3">
-                  <div>
-                    <div className="row gap-2">
-                      <h2 className="text-xl bold text-strong-2">{plan.name}</h2>
-                      <Badge tone={isActive ? 'emerald' : 'slate'}>
-                        {isActive ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </div>
-                    <p className="text-small text-muted mt-0-5">{plan.tagline}</p>
-                  </div>
-                  <span className="inline-row gap-1-5 text-small nowrap text-semibold bg-success-50 text-primary-dark subscription-plans-owner-count-label">
-                    <Users className="icon-xs keep-size" />
-                    {ownerCount} {ownerCount === 1 ? 'Owner' : 'Owners'}
-                  </span>
-                </div>
-
-                <div className="between pt-3-border-top-light row wrap gap-2 subscription-plans-mo-bar">
-                  <div>
-                    <span className="page-title-wide">{formatINR(plan.monthlyPrice)}</span>
-                    <span className="text-small text-muted"> / mo</span>
-                  </div>
-                  <div className="inline-row gap-2 wrap">
-                    <span className="text-small text-muted">
-                      Annual: <strong className="text-title">{formatINR(plan.annualPrice)}</strong>
-                    </span>
-                    {savePercent > 0 && (
-                      <span className="inline-row gap-1 text-tiny bold subscription-plans-save-tag">
-                        <Tag className="icon-xs keep-size" />
-                        Save {savePercent}%
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="text-small p-3-bg-surface-muted rounded-3 subscription-plans-max-agents-panel">
-                  <div className="subscription-plans-limits-col">
-                    <div>Max Agents: <strong>{plan.maxAgents}</strong></div>
-                    <div>Max Queues: <strong>{plan.maxQueues}</strong></div>
-                    <div>Messages/mo: <strong>{Number(plan.maxMessagesPerMonth || 0).toLocaleString('en-IN')}</strong></div>
-                  </div>
-                  <div className="subscription-plans-limits-divider" aria-hidden="true" />
-                  <div className="subscription-plans-limits-col">
-                    <div>Max Depts: <strong>{plan.maxDepartments}</strong></div>
-                    <div>Tickets/mo: <strong>{Number(plan.maxTicketsPerMonth || 0).toLocaleString('en-IN')}</strong></div>
-                  </div>
-                </div>
-
-                <div className="stack-sm-tight">
-                  <button
-                    type="button"
-                    aria-expanded={isExpanded}
-                    onClick={() => toggleFeatures(plan.id)}
-                    className="subscription-plans-features-toggle"
-                  >
-                    <span>View All Features ({enabledModules.length})</span>
-                    {isExpanded ? (
-                      <ChevronUp className="icon-sm keep-size" />
-                    ) : (
-                      <ChevronDown className="icon-sm keep-size" />
-                    )}
-                  </button>
-
-                  {isExpanded && (
-                    <div className="subscription-plans-features-drawer">
-                      {enabledModules.length === 0 ? (
-                        <p className="text-small text-muted">No modules enabled for this plan.</p>
-                      ) : (
-                        <div className="stack-sm">
-                          {MODULE_GROUPS.map((group) => {
-                            const groupItems = group.items.filter((mod) => enabledSet.has(mod))
-                            if (groupItems.length === 0) return null
-                            return (
-                              <div key={group.title} className="stack-tight">
-                                <div className="text-tiny-faint text-semibold caps">{group.title}</div>
-                                {groupItems.map((mod) => (
-                                  <div key={mod} className="row text-small gap-2">
-                                    <CheckCircle2 className="icon-sm text-success-600 keep-size" />
-                                    <span className="text-title">{mod}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="row pt-3-border-top-light gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="fill-space"
-                  leftIcon={<Edit3 className="icon-sm" />}
-                  onClick={() => openEditor(plan)}
-                >
-                  Edit
-                </Button>
-                <Button
-                  variant={isActive ? 'danger' : 'primary'}
-                  size="sm"
-                  className="fill-space"
-                  leftIcon={<Power className="icon-sm" />}
-                  onClick={() => setToggleTarget(plan)}
-                >
-                  {isActive ? 'Deactivate' : 'Activate'}
-                </Button>
-                {!isActive && (
+              plan={plan}
+              badge={<Badge tone={isActive ? 'emerald' : 'slate'} dot>{isActive ? 'Active' : 'Inactive'}</Badge>}
+              onOpen={() => setFeatures({ open: true, planId: plan.id })}
+              actions={
+                <>
                   <Button
-                    variant="plain"
-                    title="Delete inactive plan"
-                    aria-label={`Delete ${plan.name}`}
-                    onClick={() => setDeleteTarget(plan)}
-                    className="row size-8 bg-danger-50 clickable keep-size subscription-plans-delete-target-button"
+                    variant="secondary"
+                    size="sm"
+                    className="fill-space"
+                    leftIcon={<Edit3 className="icon-sm" />}
+                    onClick={() => openEditor(plan)}
                   >
-                    <Trash2 className="icon-sm" />
+                    Edit
                   </Button>
-                )}
+                  <Button
+                    variant={isActive ? 'danger-outline' : 'primary'}
+                    size="sm"
+                    className="fill-space"
+                    leftIcon={<Power className="icon-sm" />}
+                    onClick={() => setToggleTarget(plan)}
+                  >
+                    {isActive ? 'Deactivate' : 'Activate'}
+                  </Button>
+                  {!isActive && (
+                    <Button
+                      variant="plain"
+                      title="Delete inactive plan"
+                      aria-label={`Delete ${plan.name}`}
+                      onClick={() => setDeleteTarget(plan)}
+                      className="row size-8 bg-danger-50 clickable keep-size subscription-plans-delete-target-button"
+                    >
+                      <Trash2 className="icon-sm" />
+                    </Button>
+                  )}
+                </>
+              }
+            >
+              <div className="row gap-2 text-small text-muted">
+                <Users className="icon-sm" aria-hidden="true" />
+                {plural(planTenants.length - trialCount, 'owner')}
+                {trialCount > 0 && ` · ${trialCount} on trial`}
               </div>
-            </div>
+            </PlanCard>
           )
         })}
       </div>
+
+      <PlanFeaturesModal
+        plan={featuresPlan}
+        open={features.open}
+        onClose={closeFeatures}
+        onEdit={() => {
+          closeFeatures()
+          openEditor(featuresPlan)
+        }}
+      />
 
       <PlanEditorModal
         key={editor.key}
@@ -220,7 +138,11 @@ export default function SubscriptionPlansPage() {
             ? `Activate ${toggleTarget?.name}?`
             : `Deactivate ${toggleTarget?.name}?`
         }
-        description="Plan status controls whether new tenants can select or renew this tier."
+        description={
+          toggleTarget?.status === 'inactive'
+            ? 'Businesses can choose and renew this plan again.'
+            : 'Current owners and their customers are not affected. They keep this plan until their end date, then it shows as Plan Deactivated. Nobody new can choose it.'
+        }
         confirmLabel={toggleTarget?.status === 'inactive' ? 'Activate' : 'Deactivate'}
         variant={toggleTarget?.status === 'inactive' ? 'primary' : 'danger'}
       />

@@ -1,5 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit'
 import {
+  countTicketsThisMonth,
   getSeedActivityLog,
   getSeedApprovals,
   getSeedMessages,
@@ -180,8 +181,8 @@ export const createTicket =
           branches.find((b) => b.isDefault)?.id ||
           null
     const state = getState().tickets
-    const companyTicketCount = state.tickets.filter((t) => t.companyId === companyId).length
-    const ticketQuota = checkQuota(getState().platform, companyId, 'tickets', companyTicketCount)
+    const monthlyTicketCount = countTicketsThisMonth(state.tickets, companyId)
+    const ticketQuota = checkQuota(getState().platform, companyId, 'tickets', monthlyTicketCount)
     if (!ticketQuota.allowed) {
       dispatch(addToast({
         title: 'Plan limit reached',

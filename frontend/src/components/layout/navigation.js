@@ -11,6 +11,7 @@ import {
   Globe,
   Headphones,
   HelpCircle,
+  History,
   Kanban,
   LayoutDashboard,
   LayoutGrid,
@@ -44,7 +45,6 @@ export function buildNavItems({ role, companyId, platform, can, queueCount, appr
         children: [
           { to: '/superadmin/leads', label: 'Leads Pipeline', icon: Target },
           { to: '/superadmin/companies', label: 'Business Owners', icon: Store },
-          { to: '/superadmin/subscribers', label: 'Subscribers & Trials', icon: Activity },
         ],
       },
       {
@@ -54,7 +54,7 @@ export function buildNavItems({ role, companyId, platform, can, queueCount, appr
         children: [
           { to: '/superadmin/plans', label: 'Plans & Pricing', icon: LayoutGrid },
           { to: '/superadmin/subscriptions', label: 'Owner Subscriptions', icon: CreditCard },
-          { to: '/superadmin/approvals', label: 'Plan Requests', icon: CheckSquare },
+          { to: '/superadmin/approvals', label: 'Plan Approvals', icon: CheckSquare },
           { to: '/superadmin/finance', label: 'Invoices & Payments', icon: Wallet },
         ],
       },
@@ -72,7 +72,9 @@ export function buildNavItems({ role, companyId, platform, can, queueCount, appr
         groupLabel: 'Integrations',
         icon: Plug,
         children: [
-          { to: '/superadmin/integrations', label: 'Platform Integrations', icon: Plug },
+          { to: '/superadmin/integrations', label: 'Platform Integrations', icon: Globe, end: true },
+          { to: '/superadmin/integrations/business', label: 'Business Integrations', icon: Plug },
+          { to: '/superadmin/integrations/approvals', label: 'Integration Approvals', icon: CheckSquare },
         ],
       },
       {
@@ -109,13 +111,37 @@ export function buildNavItems({ role, companyId, platform, can, queueCount, appr
           { to: '/owner/customers/followups', label: 'Follow-ups', icon: Calendar },
         ],
       },
-      { header: 'ADMINISTRATOR' },
+      {
+        id: 'owner_subscriptions',
+        groupLabel: 'Subscriptions',
+        icon: CreditCard,
+        children: [
+          { to: '/owner/subscriptions/plans', label: 'My Plan', icon: LayoutGrid },
+          { to: '/owner/subscriptions/requests', label: 'Plan Requests', icon: CheckSquare },
+        ],
+      },
+      {
+        id: 'owner_billing',
+        groupLabel: 'Billing & Invoices',
+        icon: Wallet,
+        children: [
+          { to: '/owner/billing/invoices', label: 'Invoices & Payments', icon: FileText },
+          { to: '/owner/billing/history', label: 'Billing History', icon: History },
+        ],
+      },
+      {
+        id: 'owner_integrations',
+        groupLabel: 'Integrations',
+        icon: Plug,
+        children: [
+          { to: '/owner/integrations', label: 'My Integrations', icon: Plug, end: true },
+          { to: '/owner/integrations/requests', label: 'Integration Requests', icon: CheckSquare },
+        ],
+      },
       { to: '/owner/branches', label: 'Branches', icon: Store },
-      { to: '/owner/integrations', label: 'Integrations', icon: Plug },
       { to: '/owner/business-settings', label: 'Business Settings', icon: Settings },
       { to: '/owner/users', label: 'Roles & Permissions', icon: ShieldCheck },
       { to: '/owner/team', label: 'Team Management', icon: Users },
-      { to: '/owner/subscription', label: 'Subscription & Trial', icon: CreditCard },
       { to: '/owner/help', label: 'ASKEVA Support', icon: HelpCircle },
       { to: '/owner/notifications', label: 'Notifications', icon: Bell, badge: unreadNotifCount },
       { to: '/owner/templates', label: 'Templates', icon: FileText },

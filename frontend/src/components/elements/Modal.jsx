@@ -1,8 +1,20 @@
 import { Modal as AntModal } from 'antd'
+import { cn } from '@/utils/helpers/cn'
 
 const WIDTHS = { sm: 384, md: 448, lg: 512, xl: 672, '2xl': 768 }
 
-export function Modal({ open, onClose, title, description, footer, size = 'md', children, className = '' }) {
+/** Dialog with a coloured header. `tone`: primary (green) or danger (red). */
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  footer,
+  size = 'md',
+  tone = 'primary',
+  children,
+  className = '',
+}) {
   return (
     <AntModal
       open={Boolean(open)}
@@ -15,13 +27,18 @@ export function Modal({ open, onClose, title, description, footer, size = 'md', 
         (title || description) && (
           <>
             {title}
-            {description && <p className="text-body text-muted normal-weight mt-0-5">{description}</p>}
+            {description && <p className="modal-description">{description}</p>}
           </>
         )
       }
       footer={footer ? <div className="row justify-end wrap gap-2-5">{footer}</div> : null}
-      className={className}
-      classNames={{ body: 'modal-body' }}
+      className={cn('app-modal', `app-modal-${tone}`, className)}
+      classNames={{
+        container: 'modal-container',
+        header: 'modal-header',
+        body: 'modal-body',
+        footer: 'modal-footer',
+      }}
     >
       {children}
     </AntModal>

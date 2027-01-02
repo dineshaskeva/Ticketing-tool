@@ -15,7 +15,7 @@ import { getTrialStatus } from '@/services/tenantService'
 import { useSelector } from 'react-redux'
 import { getDefaultTicketingModules } from '@/utils/entities/platformUtils'
 import { formatINR } from '@/utils/helpers/formatters'
-import { Select } from '@/components/elements'
+import { Select, StatCard } from '@/components/elements'
 
 const DEFAULT_TICKETING_MODULES = getDefaultTicketingModules()
 
@@ -111,32 +111,33 @@ export default function PlatformAnalyticsPage() {
 
   const kpis = [
     {
-      label: 'Business Registrations',
+      title: 'Business Registrations',
       value: stats.total,
-      sub: `${stats.active} active · ${stats.activeTrials} in trial`,
+      subtitle: `${stats.active} active · ${stats.activeTrials} in trial`,
       icon: Building2,
-      iconBg: 'tone-success',
+      tone: 'emerald',
     },
     {
-      label: 'Trial Conversion Rate',
+      title: 'Trial Conversion Rate',
       value: `${stats.conversionRate}%`,
-      sub: `${stats.active} converted of ${stats.total} businesses`,
+      subtitle: `${stats.active} converted of ${stats.total} businesses`,
       icon: TrendingUp,
-      iconBg: 'tone-success',
+      tone: 'emerald',
     },
     {
-      label: 'Platform Revenue (MRR)',
-      value: formatINR(stats.mrr),
-      sub: `Total billed: ${formatINR(stats.paidRevenue)}`,
+      title: 'Platform Revenue (MRR)',
+      value: stats.mrr,
+      subtitle: `Total billed: ${formatINR(stats.paidRevenue)}`,
+      formatter: formatINR,
       icon: CreditCard,
-      iconBg: 'tone-sky',
+      tone: 'sky',
     },
     {
-      label: 'Recorded Feature Usage',
+      title: 'Recorded Feature Usage',
       value: stats.totalTrackedEvents,
-      sub: stats.totalTrackedEvents > 0 ? 'Tracked module sessions' : 'No module sessions recorded yet',
+      subtitle: stats.totalTrackedEvents > 0 ? 'Tracked module sessions' : 'No module sessions recorded yet',
       icon: Activity,
-      iconBg: 'tone-warning',
+      tone: 'amber',
     },
   ]
 
@@ -144,10 +145,6 @@ export default function PlatformAnalyticsPage() {
     <div className="stack-xl">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Super Admin <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Platform Analytics</span>
-          </div>
           <h1 className="page-title">Platform Analytics</h1>
           <p className="text-body text-muted mt-0-5">
             Business growth, trial conversion, plan distribution, revenue, and module adoption
@@ -168,27 +165,10 @@ export default function PlatformAnalyticsPage() {
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid-1 gap-4 platform-analytics-grid">
-        {kpis.map((item) => {
-          const Icon = item.icon
-          return (
-            <div
-              key={item.label}
-              className="p-5-bg-surface-shadow rounded-4-border-80 between gap-3 stack-column"
-            >
-              <div className="row-top between gap-3">
-                <span className="text-small text-semibold text-secondary">{item.label}</span>
-                <span
-                  className={`platform-analytics-label ${item.iconBg}`}
-                >
-                  <Icon className="icon-md" />
-                </span>
-              </div>
-              <div className="bold-tabular-strong text-4xl">{item.value}</div>
-              <div className="text-small text-muted">{item.sub}</div>
-            </div>
-          )
-        })}
+      <div className="grid-1 gap-4 stat-grid">
+        {kpis.map(({ icon: Icon, ...item }, index) => (
+          <StatCard key={item.title} {...item} icon={<Icon className="icon-lg" />} index={index} />
+        ))}
       </div>
 
       {/* Charts Grid */}

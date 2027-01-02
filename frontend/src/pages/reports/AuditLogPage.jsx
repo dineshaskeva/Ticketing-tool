@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, FileText } from 'lucide-react'
 import { TicketDrawer } from '@/components/elements/TicketDrawer'
-import { Avatar, Badge, Button, DataTable, Input, Select } from '@/components/elements'
+import { Avatar, Badge, Button, DataTable, FilterBar, Select } from '@/components/elements'
 import { useSelector } from 'react-redux'
 import { normalizeRole } from '@/utils/domain/permissions'
 import { formatDateTime } from '@/utils/helpers/formatters'
@@ -236,85 +236,58 @@ export default function AuditLogPage() {
       </div>
 
       {/* Advanced Filters above Audit Table (Change 68) */}
-      <div className="row toolbar-box wrap-gap-2-5">
-        <Input
-          bare
-          size="small"
-          aria-label="Filter by Ticket ID"
-          placeholder="Ticket ID (e.g. ASK-101)..."
-          value={ticketIdFilter}
-          onChange={(e) => setTicketIdFilter(e.target.value)}
-          className="w-44"
-        />
-        <Select
-          bare
-          size="small"
-          aria-label="Filter by actor role"
-          value={actorRoleFilter}
-          onChange={(e) => setActorRoleFilter(e.target.value)}
-        >
-          <option value="">All Roles</option>
-          <option value="BUSINESS_OWNER">Business Owner</option>
-          <option value="MANAGER">Manager</option>
-          <option value="L1_AGENT">L1 Agent</option>
-          <option value="L2_AGENT">L2 Agent</option>
-          <option value="CUSTOMER">Customer</option>
-          <option value="SYSTEM">System</option>
-        </Select>
-        <Select
-          bare
-          size="small"
-          aria-label="Filter by actor"
-          value={actorFilter}
-          onChange={(e) => setActorFilter(e.target.value)}
-        >
-          <option value="">All Actors</option>
-          <option value="system">AskEva System</option>
-          {companyUsers.map((u) => (
-            <option key={u.id} value={u.id}>{u.name}</option>
-          ))}
-        </Select>
-        <Select
-          bare
-          size="small"
-          aria-label="Filter by action"
-          value={actionFilter}
-          onChange={(e) => setActionFilter(e.target.value)}
-        >
-          <option value="">All Actions</option>
-          {uniqueActions.map((act) => (
-            <option key={act} value={act}>{act.replace(/_/g, ' ')}</option>
-          ))}
-        </Select>
-        <Select
-          bare
-          size="small"
-          aria-label="Filter by time"
-          value={dateFilter}
-          onChange={(e) => setDateFilter(e.target.value)}
-        >
-          <option value="all">All Time</option>
-          <option value="today">Last 24h</option>
-          <option value="7d">Last 7 days</option>
-          <option value="30d">Last 30 days</option>
-        </Select>
-        <Input
-          bare
-          size="small"
-          type="date"
-          aria-label="From date"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-        />
-        <Input
-          bare
-          size="small"
-          type="date"
-          aria-label="To date"
-          value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
-        />
-      </div>
+      <FilterBar
+        search={{ value: ticketIdFilter, onChange: setTicketIdFilter, placeholder: 'Search ticket ID (e.g. ASK-101)' }}
+        filters={[
+          {
+            label: 'Role',
+            value: actorRoleFilter,
+            onChange: setActorRoleFilter,
+            options: [
+              { value: '', label: 'All Roles' },
+              { value: 'BUSINESS_OWNER', label: 'Business Owner' },
+              { value: 'MANAGER', label: 'Manager' },
+              { value: 'L1_AGENT', label: 'L1 Agent' },
+              { value: 'L2_AGENT', label: 'L2 Agent' },
+              { value: 'CUSTOMER', label: 'Customer' },
+              { value: 'SYSTEM', label: 'System' },
+            ],
+          },
+          {
+            label: 'Actor',
+            value: actorFilter,
+            onChange: setActorFilter,
+            options: [
+              { value: '', label: 'All Actors' },
+              { value: 'system', label: 'AskEva System' },
+              ...companyUsers.map((u) => ({ value: u.id, label: u.name })),
+            ],
+          },
+          {
+            label: 'Action',
+            value: actionFilter,
+            onChange: setActionFilter,
+            options: [
+              { value: '', label: 'All Actions' },
+              ...uniqueActions.map((act) => ({ value: act, label: act.replace(/_/g, ' ') })),
+            ],
+          },
+          {
+            label: 'Time',
+            value: dateFilter,
+            onChange: setDateFilter,
+            options: [
+              { value: 'all', label: 'All Time' },
+              { value: 'today', label: 'Last 24h' },
+              { value: '7d', label: 'Last 7 days' },
+              { value: '30d', label: 'Last 30 days' },
+            ],
+          },
+          { label: 'From date', type: 'date', value: startDate, onChange: setStartDate },
+          { label: 'To date', type: 'date', value: endDate, onChange: setEndDate },
+        ]}
+        count={companyLogs.length}
+      />
 
       <DataTable
         loading={loading}

@@ -3,28 +3,22 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { useCountUp } from '@/hooks/useCountUp'
 import { cn } from '@/utils/helpers/cn'
 
-const TONE_ICON = {
-  indigo: 'tone-primary',
-  green: 'tone-primary',
-  emerald: 'stat-card-tone-icon-emerald',
-  amber: 'stat-card-tone-icon-amber',
-  rose: 'stat-card-tone-icon-rose',
-  sky: 'stat-card-tone-icon-sky',
-  ink: 'stat-card-tone-icon-ink',
-  lime: 'stat-card-tone-icon-lime',
+const TONES = {
+  indigo: 'stat-card-green',
+  green: 'stat-card-green',
+  emerald: 'stat-card-emerald',
+  amber: 'stat-card-amber',
+  orange: 'stat-card-orange',
+  rose: 'stat-card-rose',
+  sky: 'stat-card-sky',
+  violet: 'stat-card-violet',
 }
 
-const WAVE_COLOR = {
-  indigo: 'var(--primary)',
-  green: 'var(--primary)',
-  emerald: 'var(--success)',
-  amber: 'var(--warning)',
-  rose: 'var(--danger-600)',
-  sky: 'var(--sky-500)',
-  ink: 'var(--primary-300)',
-  lime: 'var(--primary-dark)',
-}
-
+/**
+ * One number on a dashboard.
+ * value: a number counts up; text such as "95%" is shown as it is
+ * active: for cards that filter a list, marks the chosen one
+ */
 export function StatCard({
   title,
   value = 0,
@@ -32,25 +26,23 @@ export function StatCard({
   prefix = '',
   suffix = '',
   icon,
-  tone = 'indigo',
-  surface = 'white',
+  tone = 'green',
   trend,
   subtitle,
   index = 0,
   onClick,
+  active,
   className = '',
 }) {
   const shouldReduceMotion = useReducedMotion()
-  const numeric = typeof value === 'number' ? value : Number(value) || 0
-  const animated = useCountUp(numeric, 800)
+  const isText = typeof value === 'string' && Number.isNaN(Number(value))
+  const animated = useCountUp(isText ? 0 : value, 800)
 
-  const display = formatter
+  const display = isText
+    ? value
+    : formatter
     ? formatter(animated)
     : `${prefix}${animated.toLocaleString('en-IN')}${suffix}`
-
-  const isInk = surface === 'ink' || tone === 'ink'
-  const isLime = surface === 'lime' || tone === 'lime'
-  const waveColor = WAVE_COLOR[tone] || WAVE_COLOR.indigo
 
   return (
     <motion.div
@@ -60,6 +52,7 @@ export function StatCard({
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
+      aria-pressed={onClick ? active : undefined}
       onKeyDown={
         onClick
           ? (e) => {
@@ -70,90 +63,35 @@ export function StatCard({
             }
           : undefined
       }
-      className={className}
+      className={cn('stat-card', onClick && 'stat-card-clickable', active && 'stat-card-active', className)}
     >
       <Card
         variant="borderless"
-        className="h-100 stat-card-shell"
+        className="stat-card-shell h-100"
         classNames={{
-          body: cn(
-            'stat-card-click-panel h-100',
-            isInk
-              ? 'stat-card-click-panel-ink'
-              : isLime
-              ? 'stat-card-click-panel-lime'
-              : 'stat-card-click-panel-not-lime',
-            onClick && 'stat-card-click-panel-click'
-          ),
+          body: cn('stat-card-body', TONES[tone] || TONES.green),
         }}
       >
-        <div className="relative-z-10 can-shrink">
+        <div className="stat-card-smoke" aria-hidden="true" />
+        <div className="stat-card-head">
           <Statistic
-            title={title}
             value={display}
             formatter={(text) => text}
-            classNames={{
-              title: cn('text-11px text-semibold caps', isInk ? 'stat-card-title-text-ink' : 'text-muted'),
-              content: cn('text-3xl bold tabular mt-1-5', isInk ? 'on-primary' : 'text-ink'),
-            }}
+            classNames={{ content: 'stat-card-value' }}
           />
-          {(trend || subtitle) && (
-            <div className="row text-small gap-2 mt-2">
-              {trend && (
-                <span
-                  className={cn(
-                    'text-semibold p-0-5x1-5 rounded-1-5',
-                    isInk
-                      ? 'stat-card-tone-icon-ink'
-                      : trend.startsWith('-')
-                      ? 'bg-danger-50 text-danger-700'
-                      : 'tone-primary'
-                  )}
-                >
-                  {trend}
-                </span>
-              )}
-              {subtitle && (
-                <span
-                  className={cn(
-                    'inline-row ellipsis gap-1-5',
-                    isInk ? 'text-pale' : 'text-muted'
-                  )}
-                >
-                  <span
-                    className="rounded-full keep-size h-1-5 stat-card-label"
-                    style={{ backgroundColor: waveColor }}
-                  />
-                  <span className="ellipsis">{subtitle}</span>
-                </span>
-              )}
-            </div>
-          )}
+          {icon && <span className="stat-card-icon">{icon}</span>}
         </div>
-
-        {icon && (
-          <div
-            className={cn(
-              'stat-card-icon-box',
-              TONE_ICON[tone] || TONE_ICON.indigo
+        <div className="stat-card-title">{title}</div>
+        {(trend || subtitle) && (
+          <div className="stat-card-foot">
+            {trend && (
+              <span className={cn('stat-card-trend', trend.startsWith('-') && 'stat-card-trend-down')}>
+                {trend}
+              </span>
             )}
-          >
-            {icon}
+            {subtitle && <span>{subtitle}</span>}
           </div>
         )}
-
-        {/* Signature Askeva decorative SVG bottom wave */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 200 32"
-          preserveAspectRatio="none"
-          className="full-width pointer-events-none absolute stat-card-graphic"
-        >
-          <path
-            d="M0 24 C 45 6, 95 32, 145 14 C 170 5, 188 18, 200 10 L 200 32 L 0 32 Z"
-            fill={waveColor}
-          />
-        </svg>
       </Card>
     </motion.div>
   )

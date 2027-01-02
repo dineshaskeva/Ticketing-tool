@@ -6,11 +6,9 @@ export const INTEGRATION_CATEGORY_META = {
 
 export const DEFAULT_INTEGRATION_TAGS = {
   'int-gmail': ['OAuth 2.0', 'Auto-Create Ticket', 'Thread Sync'],
-  'int-outlook': ['Microsoft Graph', 'Shared Mailbox', 'OAuth'],
   'int-whatsapp': ['Meta / Gupshup / WATI', 'Template Messaging', 'Webhook Verify'],
   'int-sms': ['OTP & SLA Alerts', 'DLT Templates', 'Transactional'],
   'int-biz-razorpay': ['Test / Live Modes', 'Invoice Payments', 'Auto-Capture'],
-  'int-jira': ['Issue Sync', 'Escalation Link', 'Webhook'],
   'int-slack': ['Channel Alerts', 'SLA Notifications', 'Slash Cmds'],
   'int-gmeet': ['Instant Meet', 'Ticket Call', 'Auto-Attach'],
   'int-web-lead': ['REST Webhook', 'Spam Filter', 'Auto-Source'],

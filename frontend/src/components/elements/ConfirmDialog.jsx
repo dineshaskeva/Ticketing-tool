@@ -7,7 +7,7 @@ export function ConfirmDialog({
   onClose,
   onConfirm,
   title = 'Are you sure?',
-  description,
+  description = 'Please confirm to continue.',
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   variant = 'danger',
@@ -18,6 +18,8 @@ export function ConfirmDialog({
       open={open}
       onClose={onClose}
       size="sm"
+      title={title}
+      tone={variant === 'danger' ? 'danger' : 'primary'}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={loading}>
@@ -33,7 +35,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="row-top gap-3-5">
+      <div className="row gap-3-5">
         <div
           className={`confirm-dialog-icon-box ${
             variant === 'danger' ? 'confirm-dialog-icon-box-danger' : 'confirm-dialog-icon-box-not-danger'
@@ -41,10 +43,7 @@ export function ConfirmDialog({
         >
           <AlertTriangle className="icon-lg" />
         </div>
-        <div>
-          <h3 className="text-large text-semibold text-strong-2">{title}</h3>
-          {description && <p className="text-body text-secondary mt-1">{description}</p>}
-        </div>
+        <p className="text-body text-secondary">{description}</p>
       </div>
     </Modal>
   )

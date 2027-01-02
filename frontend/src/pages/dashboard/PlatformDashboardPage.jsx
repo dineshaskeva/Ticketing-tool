@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
-  DollarSign,
   Plus,
   Store,
   TrendingUp,
@@ -24,7 +23,7 @@ import {
 import { getTrialStatus } from '@/services/tenantService'
 import { useSelector } from 'react-redux'
 import { formatINR } from '@/utils/helpers/formatters'
-import { Badge, Button } from '@/components/elements'
+import { Badge, Button, StatCard, WelcomeBanner } from '@/components/elements'
 
 function StatusPill({ status, isExpired }) {
   if (isExpired) {
@@ -121,49 +120,42 @@ export default function PlatformDashboardPage() {
       value: stats.totalTenants,
       sub: `${stats.activeCount} active · ${stats.trialCount} trial`,
       icon: Store,
-      bg: 'tone-success',
+      tone: 'emerald',
     },
     {
       label: 'Active Businesses',
       value: stats.activeCount,
-      sub: `${stats.conversionRate}% trial conversion rate`,
+      sub: `${stats.conversionRate}% conversion`,
       icon: CheckCircle2,
-      bg: 'tone-success',
+      tone: 'emerald',
     },
     {
       label: 'Trial Businesses',
       value: stats.trialCount,
-      sub: 'Active 14-day free trials',
+      sub: '14-day free trials',
       icon: Clock,
-      bg: 'tone-sky',
+      tone: 'sky',
     },
     {
       label: 'Expired Trials',
       value: stats.expiredTrialCount,
-      sub: 'Require follow-up or conversion',
+      sub: 'Need follow-up',
       icon: AlertTriangle,
-      bg: 'tone-warning',
+      tone: 'amber',
     },
     {
       label: 'Paid Businesses',
       value: stats.paidBusinesses,
       sub: `${formatINR(stats.mrr)}/mo recurring`,
       icon: CreditCard,
-      bg: 'tone-success',
+      tone: 'emerald',
     },
     {
-      label: 'Pending Plan Requests',
+      label: 'Plan Approvals',
       value: stats.pendingApprovals,
-      sub: 'Awaiting Super Admin review',
+      sub: 'Pending review',
       icon: Activity,
-      bg: 'superadmin-dashboard-pending-subscription-approvals-bg',
-    },
-    {
-      label: 'Platform Revenue',
-      value: formatINR(stats.platformRevenue),
-      sub: 'Verified paid invoices & MRR',
-      icon: DollarSign,
-      bg: 'tone-success',
+      tone: 'violet',
     },
   ]
 
@@ -197,26 +189,27 @@ export default function PlatformDashboardPage() {
         </div>
       </div>
 
-      {/* 7 Platform KPI Cards (No tenant ticket data) */}
-      <div className="grid-1 gap-4 stat-grid">
-        {kpis.map((item) => {
-          const Icon = item.icon
-          return (
-            <div
-              key={item.label}
-              className="p-5-bg-surface-shadow rounded-4-border-80 between stack-column gap-2-5"
-            >
-              <div className="row-top between gap-2">
-                <span className="text-small text-muted text-semibold">{item.label}</span>
-                <span className={`superadmin-dashboard-label ${item.bg}`}>
-                  <Icon className="icon-md" />
-                </span>
-              </div>
-              <div className="bold-tabular-strong text-3xl">{item.value}</div>
-              <div className="text-small text-muted">{item.sub}</div>
-            </div>
-          )
-        })}
+      <WelcomeBanner
+        message="here is how the platform is doing"
+        stats={[
+          { label: 'Platform revenue', value: formatINR(stats.platformRevenue) },
+          { label: 'Recurring / month', value: formatINR(stats.mrr) },
+        ]}
+      />
+
+      {/* Platform KPI cards (no tenant ticket data) */}
+      <div className="compact-stat-grid compact-stat-grid-six">
+        {kpis.map(({ icon: Icon, ...item }, index) => (
+          <StatCard
+            key={item.label}
+            title={item.label}
+            value={item.value}
+            subtitle={item.sub}
+            tone={item.tone}
+            icon={<Icon className="icon-lg" />}
+            index={index}
+          />
+        ))}
       </div>
 
       {/* Business Growth + Plan Distribution */}

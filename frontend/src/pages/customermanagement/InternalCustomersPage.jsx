@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Edit3, Eye, MoreVertical, Plus, Search, Ticket } from 'lucide-react'
-import { Badge, Button, Drawer, Dropdown, Input, Select, Table } from '@/components/elements'
+import { Edit3, Eye, MoreVertical, Plus, Ticket } from 'lucide-react'
+import { Badge, Button, Drawer, Dropdown, FilterBar, Table } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { createCustomer, createTicket, updateCustomer } from '@/redux/slices/internalSupportSlice'
 import { formatDate } from '@/utils/helpers/formatters'
@@ -121,36 +121,22 @@ export default function InternalCustomersPage({ historyView = false }) {
         )}
       </div>
 
-      <div className="row toolbar-box gap-3 wrap">
-        <div className="fill-space anchor search-box-small">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search customer, email, or company..."
-            className="full-width-pl-9"
-          />
-        </div>
-        <Select
-          bare
-          size="small"
-          value={productFilter}
-          onChange={(e) => {
-            setProductFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="all">All Products</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </Select>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search customer, email, or company' }}
+        filters={[
+          {
+            label: 'Product',
+            value: productFilter,
+            onChange: setProductFilter,
+            options: [
+              { value: 'all', label: 'All Products' },
+              ...products.map((p) => ({ value: p.id, label: p.name })),
+            ],
+          },
+        ]}
+        count={visibleCustomers.length}
+        onChange={() => setPage(1)}
+      />
 
       <div className="table-card">
         <div className="table-scroll">

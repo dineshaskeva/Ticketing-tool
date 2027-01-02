@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Edit3, Globe, MoreVertical, Plus, Power, Search } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, Dropdown, Input } from '@/components/elements'
+import { Edit3, Globe, MoreVertical, Plus, Power } from 'lucide-react'
+import { Badge, Button, ConfirmDialog, Dropdown, FilterBar } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { createProduct, toggleProductStatus, updateProduct } from '@/redux/slices/internalSupportSlice'
 import { AddProductModal } from '@/components/modals/productmanagement/AddProductModal'
@@ -57,19 +57,10 @@ export default function InternalProductsPage() {
         </Button>
       </div>
 
-      <div className="toolbar-box">
-        <div className="anchor max-w-96">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search product or URL..."
-            className="full-width-pl-9"
-          />
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search product or URL' }}
+        count={filtered.length}
+      />
 
       <div className="grid-1 gap-4 two-column-grid">
         {filtered.map((prod) => (

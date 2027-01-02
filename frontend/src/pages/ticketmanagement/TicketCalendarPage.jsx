@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, Download, Search } from 'lucide-react'
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, Download } from 'lucide-react'
 import { TicketDrawer } from '@/components/elements/TicketDrawer'
-import { Badge, Button, Input, PriorityBadge, Select, StatusBadge } from '@/components/elements'
+import { Badge, Button, FilterBar, PriorityBadge, StatusBadge } from '@/components/elements'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import { rescheduleTicket } from '@/redux/slices/ticketsSlice'
@@ -191,10 +191,6 @@ export default function TicketCalendarPage() {
   return (
     <div className="stack-lg">
       <div>
-        <div className="text-small text-muted mb-1">
-          Tickets <span className="text-pale dot-separator">/</span>{' '}
-          <span className="medium text-title">Calendar</span>
-        </div>
         <h1 className="page-title">Calendar</h1>
         <p className="text-body text-muted mt-0-5">
           Ticket activity, SLA deadlines, and date-wise support schedule
@@ -202,98 +198,72 @@ export default function TicketCalendarPage() {
       </div>
 
       {/* Single-Row Filter Toolbar (Image 2 style) */}
-      <div className="row rounded-4-border-80 wrap-gap-2 p-3-bg-surface shadow">
-        <div className="w-44 anchor ticket-calendar-block">
-          <Search className="icon-sm text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search..."
-            className="full-width-pl-8"
-          />
-        </div>
-
-        <Select
-          bare
-          size="small"
-          aria-label="Filter status"
-          value={statusTab}
-          onChange={(e) => setStatusTab(e.target.value)}
-        >
-          <option value="all">All Tickets</option>
-          <option value="pending">Pending Tickets</option>
-          <option value="review">Review</option>
-          <option value="complete">Complete</option>
-        </Select>
-
-        <Select
-          bare
-          size="small"
-          aria-label="Filter customer"
-          value={customerFilter}
-          onChange={(e) => setCustomerFilter(e.target.value)}
-        >
-          <option value="">All customers</option>
-          {customerOptions.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </Select>
-
-        <Select
-          bare
-          size="small"
-          aria-label="Filter priority"
-          value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value)}
-        >
-          <option value="">All priorities</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-        </Select>
-
-        <Select
-          bare
-          size="small"
-          aria-label="Filter assignee"
-          value={assigneeFilter}
-          onChange={(e) => setAssigneeFilter(e.target.value)}
-        >
-          <option value="">All assignees</option>
-          {staffAssignees.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}{a.tier ? ` (${a.tier})` : ''}
-            </option>
-          ))}
-        </Select>
-
-        <Select
-          bare
-          size="small"
-          aria-label="Filter team"
-          value={teamFilter}
-          onChange={(e) => setTeamFilter(e.target.value)}
-        >
-          <option value="">All teams</option>
-          <option value="L1">L1 Support</option>
-          <option value="L2">L2 Support</option>
-          <option value="MANAGER">Managers</option>
-        </Select>
-
-        <Button
-          onClick={() => setExportOpen(true)}
-          variant="secondary"
-          size="sm"
-          className="push-right"
-          leftIcon={<Download className="icon-sm" />}
-        >
-          Export
-        </Button>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search' }}
+        filters={[
+          {
+            label: 'Status',
+            value: statusTab,
+            onChange: setStatusTab,
+            options: [
+              { value: 'all', label: 'All Tickets' },
+              { value: 'pending', label: 'Pending Tickets' },
+              { value: 'review', label: 'Review' },
+              { value: 'complete', label: 'Complete' },
+            ],
+          },
+          {
+            label: 'Customer',
+            value: customerFilter,
+            onChange: setCustomerFilter,
+            options: [
+              { value: '', label: 'All customers' },
+              ...customerOptions.map((c) => ({ value: c.value, label: c.label })),
+            ],
+          },
+          {
+            label: 'Priority',
+            value: priorityFilter,
+            onChange: setPriorityFilter,
+            options: [
+              { value: '', label: 'All priorities' },
+              { value: 'high', label: 'High' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'low', label: 'Low' },
+            ],
+          },
+          {
+            label: 'Assignee',
+            value: assigneeFilter,
+            onChange: setAssigneeFilter,
+            options: [
+              { value: '', label: 'All assignees' },
+              ...staffAssignees.map((a) => ({ value: a.id, label: `${a.name}${a.tier ? ` (${a.tier})` : ''}` })),
+            ],
+          },
+          {
+            label: 'Team',
+            value: teamFilter,
+            onChange: setTeamFilter,
+            options: [
+              { value: '', label: 'All teams' },
+              { value: 'L1', label: 'L1 Support' },
+              { value: 'L2', label: 'L2 Support' },
+              { value: 'MANAGER', label: 'Managers' },
+            ],
+          },
+        ]}
+        actions={
+          <Button
+            onClick={() => setExportOpen(true)}
+            variant="secondary"
+            size="sm"
+            leftIcon={<Download className="icon-sm" />}
+          >
+            Export
+          </Button>
+        }
+      />
 
       <div className="grid-1 gap-5 align-top ticket-calendar-today-grid">
         {/* Calendar Card */}

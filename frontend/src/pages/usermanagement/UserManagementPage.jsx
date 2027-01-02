@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Check, KeyRound, Plus, Search, ShieldCheck, UserCheck, UserX } from 'lucide-react'
-import { Avatar, Badge, Button, Checkbox, Input, Select, Table } from '@/components/elements'
+import { KeyRound, Plus, ShieldCheck, UserCheck, UserX } from 'lucide-react'
+import { Avatar, Badge, Button, Checkbox, FilterBar, Table } from '@/components/elements'
 import { hashPassword } from '@/services/authService'
 import { normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector } from 'react-redux'
@@ -225,10 +225,6 @@ export default function UserManagementPage() {
       {/* Header */}
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Business <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Roles & Permissions</span>
-          </div>
           <h1 className="page-title">
             Roles & Permissions
           </h1>
@@ -321,32 +317,25 @@ export default function UserManagementPage() {
         </div>
       ) : (
         <div className="stack-md">
-          <div className="row toolbar-box wrap-gap-2-5">
-            <div className="relative-full-width search-box-fixed">
-              <Search className="icon-sm text-faint pointer-events-none absolute-left-3 top-2-5" />
-              <Input
-                bare
-                size="small"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search user name, email..."
-                className="full-width-pl-8"
-              />
-            </div>
-            <Select
-              bare
-              size="small"
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-            >
-              <option value="all">All Roles</option>
-              <option value="BUSINESS_OWNER">Business Owner</option>
-              <option value="MANAGER">Manager</option>
-              <option value="L1_AGENT">L1 Agent</option>
-              <option value="L2_AGENT">L2 Agent</option>
-              <option value="CUSTOMER">Customer</option>
-            </Select>
-          </div>
+          <FilterBar
+            search={{ value: search, onChange: setSearch, placeholder: 'Search user name, email' }}
+            filters={[
+              {
+                label: 'Role',
+                value: roleFilter,
+                onChange: setRoleFilter,
+                options: [
+                  { value: 'all', label: 'All Roles' },
+                  { value: 'BUSINESS_OWNER', label: 'Business Owner' },
+                  { value: 'MANAGER', label: 'Manager' },
+                  { value: 'L1_AGENT', label: 'L1 Agent' },
+                  { value: 'L2_AGENT', label: 'L2 Agent' },
+                  { value: 'CUSTOMER', label: 'Customer' },
+                ],
+              },
+            ]}
+            count={filteredUsers.length}
+          />
 
           <div className="table-card">
             <div className="table-scroll">

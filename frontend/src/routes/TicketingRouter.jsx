@@ -13,7 +13,6 @@ const PublicSupportPortalPage = lazy(() => import('@/pages/support/PublicSupport
 const LeadDetailsPage = lazy(() => import('@/pages/leadmanagement/LeadDetailsPage'))
 const CompaniesPage = lazy(() => import('@/pages/companymanagement/CompaniesPage'))
 const TrialManagementPage = lazy(() => import('@/pages/companymanagement/TrialManagementPage'))
-const SubscribersPage = lazy(() => import('@/pages/companymanagement/SubscribersPage'))
 const CustomerFollowUpsPage = lazy(() => import('@/pages/customermanagement/CustomerFollowUpsPage'))
 const CustomersPage = lazy(() => import('@/pages/customermanagement/CustomersPage'))
 const InternalCustomersPage = lazy(() => import('@/pages/customermanagement/InternalCustomersPage'))
@@ -25,6 +24,8 @@ const SupportDeskDashboardPage = lazy(() => import('@/pages/dashboard/SupportDes
 const TeamDashboardPage = lazy(() => import('@/pages/dashboard/TeamDashboardPage'))
 const WorkspaceDashboardPage = lazy(() => import('@/pages/dashboard/WorkspaceDashboardPage'))
 const CompanyFinancePage = lazy(() => import('@/pages/finance/CompanyFinancePage'))
+const BillingHistoryPage = lazy(() => import('@/pages/finance/BillingHistoryPage'))
+const InvoicesPage = lazy(() => import('@/pages/finance/InvoicesPage'))
 const PlatformFinancePage = lazy(() => import('@/pages/finance/PlatformFinancePage'))
 const LeadsPage = lazy(() => import('@/pages/leadmanagement/LeadsPage'))
 const InternalNotificationsPage = lazy(() => import('@/pages/notifications/InternalNotificationsPage'))
@@ -38,14 +39,17 @@ const ReportsPage = lazy(() => import('@/pages/reports/ReportsPage'))
 const BrandingAppearancePage = lazy(() => import('@/pages/settings/BrandingAppearancePage'))
 const BusinessProfileSettingsPage = lazy(() => import('@/pages/settings/BusinessProfileSettingsPage'))
 const BusinessSettingsPage = lazy(() => import('@/pages/settings/BusinessSettingsPage'))
-const IntegrationsPage = lazy(() => import('@/pages/settings/IntegrationsPage'))
+const IntegrationsPage = lazy(() => import('@/pages/integrations/IntegrationsPage'))
+const IntegrationApprovalsPage = lazy(() => import('@/pages/integrations/IntegrationApprovalsPage'))
+const IntegrationRequestsPage = lazy(() => import('@/pages/integrations/IntegrationRequestsPage'))
+const MyIntegrationsPage = lazy(() => import('@/pages/integrations/MyIntegrationsPage'))
 const PlatformSettingsPage = lazy(() => import('@/pages/settings/PlatformSettingsPage'))
 const PortalBrandingPage = lazy(() => import('@/pages/settings/PortalBrandingPage'))
 const SidebarCustomizationPage = lazy(() => import('@/pages/settings/SidebarCustomizationPage'))
 const TicketCancellationPoliciesPage = lazy(() => import('@/pages/settings/TicketCancellationPoliciesPage'))
 const TicketRaisingPoliciesPage = lazy(() => import('@/pages/settings/TicketRaisingPoliciesPage'))
 const TicketSettingsPage = lazy(() => import('@/pages/settings/TicketSettingsPage'))
-const PaymentVerificationPage = lazy(() => import('@/pages/subscriptionmanagement/PaymentVerificationPage'))
+const PlanRequestsPage = lazy(() => import('@/pages/subscriptionmanagement/PlanRequestsPage'))
 const SubscriptionApprovalsPage = lazy(() => import('@/pages/subscriptionmanagement/SubscriptionApprovalsPage'))
 const SubscriptionPage = lazy(() => import('@/pages/subscriptionmanagement/SubscriptionPage'))
 const SubscriptionPlansPage = lazy(() => import('@/pages/subscriptionmanagement/SubscriptionPlansPage'))
@@ -197,7 +201,18 @@ export function TicketingRouter() {
             <Route path="users" element={<UserManagementPage />} />
             <Route path="branches" element={<BranchManagementPage />} />
 
-            <Route path="subscription" element={<SubscriptionPage />} />
+            <Route path="subscriptions">
+              <Route index element={<Navigate to="plans" replace />} />
+              <Route path="plans" element={<SubscriptionPage />} />
+              <Route path="requests" element={<PlanRequestsPage />} />
+            </Route>
+            <Route path="subscription" element={<Navigate to="/owner/subscriptions/plans" replace />} />
+            <Route path="billing">
+              <Route index element={<Navigate to="invoices" replace />} />
+              <Route path="invoices" element={<InvoicesPage />} />
+              <Route path="payments" element={<Navigate to="/owner/billing/invoices" replace />} />
+              <Route path="history" element={<BillingHistoryPage />} />
+            </Route>
             <Route path="finance" element={view('finance.company', <CompanyFinancePage />)} />
             <Route path="audit" element={view('audit.view', <AuditLogPage />)} />
 
@@ -211,7 +226,8 @@ export function TicketingRouter() {
               <Route path="cancellation-policies" element={<TicketCancellationPoliciesPage />} />
             </Route>
             <Route path="business-settings" element={<BusinessSettingsPage />} />
-            <Route path="integrations" element={<IntegrationsPage />} />
+            <Route path="integrations" element={<MyIntegrationsPage />} />
+            <Route path="integrations/requests" element={<IntegrationRequestsPage />} />
 
             <Route path="help" element={<HelpCenterPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
@@ -277,25 +293,27 @@ export function TicketingRouter() {
             <Route path="companies" element={<CompaniesPage />} />
             <Route path="leads" element={<LeadsPage />} />
             <Route path="leads/:leadId" element={<LeadDetailsPage />} />
-            <Route path="subscribers" element={<SubscribersPage />} />
             <Route path="trials" element={<TrialManagementPage />} />
 
             <Route path="plans" element={<SubscriptionPlansPage />} />
             <Route path="subscriptions" element={<SubscriptionsPage />} />
             <Route path="approvals" element={<SubscriptionApprovalsPage />} />
-            <Route path="payments" element={<PaymentVerificationPage />} />
+            <Route path="payments" element={<Navigate to="/superadmin/finance?tab=payments" replace />} />
             <Route path="finance" element={<PlatformFinancePage />} />
 
             <Route path="support" element={<SupportManagementPage />} />
             <Route path="support-team" element={<SupportStaffPage />} />
             <Route path="access" element={<AccessControlPage />} />
 
-            <Route path="integrations" element={<IntegrationsPage />} />
+            <Route path="integrations" element={<IntegrationsPage key="platform" />} />
+            <Route path="integrations/business" element={<IntegrationsPage key="business" isBusiness />} />
+            <Route path="integrations/approvals" element={<IntegrationApprovalsPage />} />
             <Route path="settings" element={<PlatformSettingsPage />} />
             <Route path="audit" element={<PlatformAuditLogsPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             {/* older URLs */}
-            <Route path="usage" element={<Navigate to="/superadmin/subscribers" replace />} />
+            <Route path="subscribers" element={<Navigate to="/superadmin/companies" replace />} />
+            <Route path="usage" element={<Navigate to="/superadmin/companies" replace />} />
             <Route path="owners" element={<Navigate to="/superadmin/companies" replace />} />
             <Route path="admins" element={<Navigate to="/superadmin/companies" replace />} />
             <Route path="*" element={<NotFound />} />

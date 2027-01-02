@@ -164,7 +164,7 @@ function buildDefaultTicketSettings() {
       sidebarTagline: 'Ticketing Cloud',
       presetId: 'emerald',
       primaryColor: '#16A34A',
-      sidebarBgColor: '#15803D',
+      sidebarBgColor: '#14532D',
       sidebarTextColor: '#FFFFFF',
       sidebarActiveColor: '#22C55E',
       sidebarHoverColor: 'rgba(255,255,255,0.12)',

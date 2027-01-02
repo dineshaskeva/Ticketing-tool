@@ -4,6 +4,7 @@ import { addToast } from '@/redux/slices/toastsSlice'
 
 export function SendProformaModal({
   onSendProforma,
+  onPrint,
   dispatch,
   doc,
   sendOpen,
@@ -39,13 +40,14 @@ export function SendProformaModal({
             leftIcon={<Send className="icon-sm" />}
             onClick={() => {
               setSendOpen(false)
-              onSendProforma?.({
+              const sent = onSendProforma?.({
                 ...doc,
                 subtotal,
                 taxable,
                 total,
                 sendToEmail,
               })
+              if (sent === false) return
               dispatch(addToast({
                 title: `Proforma ${doc.proformaNumber} sent`,
                 message: sendEmailOn
@@ -76,7 +78,7 @@ export function SendProformaModal({
           <div className="row gap-1-5">
             <Button
               variant="plain"
-              onClick={() => window.print()}
+              onClick={onPrint}
               className="rounded-full clickable border p-2 proforma-invoice-studio-button-2"
             >
               <Download className="icon-sm text-secondary" />

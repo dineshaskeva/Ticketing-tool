@@ -3,18 +3,16 @@ import { useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   Calendar,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   Clock,
   Kanban,
   List,
-  Search,
   UserCheck,
 } from 'lucide-react'
 import { TicketDrawer } from '@/components/elements/TicketDrawer'
-import { Badge, Button, Input, PriorityBadge, Select, StatusBadge } from '@/components/elements'
+import { Badge, Button, FilterBar, PriorityBadge, Select, StatCard, StatusBadge } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { assignTicket } from '@/redux/slices/ticketsSlice'
 import { cn } from '@/utils/helpers/cn'
@@ -110,14 +108,6 @@ export default function AssignedTicketsPage() {
     })
   }, [activeSourceTickets, departmentFilter, statusFilter, priorityFilter, dueDateFilter, search])
 
-  const resetFilters = () => {
-    setDepartmentFilter('')
-    setStatusFilter('')
-    setPriorityFilter('')
-    setDueDateFilter('')
-    setSearch('')
-  }
-
   const getCustomerName = (id) => users.find((u) => u.id === id)?.name || 'Customer'
 
   const columns = useMemo(
@@ -152,44 +142,11 @@ export default function AssignedTicketsPage() {
 
   return (
     <div className="stack-lg">
-      {/* Top 4 KPI Summary Cards (Image 4 style) */}
-      <div className="grid-1 gap-4 agent-tickets-today-assigned-tickets-grid">
-        <div className="p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="text-11px text-muted bold caps">
-            Today Assigned Tickets
-          </div>
-          <div className="row text-3xl bold text-strong-2 gap-2-5 agent-tickets-today-assigned-row">
-            <UserCheck className="icon-lg text-body-2" />
-            <span>{kpis.todayAssigned}</span>
-          </div>
-        </div>
-        <div className="p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="text-11px text-muted bold caps">
-            Remaining To Do
-          </div>
-          <div className="row text-3xl bold text-strong-2 gap-2-5 agent-tickets-today-assigned-row">
-            <ClipboardList className="icon-lg text-success-600" />
-            <span>{kpis.todo}</span>
-          </div>
-        </div>
-        <div className="p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="text-11px text-muted bold caps">
-            In Progress Tickets
-          </div>
-          <div className="row text-3xl bold text-strong-2 gap-2-5 agent-tickets-today-assigned-row">
-            <Clock className="icon-lg text-success-600" />
-            <span>{kpis.inProgress}</span>
-          </div>
-        </div>
-        <div className="p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="text-11px text-muted bold caps">
-            Overdue Tickets
-          </div>
-          <div className="row text-3xl bold gap-2-5 text-danger-600 agent-tickets-overdue-row">
-            <AlertTriangle className="icon-lg text-danger-600" />
-            <span>{kpis.overdue}</span>
-          </div>
-        </div>
+      <div className="grid-1 gap-4 stat-grid">
+        <StatCard title="Today Assigned Tickets" value={kpis.todayAssigned} icon={<UserCheck className="icon-lg" />} tone="sky" />
+        <StatCard title="Remaining To Do" value={kpis.todo} icon={<ClipboardList className="icon-lg" />} tone="violet" index={1} />
+        <StatCard title="In Progress Tickets" value={kpis.inProgress} icon={<Clock className="icon-lg" />} tone="amber" index={2} />
+        <StatCard title="Overdue Tickets" value={kpis.overdue} icon={<AlertTriangle className="icon-lg" />} tone="rose" index={3} />
       </div>
 
       {/* My Tickets vs Pending Available Queue */}
@@ -214,7 +171,7 @@ export default function AssignedTicketsPage() {
         ))}
       </div>
 
-      {/* View Switcher + Department Filter */}
+      {/* View Switcher */}
       <div className="row between gap-3 wrap">
         <div className="inline-row rounded-full p-1 bg-surface-shadow gap-1 agent-tickets-card">
           {[
@@ -242,85 +199,50 @@ export default function AssignedTicketsPage() {
             )
           })}
         </div>
-
-        <Select
-          bare
-          size="small"
-          aria-label="Filter by department"
-          value={departmentFilter}
-          onChange={(e) => setDepartmentFilter(e.target.value)}
-        >
-          <option value="">All departments</option>
-          {departments.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </Select>
       </div>
 
       {/* Filter Bar (Image 4 style) */}
-      <div className="toolbar-box stack-sm-tight">
-        <div className="row wrap-gap-2-5">
-          <Select
-            bare
-            size="small"
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">Filter by status</option>
-            <option value="new">New</option>
-            <option value="assigned">To Do</option>
-            <option value="in_progress">In Progress</option>
-            <option value="on_hold">On Hold</option>
-            <option value="resolved">Review</option>
-            <option value="closed">Complete</option>
-          </Select>
-
-          <Select
-            bare
-            size="small"
-            aria-label="Filter by priority"
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-          >
-            <option value="">Priority</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </Select>
-
-          <Input
-            bare
-            size="small"
-            type="date"
-            aria-label="Filter by due date"
-            value={dueDateFilter}
-            onChange={(e) => setDueDateFilter(e.target.value)}
-          />
-
-          <div className="relative-full-width search-box-narrow">
-            <Search className="icon-sm text-faint pointer-events-none absolute-left-3 top-2-5" />
-            <Input
-              bare
-              size="small"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search tickets..."
-              className="full-width-pl-8"
-            />
-          </div>
-
-          <Button
-            variant="plain"
-            onClick={resetFilters}
-            className="text-small option-idle text-semibold clickable agent-tickets-reset-filters-button"
-          >
-            Reset filters
-          </Button>
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search tickets' }}
+        filters={[
+          {
+            label: 'Department',
+            value: departmentFilter,
+            onChange: setDepartmentFilter,
+            options: [
+              { value: '', label: 'All departments' },
+              ...departments.map((d) => ({ value: d, label: d })),
+            ],
+          },
+          {
+            label: 'Status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: '', label: 'All statuses' },
+              { value: 'new', label: 'New' },
+              { value: 'assigned', label: 'To Do' },
+              { value: 'in_progress', label: 'In Progress' },
+              { value: 'on_hold', label: 'On Hold' },
+              { value: 'resolved', label: 'Review' },
+              { value: 'closed', label: 'Complete' },
+            ],
+          },
+          {
+            label: 'Priority',
+            value: priorityFilter,
+            onChange: setPriorityFilter,
+            options: [
+              { value: '', label: 'All priorities' },
+              { value: 'high', label: 'High' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'low', label: 'Low' },
+            ],
+          },
+          { label: 'Due date', type: 'date', value: dueDateFilter, onChange: setDueDateFilter },
+        ]}
+        count={filteredTickets.length}
+      />
 
       <div className="text-right text-small text-muted">
         {filteredTickets.length} tickets shown

@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import {
-  ArrowLeft,
   ArrowRightCircle,
   Briefcase,
   Building2,
@@ -23,7 +22,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react'
-import { Avatar, Badge, Button, DetailPanel, DetailTile, EmptyState } from '@/components/elements'
+import { Avatar, BackButton, Badge, Button, DetailPanel, DetailTile, EmptyState } from '@/components/elements'
 import { ConvertLeadModal } from '@/components/modals/leadmanagement/ConvertLeadModal'
 import { EditLeadModal } from '@/components/modals/leadmanagement/EditLeadModal'
 import { LEAD_PRIORITY_TONES, LEAD_STATUS_TONES } from '@/data/leads'
@@ -69,21 +68,8 @@ export default function LeadDetailsPage() {
 
   return (
     <div className="stack-lg">
-      <div className="row between gap-3 wrap">
-        <div className="text-small text-muted">
-          Super Admin <span className="text-pale dot-separator">/</span>{' '}
-          <Link to={LEADS_PATH} className="text-muted">Leads Pipeline</Link>{' '}
-          <span className="text-pale dot-separator">/</span>{' '}
-          <span className="medium text-title">{lead.businessName}</span>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          leftIcon={<ArrowLeft className="icon-sm" />}
-          onClick={() => navigate(LEADS_PATH)}
-        >
-          Back to Leads
-        </Button>
+      <div className="row">
+        <BackButton onClick={() => navigate(LEADS_PATH)}>Back to Leads</BackButton>
       </div>
 
       {/* Who the lead is, what to do next, and the key facts */}

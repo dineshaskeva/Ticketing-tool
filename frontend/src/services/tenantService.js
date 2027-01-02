@@ -1,3 +1,5 @@
+import dayjs from 'dayjs'
+
 export const TRIAL_DURATION_DAYS = 14
 
 /**
@@ -40,8 +42,29 @@ export function getTrialStatus(tenant) {
   }
 }
 
-/** Label and badge colour of an account's status. */
-export function getAccountStatus(tenant, trial) {
+/**
+ * For a business on a plan the Super Admin has deactivated: the last day it can use the plan, and if that has passed.
+ * Returns null when the plan is still offered. Trials are free, so they are never affected.
+ */
+export function getPlanClosure(tenant, plan) {
+  if (plan?.status !== 'inactive' || tenant.status !== 'active') return null
+  const endDate = tenant.renewalDate || null
+  return { endDate, isOver: Boolean(endDate) && dayjs(endDate).isBefore(dayjs(), 'day') }
+}
+
+/** Length of a billing cycle in days. */
+export const getCycleDays = (billingCycle) => (billingCycle === 'Annual' ? 365 : 30)
+
+/** End date after a renewal. Days still left are kept; a plan that has ended starts again today. */
+export function getRenewedUntil(renewalDate, billingCycle) {
+  const today = dayjs().startOf('day')
+  const end = renewalDate ? dayjs(renewalDate.slice(0, 10)) : today
+  return (end.isBefore(today) ? today : end).add(getCycleDays(billingCycle), 'day').format('YYYY-MM-DD')
+}
+
+/** Label and badge colour of an account's status. `plan` is the plan it is on. */
+export function getAccountStatus(tenant, trial, plan) {
+  if (getPlanClosure(tenant, plan)?.isOver) return { tone: 'rose', label: 'Plan Deactivated' }
   if (trial.isExpired) return { tone: 'amber', label: 'Expired Trial' }
   if (tenant.status === 'trial') return { tone: 'sky', label: 'Trial' }
   if (tenant.status === 'suspended') return { tone: 'rose', label: 'Suspended' }

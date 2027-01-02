@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Building2, Edit3, Eye, KeyRound, Mail, MoreVertical, Phone, Plus, Star, Ticket, Trash2 } from 'lucide-react'
+import {
+  Building2,
+  Edit3,
+  Eye,
+  Mail,
+  MoreVertical,
+  Phone,
+  Plus,
+  Star,
+  Ticket,
+  Trash2,
+} from 'lucide-react'
 import {
   Avatar,
   Badge,
@@ -9,6 +20,7 @@ import {
   Drawer,
   Dropdown,
   EmptyState,
+  FilterBar,
   Form,
   Input,
   PriorityBadge,
@@ -387,56 +399,53 @@ export default function CustomersPage() {
         searchKeys={['name', 'email', 'organization', 'phone']}
         searchPlaceholder="Search customers by name, org, or email..."
         filtersSlot={
-          <div className="row wrap-gap-2">
-            <Select
-              bare
-              size="small"
-              value={companyFilter}
-              onChange={(e) => setCompanyFilter(e.target.value)}
-              aria-label="Filter by company"
-            >
-              <option value="all">All Companies</option>
-              {companyAccounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))}
-            </Select>
-            <Select
-              bare
-              size="small"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              aria-label="Filter by status"
-            >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </Select>
-            <Select
-              bare
-              size="small"
-              value={slaFilter}
-              onChange={(e) => setSlaFilter(e.target.value)}
-              aria-label="Filter by Priority SLA"
-            >
-              <option value="all">All Priority SLA</option>
-              <option value="Priority">Priority SLA</option>
-              <option value="Standard">Standard SLA</option>
-            </Select>
-            <Select
-              bare
-              size="small"
-              value={customerViewFilter}
-              onChange={(e) => setCustomerViewFilter(e.target.value)}
-              aria-label="Filter customers"
-            >
-              <option value="all">All Contacts</option>
-              <option value="active">Active Contacts</option>
-              <option value="inactive">Inactive Contacts</option>
-              <option value="anonymous">Anonymous Contacts</option>
-              <option value="last_30">Last 30 days</option>
-              <option value="new_today">New Today</option>
-            </Select>
-          </div>
+          <FilterBar
+            embedded
+            filters={[
+              {
+                label: 'Company',
+                value: companyFilter,
+                onChange: setCompanyFilter,
+                options: [
+                  { value: 'all', label: 'All Companies' },
+                  ...companyAccounts.map((a) => ({ value: a.id, label: a.name })),
+                ],
+              },
+              {
+                label: 'Status',
+                value: statusFilter,
+                onChange: setStatusFilter,
+                options: [
+                  { value: 'all', label: 'All Status' },
+                  { value: 'active', label: 'Active' },
+                  { value: 'inactive', label: 'Inactive' },
+                ],
+              },
+              {
+                label: 'SLA',
+                value: slaFilter,
+                onChange: setSlaFilter,
+                options: [
+                  { value: 'all', label: 'All Priority SLA' },
+                  { value: 'Priority', label: 'Priority SLA' },
+                  { value: 'Standard', label: 'Standard SLA' },
+                ],
+              },
+              {
+                label: 'Contacts',
+                value: customerViewFilter,
+                onChange: setCustomerViewFilter,
+                options: [
+                  { value: 'all', label: 'All Contacts' },
+                  { value: 'active', label: 'Active Contacts' },
+                  { value: 'inactive', label: 'Inactive Contacts' },
+                  { value: 'anonymous', label: 'Anonymous Contacts' },
+                  { value: 'last_30', label: 'Last 30 days' },
+                  { value: 'new_today', label: 'New Today' },
+                ],
+              },
+            ]}
+          />
         }
         onRowClick={(c) => setSelectedCustomer(c)}
         emptyTitle="No customers added yet"

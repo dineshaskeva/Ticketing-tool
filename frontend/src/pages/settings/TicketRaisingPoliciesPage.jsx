@@ -74,10 +74,6 @@ export default function TicketRaisingPoliciesPage({ embedded = false }) {
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
-            <div className="text-small text-muted mb-1">
-              Company Settings <span className="text-pale dot-separator">/</span>{' '}
-              <span className="medium text-title">Ticket Raising Policies</span>
-            </div>
             <h1 className="page-title">
               Ticket Raising Policies
             </h1>

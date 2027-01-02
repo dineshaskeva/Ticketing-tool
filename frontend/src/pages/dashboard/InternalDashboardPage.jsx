@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Flame, Ticket, Users } from 'lucide-react'
-import { Badge, Button } from '@/components/elements'
+import { Badge, Button, StatCard, WelcomeBanner } from '@/components/elements'
 import { useSelector } from 'react-redux'
 import { getInternalPriorities } from '@/utils/entities/internalSupportUtils'
 
@@ -59,12 +59,6 @@ export default function InternalDashboardPage({ mode = 'overview' }) {
     <div className="stack-xl">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Internal Support <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">
-              {mode === 'priority' ? 'Priority Overview' : mode === 'workload' ? 'Team Workload' : 'Dashboard'}
-            </span>
-          </div>
           <h1 className="page-title">
             {isManager
               ? mode === 'priority'
@@ -85,42 +79,48 @@ export default function InternalDashboardPage({ mode = 'overview' }) {
         </Button>
       </div>
 
+      <WelcomeBanner
+        message={isManager ? 'here is how internal support is doing' : 'here is your support queue'}
+        stats={[
+          { label: 'Open tickets', value: openCount },
+          { label: 'Active products', value: products.length },
+        ]}
+      />
+
       {/* KPIs */}
       <div className="grid-1 gap-4 stat-grid">
-        <div className="stack-xs p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="row text-small text-muted between text-semibold">
-            <span>{isManager ? 'Total Internal Tickets' : 'My Assigned Tickets'}</span>
-            <Ticket className="icon-md text-primary" />
-          </div>
-          <div className="page-title-wide">{scopedTickets.length}</div>
-          <div className="text-small text-muted">{openCount} active open</div>
-        </div>
-        <div className="stack-xs p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="row text-small text-muted between text-semibold">
-            <span>Critical Open</span>
-            <Flame className="icon-md text-danger-600" />
-          </div>
-          <div className="page-title-wide">{criticalCount}</div>
-          <div className="text-small text-muted">Immediate attention</div>
-        </div>
-        <div className="stack-xs p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="row text-small text-muted between text-semibold">
-            <span>{isManager || isL2 ? 'Pending Escalations' : 'Active In Progress'}</span>
-            <AlertTriangle className="icon-md text-warning-600" />
-          </div>
-          <div className="page-title-wide">
-            {isManager || isL2 ? pendingEsc : scopedTickets.filter((t) => t.status === 'In Progress').length}
-          </div>
-          <div className="text-small text-muted">{isManager ? 'Awaiting approval' : 'Active queue'}</div>
-        </div>
-        <div className="stack-xs p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="row text-small text-muted between text-semibold">
-            <span>Resolved / Closed</span>
-            <CheckCircle2 className="icon-md text-success-600" />
-          </div>
-          <div className="page-title-wide">{resolvedCount}</div>
-          <div className="text-small text-muted">Completed tickets</div>
-        </div>
+        <StatCard
+          title={isManager ? 'Total Internal Tickets' : 'My Assigned Tickets'}
+          value={scopedTickets.length}
+          subtitle={`${openCount} active open`}
+          tone="green"
+          icon={<Ticket className="icon-lg" />}
+          index={0}
+        />
+        <StatCard
+          title="Critical Open"
+          value={criticalCount}
+          subtitle="Immediate attention"
+          tone="rose"
+          icon={<Flame className="icon-lg" />}
+          index={1}
+        />
+        <StatCard
+          title={isManager || isL2 ? 'Pending Escalations' : 'Active In Progress'}
+          value={isManager || isL2 ? pendingEsc : scopedTickets.filter((t) => t.status === 'In Progress').length}
+          subtitle={isManager ? 'Awaiting approval' : 'Active queue'}
+          tone="amber"
+          icon={<AlertTriangle className="icon-lg" />}
+          index={2}
+        />
+        <StatCard
+          title="Resolved / Closed"
+          value={resolvedCount}
+          subtitle="Completed tickets"
+          tone="emerald"
+          icon={<CheckCircle2 className="icon-lg" />}
+          index={3}
+        />
       </div>
 
       {/* Priority Breakdown & Team Workload */}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Download, Search } from 'lucide-react'
-import { Button, Input, Table } from '@/components/elements'
+import { Button, FilterBar, Table } from '@/components/elements'
 import { useDispatch, useSelector } from 'react-redux'
 import { addToast } from '@/redux/slices/toastsSlice'
 import { exportToCsv } from '@/utils/helpers/formatters'
@@ -45,11 +45,6 @@ export default function PlatformAuditLogsPage() {
     <div className="stack-lg">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Super Admin <span className="text-pale dot-separator">/</span> Settings{' '}
-            <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Activity Logs</span>
-          </div>
           <h1 className="page-title">Activity Logs</h1>
           <p className="text-body text-muted mt-0-5">
             Complete Super Admin and platform activity history
@@ -62,22 +57,11 @@ export default function PlatformAuditLogsPage() {
       </div>
 
       {/* Search Bar */}
-      <div className="row toolbar-box gap-3 wrap">
-        <div className="fill-space anchor search-box-small">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search actor or description..."
-            className="full-width-pl-9"
-          />
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search actor or description' }}
+        count={filtered.length}
+        onChange={() => setPage(1)}
+      />
 
       {/* Activity Table */}
       <div className="table-card">

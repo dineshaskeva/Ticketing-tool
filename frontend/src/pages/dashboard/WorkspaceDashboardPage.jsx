@@ -37,6 +37,7 @@ import {
   Select,
   SkeletonCard,
   StatCard,
+  WelcomeBanner,
 } from '@/components/elements'
 import { isAgentRole, normalizeRole } from '@/utils/domain/permissions'
 import { STATUS_LABELS } from '@/services/ticketService'
@@ -295,49 +296,52 @@ export default function WorkspaceDashboardPage() {
         </div>
       </div>
 
+      <WelcomeBanner
+        message="here is how your workspace is doing"
+        stats={[
+          { label: 'Total tickets', value: companyTickets.length },
+          { label: 'Active agents', value: agentWorkload.length },
+        ]}
+      />
+
       {/* Clickable KPI Cards (Change 71) */}
       <div className="grid-1 gap-4 stat-grid">
-        <div onClick={() => navigate('/owner/team')} className="clickable transition-timing-function-cubic-bezier0-4x0x0-2x1 admin-dashboard-navigate-block">
-          <StatCard
-            title="Total Users"
-            value={stats.totalUsers}
-            icon={<Users className="icon-lg" />}
-            tone="ink"
-            surface="ink"
-            subtitle="Staff & customers"
-            index={0}
-          />
-        </div>
-        <div onClick={() => navigate('/owner/tickets?status=open')} className="clickable transition-timing-function-cubic-bezier0-4x0x0-2x1 admin-dashboard-navigate-block">
-          <StatCard
-            title="Open Tickets"
-            value={stats.openTickets}
-            icon={<Ticket className="icon-lg" />}
-            tone="sky"
-            subtitle="Across all channels"
-            index={1}
-          />
-        </div>
-        <div onClick={() => navigate('/owner/tickets?status=resolved')} className="clickable transition-timing-function-cubic-bezier0-4x0x0-2x1 admin-dashboard-navigate-block">
-          <StatCard
-            title="Resolved This Week"
-            value={stats.resolvedThisWeek}
-            icon={<CheckCircle2 className="icon-lg" />}
-            tone="emerald"
-            trend="+14%"
-            index={2}
-          />
-        </div>
-        <div onClick={() => navigate('/owner/tickets?sla=breached')} className="clickable transition-timing-function-cubic-bezier0-4x0x0-2x1 admin-dashboard-navigate-block">
-          <StatCard
-            title="SLA At Risk / Breached"
-            value={stats.slaBreaches}
-            icon={<AlertTriangle className="icon-lg" />}
-            tone="rose"
-            subtitle="Needs attention"
-            index={3}
-          />
-        </div>
+        <StatCard
+          title="Total Users"
+          value={stats.totalUsers}
+          icon={<Users className="icon-lg" />}
+          tone="green"
+          subtitle="Staff & customers"
+          onClick={() => navigate('/owner/team')}
+          index={0}
+        />
+        <StatCard
+          title="Open Tickets"
+          value={stats.openTickets}
+          icon={<Ticket className="icon-lg" />}
+          tone="sky"
+          subtitle="Across all channels"
+          onClick={() => navigate('/owner/tickets?status=open')}
+          index={1}
+        />
+        <StatCard
+          title="Resolved This Week"
+          value={stats.resolvedThisWeek}
+          icon={<CheckCircle2 className="icon-lg" />}
+          tone="emerald"
+          trend="+14%"
+          onClick={() => navigate('/owner/tickets?status=resolved')}
+          index={2}
+        />
+        <StatCard
+          title="SLA At Risk / Breached"
+          value={stats.slaBreaches}
+          icon={<AlertTriangle className="icon-lg" />}
+          tone="rose"
+          subtitle="Needs attention"
+          onClick={() => navigate('/owner/tickets?sla=breached')}
+          index={3}
+        />
       </div>
 
       {/* CSAT & SLA Health Strip */}

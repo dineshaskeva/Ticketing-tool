@@ -27,7 +27,7 @@ export default function BrandingAppearancePage({ embedded = false }) {
     sidebarTagline: saved.sidebarTagline || 'Ticketing Cloud',
     presetId: saved.presetId || 'emerald',
     primaryColor: saved.primaryColor || '#16A34A',
-    sidebarBgColor: saved.sidebarBgColor || '#15803D',
+    sidebarBgColor: saved.sidebarBgColor || '#14532D',
     sidebarTextColor: saved.sidebarTextColor || '#FFFFFF',
     sidebarActiveColor: saved.sidebarActiveColor || '#22C55E',
     sidebarHoverColor: saved.sidebarHoverColor || 'rgba(255,255,255,0.12)',
@@ -67,7 +67,7 @@ export default function BrandingAppearancePage({ embedded = false }) {
       sidebarTagline: fresh.sidebarTagline || 'Ticketing Cloud',
       presetId: fresh.presetId || 'emerald',
       primaryColor: fresh.primaryColor || '#16A34A',
-      sidebarBgColor: fresh.sidebarBgColor || '#15803D',
+      sidebarBgColor: fresh.sidebarBgColor || '#14532D',
       sidebarTextColor: fresh.sidebarTextColor || '#FFFFFF',
       sidebarActiveColor: fresh.sidebarActiveColor || '#22C55E',
       sidebarHoverColor: fresh.sidebarHoverColor || 'rgba(255,255,255,0.12)',
@@ -79,10 +79,6 @@ export default function BrandingAppearancePage({ embedded = false }) {
       {!embedded && (
         <div className="stack-column-gap-4 between page-header">
           <div>
-            <div className="text-small text-muted mb-1">
-              Company Settings <span className="text-pale dot-separator">/</span>{' '}
-              <span className="medium text-title">Branding &amp; Appearance</span>
-            </div>
             <h1 className="page-title">
               Branding &amp; Appearance
             </h1>

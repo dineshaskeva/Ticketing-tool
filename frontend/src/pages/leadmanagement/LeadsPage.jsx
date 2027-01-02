@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { ArrowRightCircle, Edit3, Eye, Plus, Trash2, X } from 'lucide-react'
-import { Badge, Button, ConfirmDialog, RowActions, SearchInput, Select, Table } from '@/components/elements'
+import { ArrowRightCircle, Edit3, Eye, Plus, Trash2 } from 'lucide-react'
+import { Badge, Button, ConfirmDialog, FilterBar, RowActions, Table } from '@/components/elements'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { addLead, deleteLead, updateLead } from '@/redux/slices/platformSlice'
@@ -99,7 +99,6 @@ export default function LeadsPage() {
     setFilters((prev) => ({ ...prev, [key]: value }))
     setPage(1)
   }
-  const isFiltered = Object.keys(NO_FILTERS).some((key) => filters[key] !== NO_FILTERS[key])
 
   const filtered = useMemo(() => {
     const { status, priority, source, salesperson, followUp } = filters
@@ -143,10 +142,6 @@ export default function LeadsPage() {
     <div className="stack-lg">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Super Admin <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Leads Pipeline</span>
-          </div>
           <h1 className="page-title">
             Leads Saas Pipeline
           </h1>
@@ -165,47 +160,15 @@ export default function LeadsPage() {
       </div>
 
       {/* Filters */}
-      <div className="toolbar-box">
-        <div className="leads-filters">
-          <SearchInput
-            value={filters.search}
-            onChange={(text) => setFilter('search', text)}
-            placeholder="Search name, email or phone"
-            aria-label="Search leads"
-            className="leads-filters-search"
-          />
-          {selects.map(({ key, label, options }) => (
-            <Select
-              key={key}
-              bare
-              size="small"
-              aria-label={label}
-              value={filters[key]}
-              onChange={(e) => setFilter(key, e.target.value)}
-              options={options}
-              className={filters[key] === NO_FILTERS[key] ? 'full-width' : 'full-width leads-filter-active'}
-            />
-          ))}
-        </div>
-        {isFiltered && (
-          <div className="row between gap-3 leads-filters-summary">
-            <span className="text-small text-muted">
-              {filtered.length} {filtered.length === 1 ? 'lead matches' : 'leads match'} your filters
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<X className="icon-sm" />}
-              onClick={() => {
-                setFilters(NO_FILTERS)
-                setPage(1)
-              }}
-            >
-              Clear Filters
-            </Button>
-          </div>
-        )}
-      </div>
+      <FilterBar
+        search={{ value: filters.search, onChange: (text) => setFilter('search', text), placeholder: 'Search name, email or phone' }}
+        filters={selects.map((select) => ({
+          ...select,
+          value: filters[select.key],
+          onChange: (value) => setFilter(select.key, value),
+        }))}
+        count={filtered.length}
+      />
 
       {/* Table */}
       <div className="table-card">

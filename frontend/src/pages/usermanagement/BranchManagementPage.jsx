@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Building2, CheckCircle2, Edit3, MapPin, Plus, Power, Star, Users } from 'lucide-react'
-import { Badge, Button, Form, Input } from '@/components/elements'
+import { Badge, Button, Form, Input, StatCard } from '@/components/elements'
 import { normalizeRole } from '@/utils/domain/permissions'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { selectTicketSettings, updateTenantSettingsGroup } from '@/redux/slices/financeSlice'
@@ -172,10 +172,6 @@ export default function BranchManagementPage() {
     <div className="stack-xl">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Administrator <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Branch Management</span>
-          </div>
           <h1 className="branch-management-title">Branch Management</h1>
           <p className="text-small text-muted mt-0-5">
             Optional regional branches, branch managers, department mappings, and flexible ticket routing
@@ -233,35 +229,9 @@ export default function BranchManagementPage() {
 
       {/* Summary KPIs */}
       <div className="grid-1 gap-4 three-column-grid">
-        <div className="row rounded-4-border-80 between p-4 bg-surface">
-          <div>
-            <div className="text-small text-muted">Total Branches</div>
-            <div className="text-3xl bold mt-1 text-strong-2">{companyBranches.length}</div>
-          </div>
-          <div className="row rounded-3 text-primary-dark bg-primary-50 size-10-justify-center">
-            <Building2 className="icon-lg" />
-          </div>
-        </div>
-        <div className="row rounded-4-border-80 between p-4 bg-surface">
-          <div>
-            <div className="text-small text-muted">Active Branches</div>
-            <div className="text-3xl bold text-success-700 mt-1">{activeCount}</div>
-          </div>
-          <div className="row text-success-700 bg-success-50 rounded-3 size-10-justify-center">
-            <CheckCircle2 className="icon-lg" />
-          </div>
-        </div>
-        <div className="row rounded-4-border-80 between p-4 bg-surface">
-          <div>
-            <div className="text-small text-muted">Default Routing</div>
-            <div className="text-body ellipsis bold mt-1 text-strong-2 branch-management-text">
-              {defaultBranch ? defaultBranch.name : 'Company-Level Queue'}
-            </div>
-          </div>
-          <div className="row rounded-3 bg-warning-50 size-10-justify-center text-warning-600">
-            <Star className="icon-lg" />
-          </div>
-        </div>
+        <StatCard title="Total Branches" value={companyBranches.length} icon={<Building2 className="icon-lg" />} tone="green" />
+        <StatCard title="Active Branches" value={activeCount} icon={<CheckCircle2 className="icon-lg" />} tone="emerald" index={1} />
+        <StatCard title="Default Routing" value={defaultBranch?.name || 'Company-Level Queue'} icon={<Star className="icon-lg" />} tone="amber" index={2} />
       </div>
 
       {companyBranches.length === 0 ? (

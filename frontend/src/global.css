@@ -34,8 +34,10 @@
   --border-default: #e5e7eb;
 
   /* Sidebar, tables and tabs */
-  --sidebar-gradient: linear-gradient(180deg, #1b932a 0%, #24a131 50%, #2db038 100%);
-  --sidebar-active-bg: rgba(255, 255, 255, 0.22);
+  --sidebar-bg: linear-gradient(180deg, #14532d 0%, #0f3d22 100%);
+  --sidebar-text: #ffffff;
+  --sidebar-active-bg: #3ecb4b;
+  --sidebar-active-text: #052410;
   --table-head: #28a735;
   --tab-active-bg: linear-gradient(135deg, #28a735 0%, #1e872a 100%);
 
@@ -135,6 +137,7 @@ html.dark {
   --text-body: #cbd5e1;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
+  --sidebar-bg: linear-gradient(180deg, #0f2a1a 0%, #0b1f14 100%);
   color-scheme: dark;
 }
 
@@ -449,7 +452,6 @@ main h1.page-title,
 main h1.page-title-small,
 main h1.branch-management-title,
 main h1.business-profile-settings-business-profile-tax-title,
-main h1.login-welcome-back-title,
 main h1.page-title-soft,
 main h1.page-title-wide,
 main h1.public-support-portal-my-tickets-portal-title {
@@ -470,12 +472,9 @@ html.dark .public-support-portal-name-text {
 /* White boxes with coloured text turn dark, so their text turns light */
 
 html.dark .step-idle,
-html.dark .app-layout-badge-label-active,
-html.dark .customer-layout-badge-label-active,
 html.dark .ticket-drawer-icon-box,
 html.dark .creatable-select-open-button,
 html.dark .stepper-icon-box-active,
-html.dark .subscription-open-compare-modal-button-2,
 html.dark .ticket-calendar-selected-date-key-column,
 html.dark .user-management-toggle-cap-button-not-checked,
 html.dark .user-management-toggle-cap-button-not-checked-2,
@@ -595,9 +594,59 @@ html.dark .companies-mod-label {
   }
 }
 
-.modal-body {
-  max-height: calc(100vh - 13rem);
+/* components/elements/Modal.jsx: coloured header across the full width */
+.app-modal {
+  --modal-head: var(--table-head);
+}
+
+.app-modal-danger {
+  --modal-head: var(--danger-600);
+}
+
+.app-modal .modal-container {
+  overflow: hidden;
+  padding: 0;
+}
+
+.app-modal .modal-header {
+  margin: 0;
+  padding: 1rem 3.5rem 1rem 1.5rem;
+  border-radius: 0;
+  background: var(--modal-head);
+}
+
+.app-modal .modal-header .ant-modal-title,
+.app-modal .modal-header .modal-description {
+  color: var(--white);
+}
+
+.modal-description {
+  margin-top: 0.125rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+}
+
+.app-modal .modal-body {
+  max-height: calc(100vh - 12rem);
+  padding: 1.25rem 1.5rem;
   overflow-y: auto;
+}
+
+.app-modal .modal-footer {
+  margin: 0;
+  padding: 0.875rem 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+/* White close button on the coloured header */
+.app-modal:has(.modal-header) .ant-modal-close,
+.app-modal:has(.modal-header) .ant-modal-close:hover {
+  color: var(--white);
+}
+
+.app-modal:has(.modal-header) .ant-modal-close:hover {
+  background-color: rgb(255 255 255 / 0.2);
 }
 
 .dropdown-menu {
@@ -2561,11 +2610,6 @@ html.dark .companies-mod-label {
   color: var(--text-strong);
 }
 
-.dot-separator {
-  margin-left: 0.375rem;
-  margin-right: 0.375rem;
-}
-
 .page-title {
   font-size: 1.5rem;
   font-weight: 700;
@@ -2860,6 +2904,16 @@ html.dark .companies-mod-label {
   --ring-color: var(--primary-200);
 }
 
+.badge-tone-violet {
+  background-color: var(--indigo-50);
+  color: var(--indigo-700);
+  --ring-color: var(--indigo-200);
+}
+
+.badge-dot-violet {
+  background-color: var(--indigo-500);
+}
+
 .badge-dot-slate {
   background-color: var(--gray-500);
 }
@@ -2893,6 +2947,54 @@ html.dark .companies-mod-label {
   width: 0.375rem;
   height: 0.375rem;
   border-radius: 9999px;
+}
+
+/* ==========================================================================
+   components/elements/BackButton.jsx
+   ========================================================================== */
+
+.ant-btn.back-button {
+  margin-left: auto;
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  background-color: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.ant-btn.back-button:is(:hover, :focus-visible) {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--white);
+}
+
+/* ==========================================================================
+   components/elements/UsageMeter.jsx (UsageLine, used in tables)
+   ========================================================================== */
+
+.usage-lines {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.usage-line {
+  display: grid;
+  grid-template-columns: 1.5rem 4.25rem 5rem auto;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.usage-line .detail-tile-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.375rem;
+}
+
+.usage-line .detail-tile-icon-svg {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 /* ==========================================================================
@@ -2935,6 +3037,31 @@ html.dark .companies-mod-label {
 
 .checkbox-check-icon {
   stroke-width: 3;
+}
+
+/* ==========================================================================
+   components/elements/ConfettiBurst.jsx
+   ========================================================================== */
+
+.confetti-burst {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti-burst-piece {
+  position: absolute;
+  top: 4.5rem;
+  left: 50%;
+  width: 0.5rem;
+  height: 0.75rem;
+  border-radius: 0.125rem;
+}
+
+.confetti-burst-piece-round {
+  height: 0.5rem;
+  border-radius: 9999px;
 }
 
 /* ==========================================================================
@@ -3002,42 +3129,301 @@ html.dark .companies-mod-label {
 }
 
 /* ==========================================================================
+   components/elements/FilterBar.jsx
+   ========================================================================== */
+
+.filter-bar.toolbar-box {
+  padding: 0.75rem;
+}
+
+/* Inside a card */
+.filter-bar:not(.toolbar-box) {
+  flex: 1;
+  min-width: 0;
+}
+
+.table-card > .filter-bar {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.filter-bar-row > .filter-bar-search {
+  flex: 1 1 16rem;
+  width: auto;
+  max-width: 24rem;
+}
+
+.filter-bar-row > .filter-bar-field {
+  flex: 0 1 auto;
+  min-width: 8.5rem;
+  max-width: 14rem;
+}
+
+/* A filter in use */
+.filter-bar-field-active {
+  --ant-color-border: var(--primary);
+}
+
+.filter-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.filter-bar-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--border-light);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.ant-tag.filter-bar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--text-body);
+}
+
+@media (max-width: 639px) {
+  .filter-bar-row > .filter-bar-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .filter-bar-row > .filter-bar-field {
+    flex: 1 1 calc(50% - 0.625rem);
+    max-width: none;
+  }
+}
+
+.suspend-reason {
+  max-width: 11rem;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
    components/elements/PlanBadge.jsx
    ========================================================================== */
 
 .plan-badge {
   padding: 0.25rem 0.625rem;
+  background-color: var(--plan);
   box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.2);
   font-weight: 600;
   color: var(--white);
 }
 
-.plan-badge-sky {
-  background-color: var(--sky-700);
+.plan-badge.plan-badge-lg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5rem;
 }
 
-.plan-badge-green {
-  background-color: var(--success-700);
+/* The colour of each plan, also used by the plan cards */
+.plan-tone-sky {
+  --plan: var(--sky-700);
 }
 
-.plan-badge-purple {
-  background-color: var(--purple-700);
+.plan-tone-green {
+  --plan: var(--success-700);
 }
 
-.plan-badge-amber {
-  background-color: var(--warning-700);
+.plan-tone-purple {
+  --plan: var(--purple-700);
 }
 
-.plan-badge-rose {
-  background-color: var(--danger-700);
+.plan-tone-amber {
+  --plan: var(--warning-700);
 }
 
-.plan-badge-blue {
-  background-color: var(--info-700);
+.plan-tone-rose {
+  --plan: var(--danger-700);
 }
 
-.plan-badge-slate {
-  background-color: var(--gray-800);
+.plan-tone-blue {
+  --plan: var(--info-700);
+}
+
+.plan-tone-slate {
+  --plan: var(--gray-500);
+}
+
+/* ==========================================================================
+   components/tabs/PlanCompareTable.jsx
+   ========================================================================== */
+
+.compare-table table {
+  min-width: 44rem;
+}
+
+.app-table .compare-label.ant-table-cell {
+  width: 28%;
+  padding: 0.75rem 1.25rem;
+  font-weight: 500;
+  color: var(--text-body);
+}
+
+.app-table .compare-cell.ant-table-cell {
+  padding: 0.75rem 1rem;
+  border-left: 1px solid var(--border);
+  text-align: center;
+}
+
+.app-table .ant-table-thead > tr > .compare-cell.ant-table-cell {
+  padding: 1.25rem 1rem;
+  border-top: 4px solid var(--plan);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--plan) 12%, transparent), transparent);
+  vertical-align: top;
+}
+
+.app-table .ant-table-tbody .compare-cell-current.ant-table-cell {
+  background-color: color-mix(in srgb, var(--plan) 7%, transparent);
+}
+
+.app-table .compare-group > .ant-table-cell.compare-label {
+  padding-block: 0.625rem;
+  background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.compare-plan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  max-width: 13rem;
+  margin: 0 auto;
+}
+
+.compare-save {
+  color: color-mix(in srgb, var(--plan) 60%, var(--text-strong));
+}
+
+/* As tall as the request buttons next to it */
+.compare-current.ant-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 2rem;
+  margin: 0;
+}
+
+.compare-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+
+.compare-mark-on {
+  background-color: color-mix(in srgb, var(--success-600) 15%, transparent);
+  color: var(--success-600);
+}
+
+/* ==========================================================================
+   components/modals/subscriptionmanagement/PlanActivatedModal.jsx
+   ========================================================================== */
+
+.app-modal.plan-activated-modal .modal-body {
+  padding: 0;
+}
+
+.plan-activated {
+  position: relative;
+  text-align: center;
+}
+
+/* The confetti falls behind the text */
+.plan-activated > :not(.confetti-burst) {
+  position: relative;
+}
+
+.plan-activated > .confetti-burst {
+  z-index: 1;
+}
+
+.plan-activated-banner {
+  padding: 2.25rem 1.5rem 1.75rem;
+  background-image:
+    radial-gradient(circle at 50% 30%, rgb(255 255 255 / 0.22), transparent 60%),
+    linear-gradient(135deg, var(--plan), color-mix(in srgb, var(--plan) 65%, var(--gray-900)));
+  color: var(--white);
+}
+
+.plan-activated-title {
+  position: relative;
+  z-index: 2;
+  margin-top: 1.25rem;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 2.25rem;
+}
+
+.plan-activated-text {
+  position: relative;
+  z-index: 2;
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+
+.plan-activated > .plan-activated-body {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem;
+}
+
+.plan-activated-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0.875rem 0;
+  border: 1px solid color-mix(in srgb, var(--plan) 30%, transparent);
+  border-radius: 0.875rem;
+  background-color: color-mix(in srgb, var(--plan) 7%, transparent);
+}
+
+.plan-activated-facts > div {
+  padding: 0 0.5rem;
+}
+
+.plan-activated-facts > div + div {
+  border-left: 1px solid color-mix(in srgb, var(--plan) 30%, transparent);
 }
 
 /* ==========================================================================
@@ -3224,6 +3610,45 @@ html.dark .companies-mod-label {
 
 .detail-tone-indigo {
   --tone: var(--indigo-500);
+}
+
+.plan-options {
+  display: grid;
+  gap: 0.625rem;
+  width: 100%;
+}
+
+.plan-option.ant-radio-wrapper {
+  align-items: center;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  transition: var(--transition-colors);
+}
+
+.plan-option.ant-radio-wrapper:hover,
+.plan-option.ant-radio-wrapper-checked {
+  border-color: var(--primary);
+}
+
+.plan-option.ant-radio-wrapper-checked {
+  background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.plan-option .ant-radio-label {
+  flex: 1;
+}
+
+.select-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+  font-size: 0.875rem;
 }
 
 .detail-empty {
@@ -3904,109 +4329,350 @@ html.dark .companies-mod-label {
    components/elements/StatCard.jsx
    ========================================================================== */
 
-.stat-card-tone-icon-emerald {
-  background-color: var(--success-100);
-  color: var(--success-700);
+/* Each tone only sets --tone; the icon, glow and pattern are mixed from it */
+
+.stat-card-green {
+  --tone: var(--primary);
 }
 
-.stat-card-tone-icon-amber {
-  background-color: var(--warning-100);
-  color: var(--warning-700);
+.stat-card-emerald {
+  --tone: var(--success-600);
 }
 
-.stat-card-tone-icon-rose {
-  background-color: var(--danger-100);
-  color: var(--danger-700);
+.stat-card-amber {
+  --tone: var(--warning-600);
 }
 
-.stat-card-tone-icon-sky {
-  background-color: var(--sky-100);
-  color: var(--sky-700);
+.stat-card-orange {
+  --tone: var(--orange-500);
 }
 
-.stat-card-tone-icon-ink {
-  background-color: color-mix(in srgb, var(--white) 10%, transparent);
-  color: var(--primary-300);
+.stat-card-rose {
+  --tone: var(--danger-600);
 }
 
-.stat-card-tone-icon-lime {
-  background-color: color-mix(in srgb, var(--primary-200) 70%, transparent);
-  color: var(--text-ink);
+.stat-card-sky {
+  --tone: var(--sky-600);
 }
 
-.stat-card-click-panel {
+.stat-card-violet {
+  --tone: var(--violet-500);
+}
+
+.stat-card {
+  height: 100%;
+  border-radius: 1rem;
+}
+
+.stat-card-body {
   position: relative;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem;
+  flex-direction: column;
+  height: 100%;
+  padding: 0.875rem 1rem;
   overflow: hidden;
-  border-width: 1px;
-  border-radius: 0.75rem;
-  box-shadow: var(--ring-offset-shadow, 0 0 #0000), var(--ring-shadow, 0 0 #0000), var(--shadow);
-  --shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-colored: 0 1px 2px 0 var(--shadow-color);
-  transition-property: all;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
-}
-
-.stat-card-click-panel-ink {
-  border-color: var(--ink-soft);
-  background-color: var(--ink);
-  color: var(--white);
-}
-
-.stat-card-click-panel-lime {
-  border-color: var(--primary-200);
-  background-color: var(--primary-100);
-  color: var(--text-ink);
-}
-
-.stat-card-click-panel-not-lime {
-  border-color: color-mix(in srgb, var(--border) 90%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
   background-color: var(--surface);
-  color: var(--text-ink);
+  box-shadow: 0 1px 2px rgb(16 24 12 / 0.04), 0 6px 16px -8px rgb(16 24 12 / 0.1);
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
-.stat-card-click-panel-click {
+.stat-card-clickable {
   cursor: pointer;
 }
 
-.stat-card-click-panel-click:hover {
-  box-shadow: var(--ring-offset-shadow, 0 0 #0000), var(--ring-shadow, 0 0 #0000), var(--shadow);
-  transform: translate(0, -0.125rem);
-  --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-colored: 0 4px 6px -1px var(--shadow-color), 0 2px 4px -2px var(--shadow-color);
+.stat-card-active .stat-card-body {
+  border-color: var(--tone);
+  background-color: color-mix(in srgb, var(--tone) 6%, var(--surface));
 }
 
-.stat-card-title-text-ink {
-  color: color-mix(in srgb, var(--success-200) 75%, transparent);
+.stat-card-clickable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
-.stat-card-label {
-  width: 0.375rem;
+.stat-card-clickable:hover .stat-card-body {
+  border-color: color-mix(in srgb, var(--tone) 45%, var(--border));
+  box-shadow: 0 2px 4px rgb(16 24 12 / 0.05), 0 14px 24px -12px rgb(16 24 12 / 0.2);
+  transform: translateY(-2px);
 }
 
-.stat-card-icon-box {
+/* Diamond pattern on the right of the welcome banner */
+
+.welcome-banner-pattern {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M13 3 23 13 13 23 3 13Z' fill='none' stroke='%23000'/%3E%3C/svg%3E"), linear-gradient(to left, #000, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M13 3 23 13 13 23 3 13Z' fill='none' stroke='%23000'/%3E%3C/svg%3E"), linear-gradient(to left, #000, transparent);
+  mask-composite: intersect;
+}
+
+/* Soft colour smoke in the top right corner */
+
+.stat-card-smoke {
+  position: absolute;
+  top: -2.5rem;
+  right: -2.5rem;
+  width: 8rem;
+  height: 8rem;
+  border-radius: 9999px;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--tone) 30%, transparent), color-mix(in srgb, var(--tone) 12%, transparent) 45%, transparent 70%);
+  pointer-events: none;
+}
+
+.stat-card-head {
   position: relative;
-  z-index: 10;
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.stat-card-icon {
+  display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.75rem;
+  width: 2.125rem;
+  height: 2.125rem;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  border-radius: 9999px;
+  background-color: var(--surface);
+  color: color-mix(in srgb, var(--tone) 80%, var(--text-strong));
 }
 
-.stat-card-graphic {
-  right: 0px;
-  bottom: 0px;
-  left: 0px;
-  height: 1.5rem;
-  opacity: 0.14;
+.stat-card-title {
+  position: relative;
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  color: var(--text-secondary);
+}
+
+.stat-card-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-strong);
+}
+
+.stat-card-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: var(--text-muted);
+}
+
+.stat-card-trend {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--success) 14%, var(--surface));
+  font-weight: 600;
+  color: color-mix(in srgb, var(--success-700) 80%, var(--text-strong));
+}
+
+.stat-card-trend-down {
+  background-color: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  color: color-mix(in srgb, var(--danger-700) 80%, var(--text-strong));
+}
+
+.compact-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 1rem;
+}
+
+.compact-stat-grid-six {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  .compact-stat-grid-six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .compact-stat-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .compact-stat-grid-six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   components/elements/WelcomeBanner.jsx
+   ========================================================================== */
+
+.welcome-banner {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding: 1.375rem 1.75rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background-image: linear-gradient(100deg, var(--primary-900), var(--primary-800));
+  box-shadow: 0 12px 24px -16px var(--primary-900);
+  color: var(--white);
+}
+
+/* Thin line just inside the edge */
+.welcome-banner::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid color-mix(in srgb, var(--primary-200) 32%, transparent);
+  border-radius: 0.75rem;
+  pointer-events: none;
+}
+
+.welcome-banner-pattern {
+  width: 60%;
+  background-color: var(--primary-200);
+  opacity: 0.12;
+}
+
+.welcome-banner-intro {
+  position: relative;
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.welcome-banner-logo {
+  flex-shrink: 0;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 2px solid var(--primary-200);
+  border-radius: 9999px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-200) 18%, transparent);
+  object-fit: cover;
+}
+
+.welcome-banner-title {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.75rem;
+  letter-spacing: -0.01em;
+  color: var(--primary-200);
+}
+
+.welcome-banner-message {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: color-mix(in srgb, var(--white) 85%, transparent);
+}
+
+.welcome-banner-stats {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.welcome-banner-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0 1.5rem;
+}
+
+.welcome-banner-stat:first-child {
+  padding-left: 0;
+}
+
+.welcome-banner-stat:last-child {
+  padding-right: 0;
+}
+
+.welcome-banner-stat + .welcome-banner-stat {
+  border-left: 1px solid color-mix(in srgb, var(--primary-200) 40%, transparent);
+}
+
+.welcome-banner-stat-label {
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: color-mix(in srgb, var(--white) 80%, transparent);
+}
+
+.welcome-banner-stat-value {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   components/layout/HeaderGreeting.jsx
+   ========================================================================== */
+
+.header-greeting-meta {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.header-greeting-title {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+
+.header-greeting-phrase {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  color: var(--primary-dark);
+}
+
+html.dark .header-greeting-phrase {
+  color: var(--primary-200);
+}
+
+.header-greeting-name {
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-ink);
+}
+
+@media (min-width: 1280px) {
+  .header-greeting-title {
+    font-size: 1.5rem;
+    line-height: 1.75rem;
+  }
+}
+
+/* Little room beside the buttons: greeting on one line, name below it */
+@media (max-width: 1279px) {
+  .header-greeting-meta {
+    display: none;
+  }
+
+  .header-greeting-phrase {
+    display: block;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+  }
 }
 
 /* ==========================================================================
@@ -4687,17 +5353,17 @@ html.dark .companies-mod-label {
    ========================================================================== */
 
 .app-layout-column {
-  border-right: 1px solid color-mix(in srgb, var(--success-700) 20%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--sidebar-text) 12%, transparent);
 }
 
 .app-layout-bar {
   height: 4rem;
   padding-left: 1rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--white) 15%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--sidebar-text) 15%, transparent);
 }
 
 .app-layout-image {
-  border: 1px solid color-mix(in srgb, var(--white) 25%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sidebar-text) 25%, transparent);
 }
 
 .app-layout-display-tagline-text {
@@ -4705,7 +5371,7 @@ html.dark .companies-mod-label {
 }
 
 .app-layout-close-navigation-button {
-  color: var(--success-100);
+  color: var(--sidebar-text);
 }
 
 .app-layout-sidebar-navigation-nav {
@@ -4714,7 +5380,7 @@ html.dark .companies-mod-label {
 
 .app-layout-stack {
   border-bottom-width: 1px;
-  border-color: color-mix(in srgb, var(--white) 10%, transparent);
+  border-color: color-mix(in srgb, var(--sidebar-text) 10%, transparent);
 }
 
 .app-layout-stack:last-child {
@@ -4733,16 +5399,16 @@ html.dark .companies-mod-label {
 
 .app-layout-link-active {
   font-weight: 600;
-  color: var(--white);
+  color: var(--sidebar-active-text);
 }
 
 .app-layout-link-inactive {
-  color: color-mix(in srgb, var(--white) 85%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 82%, transparent);
 }
 
 .app-layout-link-inactive:hover {
-  background-color: color-mix(in srgb, var(--white) 10%, transparent);
-  color: var(--white);
+  background-color: color-mix(in srgb, var(--sidebar-text) 10%, transparent);
+  color: var(--sidebar-text);
 }
 
 .app-layout-label {
@@ -4750,7 +5416,7 @@ html.dark .companies-mod-label {
   inset: 0px;
   z-index: 0;
   border-radius: 0.75rem;
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  box-shadow: 0 2px 6px 0 rgb(0 0 0 / 0.16);
 }
 
 .app-layout-child-icon {
@@ -4776,7 +5442,7 @@ html.dark .companies-mod-label {
 }
 
 .app-layout-toggle-group-button-not-active-child {
-  color: color-mix(in srgb, var(--white) 75%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 75%, transparent);
 }
 
 .app-layout-toggle-group-button-not-mobile {
@@ -4800,12 +5466,12 @@ html.dark .companies-mod-label {
 }
 
 .app-layout-label-link-inactive {
-  color: color-mix(in srgb, var(--white) 90%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 82%, transparent);
 }
 
 .app-layout-label-link-inactive:hover {
-  background-color: color-mix(in srgb, var(--white) 10%, transparent);
-  color: var(--white);
+  background-color: color-mix(in srgb, var(--sidebar-text) 10%, transparent);
+  color: var(--sidebar-text);
 }
 
 .app-layout-child-icon-2 {
@@ -4822,7 +5488,7 @@ html.dark .companies-mod-label {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--white) 70%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 70%, transparent);
 }
 
 .app-layout-link-2 {
@@ -4842,7 +5508,7 @@ html.dark .companies-mod-label {
 }
 
 .app-layout-icon-inactive {
-  color: color-mix(in srgb, var(--white) 85%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 70%, transparent);
 }
 
 .app-layout-badge-label {
@@ -4861,8 +5527,8 @@ html.dark .companies-mod-label {
 }
 
 .app-layout-badge-label-active {
-  background-color: var(--surface);
-  color: var(--primary-dark);
+  background-color: var(--sidebar-active-text);
+  color: var(--sidebar-active-bg);
 }
 
 .app-layout-badge-label-not-mobile {
@@ -4871,7 +5537,7 @@ html.dark .companies-mod-label {
 
 .app-layout-reset-demo-data-stack {
   border-top-width: 1px;
-  border-color: color-mix(in srgb, var(--white) 15%, transparent);
+  border-color: color-mix(in srgb, var(--sidebar-text) 15%, transparent);
 }
 
 .app-layout-reset-demo-data-button {
@@ -4879,19 +5545,19 @@ html.dark .companies-mod-label {
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   border-radius: 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--white) 25%, transparent);
-  background-color: color-mix(in srgb, var(--white) 10%, transparent);
-  color: var(--white);
+  border: 1px solid color-mix(in srgb, var(--sidebar-text) 25%, transparent);
+  background-color: color-mix(in srgb, var(--sidebar-text) 10%, transparent);
+  color: var(--sidebar-text);
   transition: var(--transition-colors);
 }
 
 .app-layout-reset-demo-data-button:hover {
-  background-color: color-mix(in srgb, var(--white) 20%, transparent);
+  background-color: color-mix(in srgb, var(--sidebar-text) 20%, transparent);
 }
 
 .app-layout-hi-block {
-  border-top: 1px solid color-mix(in srgb, var(--white) 10%, transparent);
-  background-color: rgb(0 0 0 / 0.15);
+  border-top: 1px solid color-mix(in srgb, var(--sidebar-text) 10%, transparent);
+  background-color: transparent;
 }
 
 .app-layout-hi-panel {
@@ -4900,19 +5566,19 @@ html.dark .companies-mod-label {
   gap: 0.625rem;
   padding: 0.625rem;
   border-width: 1px;
-  border-color: color-mix(in srgb, var(--white) 15%, transparent);
+  border-color: color-mix(in srgb, var(--sidebar-text) 15%, transparent);
   border-radius: 0.75rem;
-  background-color: color-mix(in srgb, var(--white) 10%, transparent);
+  background-color: color-mix(in srgb, var(--sidebar-text) 10%, transparent);
 }
 
 .app-layout-icon-box {
-  border: 1px solid color-mix(in srgb, var(--white) 30%, transparent);
-  background-color: color-mix(in srgb, var(--white) 20%, transparent);
-  color: var(--white);
+  border: 1px solid color-mix(in srgb, var(--sidebar-text) 30%, transparent);
+  background-color: color-mix(in srgb, var(--sidebar-text) 20%, transparent);
+  color: var(--sidebar-text);
 }
 
 .app-layout-support-assistant-text {
-  color: color-mix(in srgb, var(--white) 80%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 80%, transparent);
 }
 
 .app-layout-row {
@@ -4966,10 +5632,6 @@ html.dark .companies-mod-label {
   color: var(--text-ink);
 }
 
-.app-layout-first-name-title {
-  font-size: 1rem;
-}
-
 .app-layout-view-tour-button {
   align-items: center;
   padding: 0.375rem 0.75rem;
@@ -5003,14 +5665,6 @@ html.dark .companies-mod-label {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 9999px;
-}
-
-.app-layout-panel {
-  align-items: center;
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--primary-200);
-  background-color: color-mix(in srgb, var(--primary-100) 70%, transparent);
-  color: var(--primary-800);
 }
 
 .app-layout-switch-demo-role-button {
@@ -5169,25 +5823,25 @@ html.dark .companies-mod-label {
    ========================================================================== */
 
 .customer-layout-column {
-  border-right: 1px solid color-mix(in srgb, var(--success-700) 20%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--sidebar-text) 12%, transparent);
 }
 
 .customer-layout-bar {
   height: 4rem;
   padding-left: 1rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--white) 15%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--sidebar-text) 15%, transparent);
 }
 
 .customer-layout-image {
-  border: 1px solid color-mix(in srgb, var(--white) 25%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sidebar-text) 25%, transparent);
 }
 
 .customer-layout-company-name-text {
-  color: color-mix(in srgb, var(--white) 85%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 85%, transparent);
 }
 
 .customer-layout-close-navigation-button {
-  color: var(--success-100);
+  color: var(--sidebar-text);
 }
 
 .customer-layout-customer-sidebar-navigation-nav {
@@ -5200,7 +5854,7 @@ html.dark .companies-mod-label {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--white) 70%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 70%, transparent);
 }
 
 .customer-layout-link {
@@ -5217,16 +5871,16 @@ html.dark .companies-mod-label {
 
 .customer-layout-link-active {
   font-weight: 600;
-  color: var(--white);
+  color: var(--sidebar-active-text);
 }
 
 .customer-layout-link-inactive {
-  color: color-mix(in srgb, var(--white) 90%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 82%, transparent);
 }
 
 .customer-layout-link-inactive:hover {
-  background-color: color-mix(in srgb, var(--white) 10%, transparent);
-  color: var(--white);
+  background-color: color-mix(in srgb, var(--sidebar-text) 10%, transparent);
+  color: var(--sidebar-text);
 }
 
 .customer-layout-link-icon-only {
@@ -5238,7 +5892,7 @@ html.dark .companies-mod-label {
   inset: 0px;
   z-index: 0;
   border-radius: 0.75rem;
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  box-shadow: 0 2px 6px 0 rgb(0 0 0 / 0.16);
 }
 
 .customer-layout-icon {
@@ -5250,7 +5904,7 @@ html.dark .companies-mod-label {
 }
 
 .customer-layout-icon-inactive {
-  color: color-mix(in srgb, var(--white) 85%, transparent);
+  color: color-mix(in srgb, var(--sidebar-text) 70%, transparent);
 }
 
 .customer-layout-badge-label {
@@ -5269,8 +5923,8 @@ html.dark .companies-mod-label {
 }
 
 .customer-layout-badge-label-active {
-  background-color: var(--surface);
-  color: var(--primary-dark);
+  background-color: var(--sidebar-active-text);
+  color: var(--sidebar-active-bg);
 }
 
 .customer-layout-badge-label-not-mobile {
@@ -5278,8 +5932,8 @@ html.dark .companies-mod-label {
 }
 
 .customer-layout-hi-block {
-  border-top: 1px solid color-mix(in srgb, var(--white) 10%, transparent);
-  background-color: rgb(0 0 0 / 0.15);
+  border-top: 1px solid color-mix(in srgb, var(--sidebar-text) 10%, transparent);
+  background-color: transparent;
 }
 
 .customer-layout-hi-panel {
@@ -5288,9 +5942,9 @@ html.dark .companies-mod-label {
   gap: 0.625rem;
   padding: 0.625rem;
   border-width: 1px;
-  border-color: color-mix(in srgb, var(--white) 15%, transparent);
+  border-color: color-mix(in srgb, var(--sidebar-text) 15%, transparent);
   border-radius: 0.75rem;
-  background-color: color-mix(in srgb, var(--white) 10%, transparent);
+  background-color: color-mix(in srgb, var(--sidebar-text) 10%, transparent);
 }
 
 .customer-layout-hi-panel-not-mobile {
@@ -5298,9 +5952,9 @@ html.dark .companies-mod-label {
 }
 
 .customer-layout-icon-box {
-  border: 1px solid color-mix(in srgb, var(--primary-300) 40%, transparent);
-  background-color: color-mix(in srgb, var(--secondary) 25%, transparent);
-  color: var(--primary-200);
+  border: 1px solid color-mix(in srgb, var(--sidebar-text) 30%, transparent);
+  background-color: color-mix(in srgb, var(--sidebar-text) 20%, transparent);
+  color: var(--sidebar-text);
 }
 
 .customer-layout-row {
@@ -5353,25 +6007,6 @@ html.dark .companies-mod-label {
 .customer-layout-toggle-sidebar-width-button:hover {
   border-color: var(--primary-300);
   color: var(--text-ink);
-}
-
-.customer-layout-first-name-title {
-  font-size: 1rem;
-}
-
-.customer-layout-label-3 {
-  padding-left: 0.375rem;
-  padding-right: 0.375rem;
-  border: 1px solid var(--primary-200);
-  background-color: var(--primary-100);
-}
-
-.customer-layout-panel {
-  align-items: center;
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--primary-200);
-  background-color: color-mix(in srgb, var(--primary-100) 70%, transparent);
-  color: var(--primary-800);
 }
 
 .customer-layout-switch-demo-role-button {
@@ -5523,48 +6158,6 @@ html.dark .companies-mod-label {
 
 .create-ticket-modal-test-field-input {
   padding-right: 2.5rem;
-}
-
-/* ==========================================================================
-   components/modals/finance/TaxInvoiceModal.jsx
-   ========================================================================== */
-
-.tax-invoice-modal-ask-eva-ticketing-column {
-  padding-bottom: 1.25rem;
-}
-
-.tax-invoice-modal-ask-eva-ticketing-heading {
-  font-size: 1.25rem;
-  line-height: 1.75rem;
-}
-
-.tax-invoice-modal-tax-invoice-label {
-  padding: 0.125rem 0.625rem;
-  border-radius: 0.375rem;
-  border: 1px solid var(--primary-200);
-}
-
-.tax-invoice-modal-address-block {
-  max-width: 20rem;
-}
-
-.tax-invoice-modal-paid-label {
-  gap: 0.25rem;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--success-200);
-  background-color: var(--success-50);
-}
-
-.tax-invoice-modal-status-label {
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--warning-200);
-  background-color: var(--warning-50);
-}
-
-.tax-invoice-modal-description-table-row {
-  border-bottom: 1px solid var(--border);
-  font-weight: 600;
-  color: var(--text-body);
 }
 
 /* ==========================================================================
@@ -5778,80 +6371,263 @@ html.dark .companies-mod-label {
    components/tabs/ProformaInvoiceStudio.jsx
    ========================================================================== */
 
-.proforma-invoice-studio-note-box {
-  min-width: 500px;
+.invoice-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
 }
 
-.proforma-invoice-studio-bar {
-  height: 5rem;
-  padding-left: 2rem;
-  padding-right: 2rem;
-  padding-top: 0.75rem;
+.invoice-preview {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background-color: var(--surface-subtle);
+  padding: 1rem;
 }
 
-.proforma-invoice-studio-block {
-  z-index: 10;
+.invoice-item {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) 8rem 2rem;
+  align-items: center;
+  gap: 0.625rem;
 }
 
-.proforma-invoice-studio-image {
+.invoice-tax-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.invoice-totals {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  background-color: color-mix(in srgb, var(--primary) 7%, transparent);
+  font-size: 0.875rem;
+}
+
+.invoice-totals > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.25rem 0;
+}
+
+.invoice-totals dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.invoice-totals > .invoice-totals-final {
+  margin-top: 0.375rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.invoice-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+/* ==========================================================================
+   components/tabs/InvoiceSheet.jsx (paper: white in dark mode too)
+   ========================================================================== */
+
+.invoice-sheet {
+  min-width: 34rem;
+  overflow: hidden;
+  border: 1px solid var(--gray-200);
+  background-color: var(--white);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  color: var(--gray-950);
+  print-color-adjust: exact;
+}
+
+.invoice-sheet-header {
+  position: relative;
+}
+
+.invoice-sheet-shape {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.invoice-sheet-shape-green {
+  fill: var(--primary);
+}
+
+.invoice-sheet-shape-dark {
+  fill: color-mix(in srgb, var(--primary) 12%, black);
+}
+
+.invoice-sheet-logo {
+  position: absolute;
+  bottom: 0;
+  left: 2.5rem;
   width: auto;
-  height: 2.75rem;
+  max-width: 30%;
+  height: 3.75rem;
+  object-fit: contain;
 }
 
-.proforma-invoice-studio-layer {
-  top: 0px;
-  right: 0px;
-  width: 60%;
-  height: 4rem;
-  background-color: var(--primary);
+.invoice-sheet-logo-text {
+  display: flex;
+  align-items: center;
+  font-size: 1.5rem;
 }
 
-.proforma-invoice-studio-note-stack {
-  padding-left: 2rem;
-  padding-right: 2rem;
-  padding-bottom: 2rem;
+.invoice-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem 2.5rem;
 }
 
-.proforma-invoice-studio-customer-name-stack {
-  padding-left: 1.5rem;
+.invoice-sheet-meta {
+  text-align: right;
 }
 
-.proforma-invoice-studio-proforma-invoice-label {
-  letter-spacing: 0.025em;
+.invoice-sheet-date {
+  font-size: 1.125rem;
+}
+
+.invoice-sheet-customer {
+  margin-top: 0.5rem;
+  padding-left: 2.5rem;
+}
+
+.invoice-sheet-name {
+  font-size: 1.1875rem;
+}
+
+.invoice-sheet-address {
+  white-space: pre-line;
+}
+
+.invoice-sheet-title {
+  font-family: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: inherit;
+  text-align: center;
+  text-decoration: underline;
   text-underline-offset: 4px;
 }
 
-.proforma-invoice-studio-description-table {
+.app-table.invoice-sheet-table .ant-table {
+  font-family: inherit;
+  color: var(--gray-950);
+}
+
+.app-table.invoice-sheet-table table {
   border-collapse: collapse;
-  border: 1px solid var(--gray-300);
 }
 
-.proforma-invoice-studio-table-heading {
+.app-table.invoice-sheet-table .ant-table-cell {
+  padding: 0.4375rem 0.75rem;
+  border: 1px solid var(--gray-300);
+  border-radius: 0;
+  background-color: var(--white);
+  color: var(--gray-950);
+}
+
+.app-table.invoice-sheet-table .ant-table-thead > tr > .ant-table-cell {
+  background-color: var(--primary);
+  font-weight: 700;
+  color: var(--white);
+}
+
+.app-table.invoice-sheet-table .invoice-sheet-no {
   width: 3.5rem;
+  text-align: center;
 }
 
-.proforma-invoice-studio-amount-table-heading {
-  width: 7rem;
+.app-table.invoice-sheet-table .invoice-sheet-amount {
+  width: 9rem;
+  text-align: right;
 }
 
-.proforma-invoice-studio-table-cell {
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--gray-300);
+.app-table.invoice-sheet-table .invoice-sheet-extra {
+  text-align: right;
 }
 
-.proforma-invoice-studio-discount-table-cell {
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--gray-300);
+.app-table.invoice-sheet-table .invoice-sheet-total > .ant-table-cell {
+  background-color: color-mix(in srgb, var(--primary) 10%, white);
+  font-weight: 700;
 }
 
-.proforma-invoice-studio-table-cell-2 {
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--gray-300);
+.invoice-sheet-note {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 6%, white);
+  overflow-wrap: anywhere;
 }
 
-.proforma-invoice-studio-image-2 {
-  width: 5rem;
-  height: 5rem;
+.invoice-sheet-bank {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.invoice-sheet-bank-title {
+  text-decoration: underline;
+}
+
+.invoice-sheet-faint {
+  color: var(--gray-500);
+}
+
+.invoice-sheet-qr {
+  width: 6rem;
+  height: 6rem;
+  object-fit: contain;
+}
+
+.invoice-sheet-footer {
+  padding: 0.75rem 2.5rem;
+  border-top: 3px solid var(--primary);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+/* utils/helpers/print.js */
+.print-root {
+  display: none;
+}
+
+@media print {
+  html:has(.print-root),
+  body:has(> .print-root) {
+    background: white !important;
+  }
+
+  body:has(> .print-root) > :not(.print-root) {
+    display: none !important;
+  }
+
+  .print-root {
+    display: block;
+  }
+
+  .print-root .invoice-sheet {
+    border: 0;
+    box-shadow: none;
+  }
 }
 
 .proforma-invoice-studio-name-logo-qr-grid {
@@ -5878,19 +6654,14 @@ html.dark .companies-mod-label {
   max-height: 3.5rem;
 }
 
-.proforma-invoice-studio-upload-field-label {
-  height: 2rem;
-  padding-left: 0.625rem;
-  padding-right: 0.625rem;
-}
-
-.proforma-invoice-studio-upload-field-label:hover {
-  background-color: var(--surface-muted);
-}
-
 .proforma-invoice-studio-box {
   max-height: 68vh;
   overflow: hidden auto;
+}
+
+/* Half size, so the whole page fits next to the settings */
+.proforma-invoice-studio-block-2 {
+  zoom: 0.58;
 }
 
 .proforma-invoice-studio-block-2 table {
@@ -5904,71 +6675,6 @@ html.dark .companies-mod-label {
 
 .proforma-invoice-studio-block-2 th {
   overflow-wrap: break-word;
-}
-
-.proforma-invoice-studio-back-card {
-  padding: 0.875rem 1.25rem;
-  background-color: var(--surface);
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-}
-
-.proforma-invoice-studio-proforma-number-field-label {
-  text-transform: uppercase;
-}
-
-.proforma-invoice-studio-description-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-}
-
-.proforma-invoice-studio-description-block {
-  grid-column: span 7 / span 7;
-}
-
-.proforma-invoice-studio-amount-block {
-  grid-column: span 4 / span 4;
-}
-
-.proforma-invoice-studio-grid {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-}
-
-.proforma-invoice-studio-what-being-billed-input {
-  grid-column: span 7 / span 7;
-}
-
-.proforma-invoice-studio-input {
-  grid-column: span 3 / span 3;
-}
-
-.proforma-invoice-studio-doc-button {
-  gap: 0.25rem;
-  padding: 0.375rem 0.75rem;
-  border-width: 1px;
-  border-style: dashed;
-  color: var(--primary-dark);
-  cursor: pointer;
-}
-
-.proforma-invoice-studio-doc-button:hover {
-  background-color: var(--primary-50);
-}
-
-.proforma-invoice-studio-discount-panel {
-  background-color: color-mix(in srgb, var(--warning-50) 50%, transparent);
-}
-
-.proforma-invoice-studio-open-acc-button {
-  padding: 0.875rem 1.25rem;
-}
-
-.proforma-invoice-studio-open-acc-button:hover {
-  background-color: var(--surface-muted);
-}
-
-.proforma-invoice-studio-stack {
-  padding-left: 1.25rem;
-  padding-right: 1.25rem;
 }
 
 .proforma-invoice-studio-icon-box {
@@ -6108,15 +6814,6 @@ html.dark .companies-mod-label {
 .admin-dashboard-box-2 {
   height: 20rem;
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.admin-dashboard-navigate-block {
-  transition-property: transform;
-  transition-duration: 150ms;
-}
-
-.admin-dashboard-navigate-block:hover {
-  transform: translate(0, -0.125rem);
 }
 
 .admin-dashboard-icon-box {
@@ -6284,79 +6981,6 @@ html.dark .companies-mod-label {
    pages/ticketmanagement/TicketsPage.jsx
    ========================================================================== */
 
-.admin-tickets-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.admin-tickets-tone {
-  border-color: var(--border);
-  background-color: var(--surface-muted);
-  color: var(--text-body);
-}
-
-.admin-tickets-pending-tone {
-  border-color: var(--warning-200);
-  background-color: var(--warning-50);
-  color: var(--warning-700);
-}
-
-.admin-tickets-progress-tone {
-  border-color: var(--sky-200);
-  background-color: var(--sky-50);
-  color: var(--sky-700);
-}
-
-.admin-tickets-completed-tone {
-  border-color: var(--success-200);
-  background-color: var(--success-50);
-  color: var(--success-700);
-}
-
-.admin-tickets-label-button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 1rem;
-  border-width: 1px;
-  border-radius: 1rem;
-  background-color: var(--surface);
-  box-shadow: var(--ring-offset-shadow, 0 0 #0000), var(--ring-shadow, 0 0 #0000), var(--shadow);
-  text-align: left;
-  cursor: pointer;
-  --shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-colored: 0 1px 2px 0 var(--shadow-color);
-  transition-property: all;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
-}
-
-.admin-tickets-label-button-active {
-  border-color: var(--primary);
-  box-shadow: var(--ring-offset-shadow), var(--ring-shadow), var(--shadow, 0 0 #0000);
-  --ring-offset-shadow: var(--ring-inset) 0 0 0 var(--ring-offset-width) var(--ring-offset-color);
-  --ring-shadow: var(--ring-inset) 0 0 0 calc(2px + var(--ring-offset-width)) var(--ring-color);
-  --ring-color: color-mix(in srgb, var(--secondary) 20%, transparent);
-}
-
-.admin-tickets-label-button-inactive {
-  border-color: color-mix(in srgb, var(--border) 80%, transparent);
-}
-
-.admin-tickets-label-button-inactive:hover {
-  border-color: var(--primary-300);
-}
-
-.admin-tickets-icon-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-width: 1px;
-  border-radius: 0.75rem;
-}
-
 .admin-tickets-table-view-card {
   padding: 0.75rem 1rem;
 }
@@ -6505,10 +7129,6 @@ html.dark .companies-mod-label {
   border: 1px solid var(--border);
   background-color: var(--surface-muted);
   color: var(--text-title);
-}
-
-.branch-management-text {
-  max-width: 180px;
 }
 
 .branch-management-icon-box-4 {
@@ -7117,106 +7737,8 @@ html.dark .companies-mod-label {
    pages/subscriptionmanagement/SubscriptionPage.jsx
    ========================================================================== */
 
-.subscription-grid {
-  gap: 1rem 1.5rem;
-}
-
-.subscription-pct-label {
-  width: 2rem;
-}
-
-.subscription-name-panel {
-  border-radius: 1rem;
-}
-
-.subscription-name-panel-current {
-  background-color: color-mix(in srgb, var(--success-50) 20%, transparent);
-  box-shadow: 0 0 0 1px rgb(40 167 53 / 0.3);
-}
-
-.subscription-active-plan-button {
-  height: 2.5rem;
-  background-color: var(--surface-subtle);
-  cursor: not-allowed;
-}
-
-.subscription-open-compare-modal-button {
-  justify-content: center;
-  height: 2.5rem;
-  border-radius: 0.75rem;
-  background-color: #28a735;
-  color: var(--white);
-  cursor: pointer;
-  transition: var(--transition-colors);
-}
-
-.subscription-open-compare-modal-button:hover {
-  background-color: #218c2c;
-}
-
-.subscription-open-compare-modal-button-2 {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  width: 100%;
-  height: 2.5rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--danger-300);
-  background-color: var(--surface);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1rem;
-  color: var(--danger-600);
-  cursor: pointer;
-  transition: var(--transition-colors);
-}
-
-.subscription-open-compare-modal-button-2:hover {
-  background-color: var(--danger-50);
-}
-
 .subscription-grid-3 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.subscription-invoice-received-super-panel {
-  border-radius: 1rem;
-  border: 1px solid var(--warning-200);
-  background-color: color-mix(in srgb, var(--warning-50) 80%, transparent);
-}
-
-.subscription-invoice-received-super-text {
-  color: var(--warning-950);
-}
-
-.subscription-invoice-card {
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--warning-200) 80%, transparent);
-  background-color: var(--surface);
-}
-
-.subscription-id-table-row:hover {
-  background-color: color-mix(in srgb, var(--surface-muted) 50%, transparent);
-}
-
-.subscription-compare-cycle-button {
-  height: 2.5rem;
-  border-width: 1px;
-}
-
-.subscription-compare-cycle-button-monthly {
-  background-color: color-mix(in srgb, var(--success-50) 50%, transparent);
-}
-
-.subscription-entitlement-limit-table-row {
-  background-color: color-mix(in srgb, var(--success-50) 60%, transparent);
-}
-
-.subscription-name-panel-2 {
-  border: 1px solid var(--success-200);
-  background-color: color-mix(in srgb, var(--success-50) 50%, transparent);
 }
 
 .subscription-notes-label {
@@ -7702,14 +8224,6 @@ html.dark .companies-mod-label {
   background-color: var(--green-500);
 }
 
-.agent-tickets-today-assigned-row {
-  margin-top: 0.5rem;
-}
-
-.agent-tickets-overdue-row {
-  margin-top: 0.5rem;
-}
-
 .agent-tickets-card {
   border: 1px solid var(--border);
 }
@@ -7856,172 +8370,284 @@ html.dark .companies-mod-label {
    pages/authentication/LoginPage.jsx
    ========================================================================== */
 
-.login-welcome-back-column {
-  width: 100vw;
-  height: 100vh;
-  background-color: #0b2d1f;
+.login-page {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--page-bg);
 }
 
-.login-block {
-  background-color: #0b2d1f;
-}
-
-.login-image {
-  inset: 0px;
-  height: 100%;
-  user-select: none;
-  object-position: center;
-}
-
-.login-layer {
-  top: 0px;
-  right: 0px;
-  bottom: 0px;
-  width: 5rem;
-  background-image: linear-gradient(to right, transparent, #0b2d1f );
-}
-
-.login-ask-eva-ticketing-row {
+/* Left side: animated logo */
+.login-brand {
+  position: sticky;
+  top: 0;
+  display: none;
+  flex: 1 1 0%;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  height: 100%;
-  background-color: #0b2d1f;
-}
-
-.login-ask-eva-ticketing-stack {
-  position: relative;
-  z-index: 10;
-  width: 100%;
-  max-width: 350px;
+  gap: 2.5rem;
+  height: 100vh;
+  overflow: hidden;
+  padding: 2rem;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--primary) 55%, transparent) 0%, transparent 55%), linear-gradient(180deg, var(--primary-800) 0%, var(--primary-900) 100%);
   color: var(--white);
+  text-align: center;
 }
 
-.login-ask-eva-ticketing-stack > :not([hidden]) ~ :not([hidden]) {
-  margin-top: 1rem;
-  margin-bottom: 0;
+.login-logo-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(25rem, 52vh);
+  aspect-ratio: 1;
 }
 
-.login-ask-eva-ticketing-panel {
-  border: 1px solid color-mix(in srgb, var(--success-300) 25%, transparent);
-  background-color: color-mix(in srgb, var(--success-400) 10%, transparent);
+.login-orbit {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--white) 22%, transparent);
+  border-radius: 9999px;
 }
 
-.login-ask-eva-ticketing-label {
-  letter-spacing: 0.025em;
+.login-orbit-inner {
+  inset: 17%;
+  border: 1px dashed color-mix(in srgb, var(--primary-200) 45%, transparent);
 }
 
-.login-welcome-back-title {
+.login-orbit-spot {
+  position: absolute;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin: -1.625rem;
+}
+
+.login-orbit-spot:nth-child(1) { top: 0; left: 50%; }
+.login-orbit-spot:nth-child(2) { top: 50%; left: 100%; }
+.login-orbit-spot:nth-child(3) { top: 100%; left: 50%; }
+.login-orbit-spot:nth-child(4) { top: 50%; left: 0; }
+
+.login-orbit-icon {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 1rem;
+  background-color: var(--white);
+  color: var(--primary-dark);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.25);
+}
+
+.login-pulse {
+  position: absolute;
+  width: 9rem;
+  height: 9rem;
+  border: 2px solid var(--primary-200);
+  border-radius: 2.25rem;
+  opacity: 0;
+}
+
+.login-logo {
+  position: relative;
+  width: 9rem;
+  height: 9rem;
+  border-radius: 2.25rem;
+  object-fit: cover;
+  box-shadow: 0 20px 45px rgb(0 0 0 / 0.35);
+}
+
+.login-brand-title {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 2.5rem;
+  letter-spacing: -0.025em;
+}
+
+.login-brand-text {
+  max-width: 24rem;
+  margin: 0.5rem auto 0;
+  color: color-mix(in srgb, var(--white) 80%, transparent);
+}
+
+@keyframes login-float {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes login-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-orbit {
+    animation: spin 36s linear infinite;
+  }
+
+  .login-orbit-inner {
+    animation: spin 48s linear infinite reverse;
+  }
+
+  /* Turns against the ring so the icons stay upright */
+  .login-orbit-icon {
+    animation: spin 36s linear infinite reverse;
+  }
+
+  .login-float {
+    animation: login-float 5s ease-in-out infinite;
+  }
+
+  .login-pulse {
+    animation: login-pulse 3.6s ease-out infinite;
+  }
+
+  .login-pulse-late {
+    animation-delay: 1.8s;
+  }
+}
+
+/* Right side: sign-in card and demo card */
+.login-side {
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+}
+
+.login-cards {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 27rem;
+}
+
+.login-card {
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background-color: var(--surface);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--primary-900) 7%, transparent);
+}
+
+.login-card-main {
+  padding: 1.75rem;
+}
+
+.login-card-logo {
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 1rem;
+  border-radius: 0.875rem;
+}
+
+.login-title {
   font-size: 1.5rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 2rem;
   letter-spacing: -0.025em;
-  color: var(--white);
+  color: var(--text-strong);
 }
 
-.login-work-email-field-label {
-  color: color-mix(in srgb, var(--success-100) 90%, transparent);
+.login-form {
+  margin-top: 1.5rem;
 }
 
-.login-mail-icon {
+.login-field-label {
+  color: var(--text-body);
+}
+
+.login-field-icon {
   top: 0.875rem;
   left: 0.875rem;
-  color: color-mix(in srgb, var(--success-300) 70%, transparent);
+  z-index: 1;
+  color: var(--text-muted);
 }
 
-.login-you-company-input {
+.login-input {
   height: 2.75rem;
   padding-left: 2.5rem;
-  border: 1px solid color-mix(in srgb, var(--success-400) 35%, transparent);
-  background-color: rgb(0 0 0 / 0.3);
-  color: var(--white);
+  padding-right: 1rem;
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  color: var(--text-strong);
+  transition: var(--transition-colors);
 }
 
-.login-you-company-input::placeholder {
-  color: color-mix(in srgb, var(--success-200) 40%, transparent);
+.login-input-password {
+  padding-right: 2.75rem;
 }
 
-.login-you-company-input:focus {
-  border-color: #38c948;
-  box-shadow: 0 0 0 2px #38c948;
+.login-input::placeholder {
+  color: var(--text-muted);
 }
 
-.login-enter-password-input {
-  height: 2.75rem;
-  padding-left: 2.5rem;
-  padding-right: 2.5rem;
-  border: 1px solid color-mix(in srgb, var(--success-400) 25%, transparent);
-  background-color: rgb(0 0 0 / 0.3);
+.login-input:focus {
+  border-color: var(--primary);
+  background-color: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
 }
 
-.login-enter-password-input::placeholder {
-  color: color-mix(in srgb, var(--success-200) 40%, transparent);
+.login-show-password {
+  top: 0.875rem;
+  right: 0.875rem;
+  color: var(--text-muted);
 }
 
-.login-enter-password-input:focus {
-  border-color: #38c948;
-  box-shadow: 0 0 0 2px #38c948;
+.login-link {
+  color: var(--primary-dark);
 }
 
-.login-toggle-password-visibility-button {
-  top: 0.75rem;
-  right: 0.75rem;
-  color: color-mix(in srgb, var(--success-200) 70%, transparent);
+.login-error {
+  border: 1px solid var(--danger-200);
+  background-color: var(--danger-50);
+  color: var(--danger-700);
 }
 
-.login-remember-me-input {
-  border-color: color-mix(in srgb, var(--success-400) 40%, transparent);
-  background-color: rgb(0 0 0 / 0.3);
-  color: #38c948;
-}
-
-.login-forgot-password-button {
-  color: var(--success-300);
-}
-
-.login-forgot-password-button:hover {
-  color: var(--success-200);
-}
-
-.login-error-panel {
-  border: 1px solid color-mix(in srgb, var(--danger-400) 40%, transparent);
-  background-color: color-mix(in srgb, var(--danger) 20%, transparent);
-  color: var(--danger-100);
-}
-
-.login-sign-button {
+.login-submit {
   justify-content: center;
   gap: 0.5rem;
   height: 2.75rem;
   border-radius: 0.75rem;
-  background-image: linear-gradient(to right, #32c242, #4ade55 );
-  box-shadow: 0 10px 15px -3px color-mix(in srgb, var(--success-950) 50%, transparent), 0 4px 6px -4px color-mix(in srgb, var(--success-950) 50%, transparent);
-  color: #052410;
-  transition-property: all;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
+  background-color: var(--primary-dark);
+  color: var(--white);
+  transition: var(--transition-colors);
 }
 
-.login-sign-button:hover {
-  background-image: linear-gradient(to right, #29ad37, #3bd146 );
+.login-submit:hover {
+  background-color: var(--primary-800);
 }
 
-.login-quick-demo-login-stack {
-  border-top: 1px solid color-mix(in srgb, var(--white) 10%, transparent);
+.login-demo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
-.login-quick-demo-login-bar {
-  color: color-mix(in srgb, var(--success-200) 70%, transparent);
+.login-demo-button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-body);
+  text-align: left;
 }
 
-.login-switch-role-button {
-  padding: 0.25rem 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--white) 15%, transparent);
-  background-color: color-mix(in srgb, var(--white) 10%, transparent);
-  color: var(--success-50);
+.login-demo-button:hover {
+  border-color: var(--primary);
+  background-color: var(--primary-50);
+  color: var(--primary-dark);
 }
 
-.login-switch-role-button:hover {
-  background-color: #38c948;
-  color: #052410;
+.login-demo-button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 /* ==========================================================================
@@ -8403,15 +9029,6 @@ html.dark .companies-mod-label {
   width: 100%;
 }
 
-.raise-ticket-navigate-button-2 {
-  margin-bottom: 0.5rem;
-  cursor: pointer;
-}
-
-.raise-ticket-navigate-button-2:hover {
-  color: var(--text-strong);
-}
-
 /* ==========================================================================
    pages/ticketmanagement/TicketProfilePage.jsx
    ========================================================================== */
@@ -8684,42 +9301,6 @@ html.dark .companies-mod-label {
    pages/dashboard/TeamDashboardPage.jsx
    ========================================================================== */
 
-.manager-dashboard-new-tickets-tone {
-  color: var(--info-700);
-}
-
-.manager-dashboard-do-tone {
-  color: var(--sky-700);
-}
-
-.manager-dashboard-hold-tone {
-  color: var(--orange-700);
-}
-
-.manager-dashboard-approval-pending-tone {
-  color: var(--purple-700);
-}
-
-.manager-dashboard-developer-tone {
-  color: var(--indigo-700);
-}
-
-.manager-dashboard-completed-tone {
-  color: var(--success-800);
-}
-
-.manager-dashboard-label-card {
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-}
-
-.manager-dashboard-value-text {
-  margin-top: 0.25rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 2rem;
-}
-
 .manager-dashboard-block {
   height: 240px;
 }
@@ -8786,16 +9367,6 @@ html.dark .companies-mod-label {
 /* ==========================================================================
    pages/dashboard/SupportDeskDashboardPage.jsx
    ========================================================================== */
-
-.platform-support-dashboard-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-width: 1px;
-  border-radius: 0.75rem;
-}
 
 .platform-support-dashboard-navigate-button:hover {
   color: var(--primary-800);
@@ -9667,26 +10238,6 @@ html.dark .companies-mod-label {
   overflow-wrap: anywhere;
 }
 
-.leads-filters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.625rem;
-}
-
-.leads-filters-search {
-  grid-column: 1 / -1;
-}
-
-.leads-filter-active {
-  --ant-color-border: var(--primary);
-}
-
-.leads-filters-summary {
-  margin-top: 0.75rem;
-  padding-top: 0.625rem;
-  border-top: 1px solid var(--border-light);
-}
-
 .leads-requirements {
   display: flex;
   flex: 1;
@@ -9746,27 +10297,6 @@ html.dark .companies-mod-label {
   text-align: center;
 }
 
-.business-welcome-confetti {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.business-welcome-piece {
-  position: absolute;
-  top: 4.5rem;
-  left: 50%;
-  width: 0.5rem;
-  height: 0.75rem;
-  border-radius: 0.125rem;
-}
-
-.business-welcome-piece-round {
-  height: 0.5rem;
-  border-radius: 9999px;
-}
-
 .business-welcome-title {
   margin-top: 1.5rem;
   font-size: 1.5rem;
@@ -9822,17 +10352,6 @@ html.dark .companies-mod-label {
    pages/reports/PlatformAnalyticsPage.jsx
    ========================================================================== */
 
-.platform-analytics-label {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-width: 1px;
-  border-radius: 0.75rem;
-}
-
 .platform-analytics-block {
   height: 220px;
 }
@@ -9849,109 +10368,112 @@ html.dark .companies-mod-label {
    pages/finance/PlatformFinancePage.jsx
    ========================================================================== */
 
-.platform-finance-label {
-  border: 1px solid var(--success-100);
-}
-
-.platform-finance-label-2 {
-  border: 1px solid var(--sky-100);
-  background-color: var(--sky-50);
-}
-
-.platform-finance-label-3 {
-  border: 1px solid var(--warning-100);
-}
-
-.platform-finance-active-tab-button {
-  padding-bottom: 0.75rem;
-  border-bottom-width: 2px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.25rem;
-  cursor: pointer;
-  transition: var(--transition-colors);
-}
-
 .platform-finance-button {
   border: 1px solid var(--danger-200);
 }
 
 /* ==========================================================================
-   pages/settings/IntegrationsPage.jsx
+   components/tabs/IntegrationGrid.jsx, components/elements/IntegrationCard.jsx
    ========================================================================== */
 
-.platform-integrations-active-plan-panel {
-  border-radius: 0.75rem;
-  border: 1px solid var(--primary-200);
-  background-color: color-mix(in srgb, var(--primary-50) 70%, transparent);
-  color: var(--primary-900);
+.integration-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
-.platform-integrations-category-tab-button {
-  padding: 0.375rem 0.875rem;
-  border-width: 1px;
+.integration-filter {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
-.platform-integrations-stack > :not([hidden]) ~ :not([hidden]) {
-  margin-top: 1.75rem;
-  margin-bottom: 0;
+.integration-search.ant-input-affix-wrapper {
+  width: 100%;
+  max-width: 18rem;
 }
 
-.platform-integrations-purpose-card {
-  height: 100%;
+/* Cards in a row share one height, and their bottom bars line up */
+.integration-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.integration-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
   border-radius: 1rem;
-  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
-  transition: var(--transition-colors);
+  background-color: var(--surface);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.platform-integrations-icon-box {
-  border: 1px solid color-mix(in srgb, var(--primary-200) 70%, transparent);
+.integration-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.18);
 }
 
-.platform-integrations-upgrade-label {
-  gap: 0.25rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--border);
-  background-color: var(--surface-subtle);
+.integration-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem 1.25rem 0;
 }
 
-.platform-integrations-active-label {
-  gap: 0.25rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--success-200);
-  background-color: var(--success-50);
+.integration-card-title {
+  flex: 1;
 }
 
-.platform-integrations-setup-required-label {
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--warning-200);
-  background-color: var(--warning-50);
+.integration-card-text {
+  padding: 0.875rem 1.25rem 0;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  color: var(--text-body);
 }
 
-.platform-integrations-connected-label {
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--border);
-  background-color: var(--surface-muted);
-}
-
-.platform-integrations-tg-label {
-  border-radius: 0.375rem;
-}
-
-.platform-integrations-configure-bar {
+.integration-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
   margin-top: auto;
+  padding: 0.875rem 1.25rem 1.25rem;
 }
 
-.platform-integrations-draft-config-button {
-  padding: 0.375rem 0.875rem;
+.integration-card-tag.ant-tag {
+  margin: 0;
+  border-color: var(--border);
+  background-color: var(--surface-muted);
+  color: var(--text-muted);
 }
 
-.platform-integrations-draft-config-input {
-  padding-right: 2.25rem;
+.integration-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--primary) 4%, transparent);
 }
 
-.platform-integrations-toggle-secret-visibility-button {
-  right: 0.625rem;
+.integration-card-locked .detail-tile-icon {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+.integration-switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
 }
 
 /* ==========================================================================
@@ -9972,109 +10494,237 @@ html.dark .companies-mod-label {
 }
 
 /* ==========================================================================
-   pages/subscriptionmanagement/SubscriptionApprovalsPage.jsx
+   components/modals/subscriptionmanagement/ViewPaymentModal.jsx
    ========================================================================== */
-
-.subscription-approvals-image {
-  max-height: 11rem;
-}
 
 .subscription-approvals-image-2 {
   max-height: 16rem;
-}
-
-.subscription-approvals-image-attached-panel {
-  border-style: dashed;
 }
 
 /* ==========================================================================
    pages/subscriptionmanagement/SubscriptionPlansPage.jsx
    ========================================================================== */
 
-.subscription-plans-card {
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+/* Three plans in a row. The next ones start a new row */
+.plan-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
 }
 
-.subscription-plans-card:hover {
-  border-color: var(--primary-200);
+.plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--plan);
+  border-radius: 1rem;
+  background-color: var(--surface);
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.08);
+  transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
 }
 
-.subscription-plans-owner-count-label {
-  padding: 0.25rem 0.625rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--success-200) 70%, transparent);
+.plan-card:hover {
+  border-color: var(--plan);
+  box-shadow: 0 16px 32px -12px color-mix(in srgb, var(--plan) 40%, transparent);
 }
 
-.subscription-plans-mo-bar {
-  align-items: baseline;
+@media (prefers-reduced-motion: no-preference) {
+  .plan-card:hover {
+    transform: translateY(-4px);
+  }
 }
 
-.subscription-plans-save-tag {
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--primary-300) 70%, transparent);
-  background-color: color-mix(in srgb, var(--primary-50) 80%, var(--surface));
-  color: var(--primary-dark);
+.plan-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--plan) 20%, transparent), color-mix(in srgb, var(--plan) 4%, transparent));
+}
+
+/* One line, so the prices of all cards line up. The full text is in the tooltip and the dialog */
+.plan-tagline {
+  overflow: hidden;
+  min-height: 1.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.subscription-plans-max-agents-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
-  gap: 0.75rem;
-  align-items: stretch;
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+.plan-price {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 2rem;
+  letter-spacing: -0.02em;
+  color: var(--text-strong);
 }
 
-.subscription-plans-limits-col {
+/* Bright yellow, so it stands out on every plan colour */
+.plan-save-tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background-color: var(--warning-300);
+  box-shadow: 0 2px 6px 0 color-mix(in srgb, var(--warning) 45%, transparent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1rem;
+  color: var(--warning-950);
+  white-space: nowrap;
+}
+
+.plan-card-body {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
 }
 
-.subscription-plans-limits-divider {
-  width: 1px;
-  background-color: var(--border);
+/* Three small numbers, then two wide ones */
+.plan-limits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
 }
 
-.subscription-plans-features-toggle {
+.plan-limits > div {
+  display: flex;
+  flex-direction: column-reverse;
+  grid-column: span 2;
+  padding: 0.375rem 0.25rem;
+  border-radius: 0.5rem;
+  background-color: var(--surface-muted);
+  text-align: center;
+}
+
+.plan-limits > div:nth-child(n + 4) {
+  grid-column: span 3;
+}
+
+.plan-limits dt {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--text-muted);
+}
+
+.plan-limits dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+  color: var(--text-strong);
+}
+
+/* Not positioned, so its ::after below spans the whole card */
+.ant-btn.plan-card-open {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
+  margin-top: auto;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background-color: color-mix(in srgb, var(--plan) 10%, transparent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--plan) 65%, var(--text-strong));
+}
+
+.ant-btn.plan-card-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.ant-btn.plan-card-open:focus-visible {
+  outline: none;
+}
+
+.ant-btn.plan-card-open:focus-visible::after {
+  outline: 3px solid var(--plan);
+  outline-offset: -3px;
+}
+
+/* Above the card-wide button, so these stay clickable */
+.plan-card-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border-light);
+  background-color: var(--surface);
+}
+
+/* PlanFeaturesModal */
+
+.plan-features-modal {
+  --modal-head: var(--plan);
+}
+
+.plan-features-price {
+  padding: 0.875rem 1.25rem;
+  border-radius: 0.75rem;
+  background-image: linear-gradient(100deg, color-mix(in srgb, var(--plan) 20%, transparent), color-mix(in srgb, var(--plan) 4%, transparent));
+}
+
+.plan-feature-group {
+  display: grid;
+  gap: 0.5rem 1.25rem;
+  padding: 0.875rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.plan-feature-group:last-child {
+  border-bottom: 0;
+}
+
+.plan-feature-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--text-strong);
+}
+
+.plan-feature-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.5rem;
+}
+
+.plan-feature {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--primary-300) 65%, transparent);
-  background-color: color-mix(in srgb, var(--primary-50) 65%, var(--surface));
-  color: var(--primary-dark);
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid color-mix(in srgb, var(--plan) 35%, transparent);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--plan) 12%, transparent);
   font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: var(--transition-colors);
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: color-mix(in srgb, var(--plan) 65%, var(--text-strong));
 }
 
-.subscription-plans-features-toggle:hover {
-  background-color: color-mix(in srgb, var(--primary-100) 70%, var(--surface));
-  border-color: var(--primary-300);
-}
-
-.subscription-plans-features-drawer {
-  padding: 0.75rem;
-  border-radius: 0.625rem;
-  border: 1px solid var(--border);
-  background-color: var(--surface-muted);
-  max-height: 14rem;
-  overflow-y: auto;
-}
-
-.subscription-plans-stack {
-  max-height: 9rem;
-  padding-right: 0.25rem;
-}
-
-.subscription-plans-mod-label-not-state {
-  text-decoration-line: line-through;
+.plan-feature-off {
+  border: 1px dashed var(--border);
+  background-color: transparent;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 .subscription-plans-delete-target-button {
@@ -10087,6 +10737,43 @@ html.dark .companies-mod-label {
 
 .subscription-plans-delete-target-button:hover {
   background-color: var(--danger-100);
+}
+
+.annual-price-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background-color: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
+}
+
+.annual-price-panel > :first-child {
+  flex: 0 1 16rem;
+}
+
+.annual-price-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin-left: auto;
+  text-align: right;
+}
+
+.annual-price-value {
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.75rem;
+  color: var(--primary);
+}
+
+.annual-price-saving {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--primary);
 }
 
 .subscription-plans-title-panel {
@@ -10128,10 +10815,6 @@ html.dark .companies-mod-label {
   background-color: var(--surface);
 }
 
-.subscription-plans-summary-value {
-  overflow-wrap: anywhere;
-}
-
 /* Cancel sits on the left, away from the step buttons */
 .subscription-plans-cancel {
   margin-right: auto;
@@ -10141,38 +10824,19 @@ html.dark .companies-mod-label {
    pages/subscriptionmanagement/SubscriptionsPage.jsx
    ========================================================================== */
 
-.subscriptions-trial-label {
-  gap: 0.25rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--sky-200);
-}
-
-.subscriptions-suspended-label {
-  gap: 0.25rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--danger-200);
-  color: var(--danger-700);
-}
-
-.subscriptions-active-label {
-  gap: 0.25rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--success-200);
-  background-color: var(--success-50);
-}
-
-.subscriptions-mo-label {
-  padding: 0.25rem 0.625rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--success-200) 70%, transparent);
-  background-color: var(--lime-50);
-}
-
 .subscriptions-scheduled-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.125rem;
   padding: 0.125rem 0.625rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--warning-200) 70%, transparent);
+  border: 1px solid var(--warning-200);
+  border-radius: 9999px;
   background-color: var(--warning-50);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: var(--warning-700);
+  white-space: nowrap;
 }
 
 .subscriptions-label-field-label {
@@ -10219,23 +10883,6 @@ html.dark .companies-mod-label {
   background-color: var(--success-50);
 }
 
-.superadmin-dashboard-pending-subscription-approvals-bg {
-  border-color: var(--purple-100);
-  background-color: var(--purple-50);
-  color: var(--purple-600);
-}
-
-.superadmin-dashboard-label {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-width: 1px;
-  border-radius: 0.75rem;
-}
-
 .superadmin-dashboard-block {
   height: 250px;
 }
@@ -10280,66 +10927,6 @@ html.dark .companies-mod-label {
 }
 
 /* ==========================================================================
-   pages/companymanagement/SubscribersPage.jsx and its SubscriberDrawer
-   ========================================================================== */
-
-.subscriber-usage-column {
-  min-width: 220px;
-}
-
-.subscriber-workspace {
-  display: flex;
-  gap: 1.25rem;
-  margin: 0;
-}
-
-.subscriber-workspace dd {
-  margin: 0.125rem 0 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.subscriber-period {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background-image: linear-gradient(100deg, color-mix(in srgb, var(--secondary) 16%, transparent), transparent 60%);
-}
-
-.subscriber-period-text {
-  font-size: 1.125rem;
-  font-weight: 700;
-  line-height: 1.5rem;
-}
-
-.subscriber-period-ok {
-  color: var(--text-muted);
-}
-
-.subscriber-period-text.subscriber-period-ok {
-  color: var(--text-strong);
-}
-
-.subscriber-period-soon {
-  color: var(--warning-600);
-}
-
-.subscriber-period-over {
-  color: var(--danger-600);
-}
-
-.subscriber-drawer-industry {
-  display: block;
-  font-size: 0.8125rem;
-  font-weight: 400;
-  line-height: 1.25rem;
-  color: var(--text-muted);
-}
-
-/* ==========================================================================
    4. Class combinations (which value wins when two classes meet)
    ========================================================================== */
 
@@ -10347,44 +10934,11 @@ html.dark .companies-mod-label {
   gap: 0.375rem;
 }
 
-.stat-card-tone-icon-amber:where(.tone-primary) {
-  background-color: var(--primary-100);
-  color: var(--primary-dark);
-}
-
-.stat-card-tone-icon-ink:where(.tone-primary) {
-  color: var(--primary-dark);
-}
-
-.manager-dashboard-new-tickets-tone:where(.text-strong) {
-  color: var(--text-strong);
-}
-
-.manager-dashboard-do-tone:where(.text-strong) {
-  color: var(--text-strong);
-}
-
 .text-warning-dark:where(.text-strong) {
   color: var(--text-strong);
 }
 
-.manager-dashboard-hold-tone:where(.text-strong) {
-  color: var(--text-strong);
-}
-
-.manager-dashboard-approval-pending-tone:where(.text-strong) {
-  color: var(--text-strong);
-}
-
-.manager-dashboard-developer-tone:where(.text-strong) {
-  color: var(--text-strong);
-}
-
 .text-success-dark:where(.text-strong) {
-  color: var(--text-strong);
-}
-
-.manager-dashboard-completed-tone:where(.text-strong) {
   color: var(--text-strong);
 }
 
@@ -10514,30 +11068,6 @@ html.dark .companies-mod-label {
   color: var(--success-700);
 }
 
-.manager-dashboard-new-tickets-tone:where(.text-success-dark) {
-  color: var(--success-700);
-}
-
-.manager-dashboard-new-tickets-tone:where(.text-danger-dark) {
-  color: var(--danger-700);
-}
-
-.manager-dashboard-hold-tone:where(.text-danger-dark) {
-  color: var(--danger-700);
-}
-
-.manager-dashboard-approval-pending-tone:where(.text-danger-dark) {
-  color: var(--danger-700);
-}
-
-.manager-dashboard-developer-tone:where(.text-danger-dark) {
-  color: var(--danger-700);
-}
-
-.manager-dashboard-completed-tone:where(.text-danger-dark) {
-  color: var(--danger-700);
-}
-
 .toast-container-success-icon-color:where(.text-danger) {
   color: var(--danger-600);
 }
@@ -10550,12 +11080,6 @@ html.dark .companies-mod-label {
   border-color: var(--success-100);
   background-color: var(--success-50);
   color: var(--success-600);
-}
-
-.superadmin-dashboard-pending-subscription-approvals-bg:where(.tone-sky) {
-  border-color: var(--sky-100);
-  background-color: var(--sky-50);
-  color: var(--sky-600);
 }
 
 .avatar-size-lg:where(.avatar-size-xs) {
@@ -10820,41 +11344,6 @@ html.dark .companies-mod-label {
   font-size: 0.875rem;
 }
 
-.stat-card-tone-icon-amber:where(.stat-card-tone-icon-emerald) {
-  background-color: var(--success-100);
-  color: var(--success-700);
-}
-
-.stat-card-tone-icon-ink:where(.stat-card-tone-icon-emerald) {
-  color: var(--success-700);
-}
-
-.stat-card-tone-icon-lime:where(.stat-card-tone-icon-emerald) {
-  background-color: var(--success-100);
-}
-
-.stat-card-tone-icon-ink:where(.stat-card-tone-icon-rose) {
-  color: var(--danger-700);
-}
-
-.stat-card-tone-icon-lime:where(.stat-card-tone-icon-rose) {
-  background-color: var(--danger-100);
-  color: var(--danger-700);
-}
-
-.stat-card-tone-icon-ink:where(.stat-card-tone-icon-sky) {
-  color: var(--sky-700);
-}
-
-.stat-card-tone-icon-lime:where(.stat-card-tone-icon-sky) {
-  background-color: var(--sky-100);
-  color: var(--sky-700);
-}
-
-.stat-card-tone-icon-lime:where(.stat-card-tone-icon-ink) {
-  background-color: color-mix(in srgb, var(--white) 10%, transparent);
-}
-
 .tooltip-pos-left:where(.tooltip-pos-bottom) {
   top: 100%;
 }
@@ -10890,30 +11379,6 @@ html.dark .companies-mod-label {
 
 .ticket-kanban-board-closed-dot:where(.ticket-kanban-board-assigned-dot) {
   background-color: var(--gray-900);
-}
-
-.admin-tickets-pending-tone:where(.admin-tickets-tone) {
-  border-color: var(--border);
-  background-color: var(--surface-muted);
-  color: var(--text-body);
-}
-
-.admin-tickets-progress-tone:where(.admin-tickets-tone) {
-  border-color: var(--border);
-  background-color: var(--surface-muted);
-  color: var(--text-body);
-}
-
-.admin-tickets-completed-tone:where(.admin-tickets-tone) {
-  border-color: var(--border);
-  background-color: var(--surface-muted);
-  color: var(--text-body);
-}
-
-.admin-tickets-completed-tone:where(.admin-tickets-progress-tone) {
-  border-color: var(--sky-200);
-  background-color: var(--sky-50);
-  color: var(--sky-700);
 }
 
 .customer-follow-ups-active-ticket-id-card-breached:where(.customer-follow-ups-active-ticket-id-card) {
@@ -11042,42 +11507,6 @@ html.dark .companies-mod-label {
   background-color: color-mix(in srgb, var(--surface-subtle) 80%, transparent);
 }
 
-.manager-dashboard-hold-tone:where(.manager-dashboard-do-tone) {
-  color: var(--sky-700);
-}
-
-.manager-dashboard-approval-pending-tone:where(.manager-dashboard-do-tone) {
-  color: var(--sky-700);
-}
-
-.manager-dashboard-developer-tone:where(.manager-dashboard-do-tone) {
-  color: var(--sky-700);
-}
-
-.manager-dashboard-completed-tone:where(.manager-dashboard-do-tone) {
-  color: var(--sky-700);
-}
-
-.manager-dashboard-developer-tone:where(.manager-dashboard-hold-tone) {
-  color: var(--orange-700);
-}
-
-.manager-dashboard-completed-tone:where(.manager-dashboard-hold-tone) {
-  color: var(--orange-700);
-}
-
-.manager-dashboard-developer-tone:where(.manager-dashboard-approval-pending-tone) {
-  color: var(--purple-700);
-}
-
-.manager-dashboard-completed-tone:where(.manager-dashboard-approval-pending-tone) {
-  color: var(--purple-700);
-}
-
-.manager-dashboard-completed-tone:where(.manager-dashboard-developer-tone) {
-  color: var(--indigo-700);
-}
-
 .public-support-portal-avatar-bg-3:where(.public-support-portal-avatar-bg) {
   background-color: var(--success-700);
 }
@@ -11103,13 +11532,37 @@ html.dark .companies-mod-label {
 }
 
 .askeva-sidebar-bg {
-  background: var(--sidebar-gradient);
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+}
+
+.sidebar-divider {
+  border-top: 1px solid color-mix(in srgb, var(--sidebar-text) 15%, transparent);
+}
+
+.sidebar-count {
+  background-color: color-mix(in srgb, var(--sidebar-text) 18%, transparent);
+  color: var(--sidebar-text);
+}
+
+/* Group heading whose page is open: brighter text only, so the selected page stands out */
+.sidebar-group-current {
+  color: var(--sidebar-text);
+}
+
+.sidebar-hover:hover {
+  background-color: color-mix(in srgb, var(--sidebar-text) 10%, transparent);
+  color: var(--sidebar-text);
+}
+
+.askeva-sidebar-bg a:focus-visible,
+.askeva-sidebar-bg button:focus-visible {
+  outline: 2px solid var(--sidebar-text);
+  outline-offset: 2px;
 }
 
 .askeva-sidebar-active {
   background: var(--sidebar-active-bg);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  color: #ffffff;
 }
 
 .askeva-table-head {
@@ -11144,7 +11597,7 @@ html.dark .companies-mod-label {
 
 .askeva-sidebar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+  scrollbar-color: color-mix(in srgb, var(--sidebar-text) 28%, transparent) transparent;
 }
 
 .askeva-sidebar-scroll::-webkit-scrollbar {
@@ -11156,7 +11609,7 @@ html.dark .companies-mod-label {
 }
 
 .askeva-sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.28);
+  background: color-mix(in srgb, var(--sidebar-text) 28%, transparent);
   border-radius: 9999px;
 }
 
@@ -11165,6 +11618,10 @@ html.dark .companies-mod-label {
    ========================================================================== */
 
 @media (min-width: 640px) {
+  .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .detail-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -11314,11 +11771,6 @@ html.dark .companies-mod-label {
     padding-right: 1.5rem;
   }
 
-  .app-layout-first-name-title {
-    font-size: 1.125rem;
-    line-height: 1.75rem;
-  }
-
   .app-layout-view-tour-row {
     gap: 0.625rem;
   }
@@ -11346,11 +11798,6 @@ html.dark .companies-mod-label {
     padding-right: 1.5rem;
   }
 
-  .customer-layout-first-name-title {
-    font-size: 1.125rem;
-    line-height: 1.75rem;
-  }
-
   .customer-layout-row-2 {
     gap: 0.625rem;
   }
@@ -11361,30 +11808,6 @@ html.dark .companies-mod-label {
 
   .customer-layout-main {
     padding: 1.5rem;
-  }
-
-  /* components/modals/finance/TaxInvoiceModal.jsx */
-
-  .tax-invoice-modal-ask-eva-ticketing-column {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-
-  .tax-invoice-modal-tax-invoice-stack {
-    text-align: right;
-  }
-
-  .tax-invoice-modal-billed-column {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-
-  .tax-invoice-modal-status-stack {
-    text-align: right;
-  }
-
-  .tax-invoice-modal-subtotal-stack {
-    width: 16rem;
   }
 
   /* components/elements/NotificationBell.jsx */
@@ -11462,14 +11885,6 @@ html.dark .companies-mod-label {
 
   /* pages/subscriptionmanagement/SubscriptionPage.jsx */
 
-  .subscription-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .subscription-request-add-form {
-    flex-direction: row;
-  }
-
   /* pages/ticketmanagement/TicketCalendarPage.jsx */
 
   .ticket-calendar-block {
@@ -11488,15 +11903,7 @@ html.dark .companies-mod-label {
 
   /* pages/dashboard/MyWorkDashboardPage.jsx */
 
-  .agent-dashboard-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   /* pages/ticketmanagement/AssignedTicketsPage.jsx */
-
-  .agent-tickets-today-assigned-tickets-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 
   .agent-tickets-grid-4 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -11510,9 +11917,8 @@ html.dark .companies-mod-label {
 
   /* pages/authentication/LoginPage.jsx */
 
-  .login-ask-eva-ticketing-row {
-    padding-left: 2rem;
-    padding-right: 2rem;
+  .login-side {
+    padding: 2rem;
   }
 
   /* pages/notifications/NotificationsPage.jsx */
@@ -11591,10 +11997,6 @@ html.dark .companies-mod-label {
   }
 
   /* pages/dashboard/TeamDashboardPage.jsx */
-
-  .manager-dashboard-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 
   /* pages/support/PublicSupportPortalPage.jsx */
 
@@ -11690,33 +12092,12 @@ html.dark .companies-mod-label {
 
   /* pages/reports/PlatformAnalyticsPage.jsx */
 
-  .platform-analytics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* pages/settings/IntegrationsPage.jsx */
-
-  .platform-integrations-enabled-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* pages/subscriptionmanagement/SubscriptionApprovalsPage.jsx */
-
-  .subscription-approvals-block {
-    width: 18rem;
-  }
-
-  .subscription-approvals-transaction-ref-panel {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .subscription-approvals-transaction-utr-ref-block {
-    grid-column: span 2 / span 2;
-  }
-
   /* pages/subscriptionmanagement/SubscriptionPlansPage.jsx */
 
-  .subscription-plans-summary-grid,
+  .plan-feature-group {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+
   .subscription-plans-option-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -11755,12 +12136,6 @@ html.dark .companies-mod-label {
 }
 
 @media (min-width: 768px) {
-  /* pages/leadmanagement/LeadsPage.jsx */
-
-  .leads-filters {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
   /* Shared classes (used across many pages) */
 
   .two-column-grid {
@@ -11847,10 +12222,6 @@ html.dark .companies-mod-label {
 
   /* pages/subscriptionmanagement/SubscriptionPage.jsx */
 
-  .subscription-grid-2 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   /* pages/ticketmanagement/AssignedTicketsPage.jsx */
 
   .agent-tickets-grid {
@@ -11888,10 +12259,6 @@ html.dark .companies-mod-label {
 
   /* pages/reports/ReportsPage.jsx */
 
-  .reports-l1-team-assigned-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   /* pages/ticketmanagement/TicketQueuePage.jsx */
 
   .ticket-queue-column {
@@ -11917,14 +12284,17 @@ html.dark .companies-mod-label {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* pages/settings/IntegrationsPage.jsx */
-
-  .platform-integrations-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (min-width: 1024px) {
+  .plan-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .owner-usage-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .detail-facts {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -12001,10 +12371,6 @@ html.dark .companies-mod-label {
     display: flex;
   }
 
-  .app-layout-panel {
-    display: inline-flex;
-  }
-
   .app-layout-navigation-modules-pos {
     left: 18rem;
   }
@@ -12033,10 +12399,6 @@ html.dark .companies-mod-label {
 
   .customer-layout-toggle-sidebar-width-button {
     display: flex;
-  }
-
-  .customer-layout-panel {
-    display: inline-flex;
   }
 
   /* components/elements/TicketDrawer.jsx */
@@ -12101,19 +12463,7 @@ html.dark .companies-mod-label {
 
   /* pages/ticketmanagement/TicketsPage.jsx */
 
-  .admin-tickets-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   /* pages/subscriptionmanagement/SubscriptionPage.jsx */
-
-  .subscription-current-active-plan-card {
-    grid-column: span 5 / span 5;
-  }
-
-  .subscription-live-resource-entitlement-card {
-    grid-column: span 7 / span 7;
-  }
 
   /* pages/ticketmanagement/TemplatesPage.jsx */
 
@@ -12130,10 +12480,6 @@ html.dark .companies-mod-label {
   }
 
   /* pages/dashboard/MyWorkDashboardPage.jsx */
-
-  .agent-dashboard-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
 
   .agent-dashboard-priority-distribution-card {
     grid-column: span 4 / span 4;
@@ -12155,16 +12501,12 @@ html.dark .companies-mod-label {
 
   /* pages/authentication/LoginPage.jsx */
 
-  .login-welcome-back-column {
-    flex-direction: row;
+  .login-brand {
+    display: flex;
   }
 
-  .login-block {
-    display: block;
-  }
-
-  .login-ask-eva-ticketing-row {
-    width: 420px;
+  .login-card-logo {
+    display: none;
   }
 
   /* pages/notifications/NotificationsPage.jsx */
@@ -12216,10 +12558,6 @@ html.dark .companies-mod-label {
   }
 
   /* pages/dashboard/TeamDashboardPage.jsx */
-
-  .manager-dashboard-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 
   .manager-dashboard-l1-l2-agent-card {
     grid-column: span 8 / span 8;
@@ -12282,24 +12620,9 @@ html.dark .companies-mod-label {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* pages/subscriptionmanagement/SubscriptionPlansPage.jsx */
-
-  .subscription-plans-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (min-width: 1280px) {
-  /* pages/leadmanagement/LeadsPage.jsx */
-
-  .leads-filters {
-    grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr));
-  }
-
-  .leads-filters-search {
-    grid-column: auto;
-  }
-
   /* Shared classes (used across many pages) */
 
   .wide-grid-top {
@@ -12320,16 +12643,15 @@ html.dark .companies-mod-label {
 
   /* components/tabs/ProformaInvoiceStudio.jsx */
 
-  .proforma-invoice-studio-invoice-details-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+  .invoice-builder {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   }
 
-  .proforma-invoice-studio-invoice-details-stack {
-    grid-column: span 5 / span 5;
-  }
-
-  .proforma-invoice-studio-panel-2 {
-    grid-column: span 7 / span 7;
+  /* Stays in view while the longer form scrolls */
+  .invoice-preview {
+    position: sticky;
+    top: 5rem;
+    max-height: calc(100vh - 6rem);
   }
 
   /* pages/ticketmanagement/TicketsPage.jsx */
@@ -12383,10 +12705,6 @@ html.dark .companies-mod-label {
 
   /* pages/ticketmanagement/AssignedTicketsPage.jsx */
 
-  .agent-tickets-today-assigned-tickets-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   .agent-tickets-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -12411,15 +12729,7 @@ html.dark .companies-mod-label {
 
   /* pages/dashboard/TeamDashboardPage.jsx */
 
-  .manager-dashboard-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
   /* pages/reports/PlatformAnalyticsPage.jsx */
-
-  .platform-analytics-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 
   .platform-analytics-active-vs-trial-card {
     grid-column: span 5 / span 5;

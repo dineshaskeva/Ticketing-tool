@@ -1,6 +1,6 @@
 export const SUPPORT_SUBCATEGORIES = {
   'Software Issue': ['UI / Rendering Bug', 'API / Webhook Error', 'Performance / Slowdown', 'Other'],
-  'Channel Configuration': ['WhatsApp', 'Email / SMTP', 'Jira Integration', 'Webhook Routing'],
+  'Channel Configuration': ['WhatsApp', 'Email / SMTP', 'Webhook Routing'],
   'Billing & Subscription': ['Invoice / GST', 'Plan Upgrade', 'Payment Proof', 'Refund / Adjustment'],
   'Account Access': ['Login / SSO', 'Permissions / Roles', '2FA / Security'],
 }

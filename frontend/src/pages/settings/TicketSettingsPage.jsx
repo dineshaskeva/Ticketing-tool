@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
   AlarmClock,
-  ArrowLeft,
   Bell,
   Box,
   CalendarDays,
@@ -24,6 +23,7 @@ import {
   WebhookConfigPage,
 } from '@/components/tabs/TicketSettingsTabs'
 import {
+  BackButton,
   Badge,
   Button,
   Checkbox,
@@ -241,7 +241,6 @@ export default function TicketSettingsPage() {
     [cannedReplies, companyId]
   )
 
-  const activeMeta = activeKey ? SETTINGS_CATALOG[activeKey] : null
 
   return (
     <div className="stack-xl full-width">
@@ -251,12 +250,6 @@ export default function TicketSettingsPage() {
           <div className="stack-column-gap-4 between page-header-center">
             <div className="row gap-3 wrap">
               <h1 className="page-title-ink">Ticket Settings</h1>
-              <span className="is-hidden text-pale dot-separator-wide">|</span>
-              <div className="row text-small text-muted gap-1-5">
-                <span className="text-primary medium">Home</span>
-                <span>&gt;</span>
-                <span className="text-semibold text-primary-dark">Ticket Settings</span>
-              </div>
             </div>
             <SearchInput
               value={search}
@@ -289,30 +282,8 @@ export default function TicketSettingsPage() {
         <div className="stack-lg full-width">
           {/* Sub-page Header with Back Button */}
           <div className="row between gap-3 wrap">
-            <div className="stack-xs">
-              <div className="row gap-3 wrap">
-                <h1 className="page-title-ink">Ticket Settings</h1>
-                <span className="is-hidden text-pale dot-separator-wide">|</span>
-                <div className="row text-small text-muted gap-1-5">
-                  <Button
-                    variant="plain"
-                    onClick={() => setActiveKey(null)}
-                    className="text-primary medium hover-underline clickable"
-                  >
-                    Ticket Settings
-                  </Button>
-                  <span>&gt;</span>
-                  <span className="text-semibold text-primary-dark">{activeMeta?.title}</span>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                leftIcon={<ArrowLeft className="icon-sm" />}
-                onClick={() => setActiveKey(null)}
-              >
-                Back
-              </Button>
-            </div>
+            <h1 className="page-title-ink">Ticket Settings</h1>
+            <BackButton onClick={() => setActiveKey(null)}>Back to Ticket Settings</BackButton>
           </div>
 
       {/* Business Hours & Holidays Page */}

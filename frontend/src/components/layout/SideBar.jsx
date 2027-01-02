@@ -9,6 +9,9 @@ import { resetDemoData } from '@/redux/slices/platformSlice'
 import { cn } from '@/utils/helpers/cn'
 import { Button } from '@/components/elements'
 
+// The standard green (current and older saved value) uses the theme colours in global.css
+const STANDARD_SIDEBAR_COLORS = ['#14532D', '#15803D']
+
 export function SideBar({
   isMobile = false,
   collapsed,
@@ -45,11 +48,18 @@ export function SideBar({
     : isSuper
     ? 'Ticketing Cloud'
     : companyName
+  const sidebarBg = applyTenantBrand ? brandCfg.sidebarBgColor : null
+  // White is the untouched default in sidebar settings, so the branding text colour wins over it
+  const customText = sideCfg.textColor?.toUpperCase() === '#FFFFFF' ? null : sideCfg.textColor
+  const sidebarText = customText || brandCfg.sidebarTextColor || '#FFFFFF'
+  // Selected item swaps the two colours, so it stays readable with any brand
   const customSidebarStyle =
-    applyTenantBrand && brandCfg.sidebarBgColor
+    sidebarBg && !STANDARD_SIDEBAR_COLORS.includes(sidebarBg.toUpperCase())
       ? {
-          background: brandCfg.sidebarBgColor,
-          color: sideCfg.textColor || brandCfg.sidebarTextColor || '#FFFFFF',
+          '--sidebar-bg': sidebarBg,
+          '--sidebar-text': sidebarText,
+          '--sidebar-active-bg': sidebarText,
+          '--sidebar-active-text': sidebarBg,
         }
       : undefined
 
@@ -57,7 +67,7 @@ export function SideBar({
 
   return (
     <div
-      className="stack-column on-primary h-100 app-layout-column askeva-sidebar-bg"
+      className="stack-column h-100 app-layout-column askeva-sidebar-bg"
       style={customSidebarStyle}
     >
       {/* Brand Header */}
@@ -88,7 +98,7 @@ export function SideBar({
             variant="plain"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation"
-            className="p-1-5-rounded-2 hover-white hover-bg-white-10 app-layout-close-navigation-button"
+            className="p-1-5-rounded-2 sidebar-hover app-layout-close-navigation-button"
           >
             <X className="icon-lg" />
           </Button>
@@ -139,7 +149,8 @@ export function SideBar({
                   onClick={() => toggleGroup(item.id)}
                   className={cn(
                     'app-layout-toggle-group-button',
-                    hasActiveChild ? 'on-primary bg-white-10' : 'hover-white hover-bg-white-10 app-layout-toggle-group-button-not-active-child',
+                    'sidebar-hover',
+                    hasActiveChild ? 'sidebar-group-current' : 'app-layout-toggle-group-button-not-active-child',
                     !isMobile && 'app-layout-toggle-group-button-not-mobile'
                   )}
                 >
@@ -176,7 +187,7 @@ export function SideBar({
                         >
                           {isActive && (
                             <motion.span
-                              layoutId={shouldReduceMotion ? undefined : 'activeNav'}
+                              layoutId={isMobile || shouldReduceMotion ? undefined : 'activeNav'}
                               transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                               className="app-layout-label askeva-sidebar-active"
                             />
@@ -195,7 +206,7 @@ export function SideBar({
           }
 
           if (item.header) {
-            if (isIconOnly) return <div key={`hdr-${idx}`} className="mb-2 mt-2 border-top-white-15" />
+            if (isIconOnly) return <div key={`hdr-${idx}`} className="mb-2 mt-2 sidebar-divider" />
             return (
               <div
                 key={`hdr-${idx}`}
@@ -231,7 +242,7 @@ export function SideBar({
             >
               {isActive && (
                 <motion.span
-                  layoutId={shouldReduceMotion ? undefined : 'activeNav'}
+                  layoutId={isMobile || shouldReduceMotion ? undefined : 'activeNav'}
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                   className="app-layout-label askeva-sidebar-active"
                 />
@@ -239,7 +250,7 @@ export function SideBar({
               <Icon
                 className={cn(
                   'app-layout-child-icon-2',
-                  isActive ? 'on-primary' : 'app-layout-icon-inactive'
+                  !isActive && 'app-layout-icon-inactive'
                 )}
               />
               {!isIconOnly && (
@@ -251,7 +262,7 @@ export function SideBar({
                 <span
                   className={cn(
                     'app-layout-badge-label',
-                    isActive ? 'app-layout-badge-label-active' : 'on-primary count-on-primary',
+                    isActive ? 'app-layout-badge-label-active' : 'sidebar-count',
                     !isMobile && 'app-layout-badge-label-not-mobile'
                   )}
                 >
@@ -288,7 +299,7 @@ export function SideBar({
                 <Bot className="icon-md" />
               </div>
               <div className="can-shrink">
-                <div className="text-11px ellipsis text-semibold on-primary">
+                <div className="text-11px ellipsis text-semibold">
                   Hi {firstName}, I'm Eva
                 </div>
                 <div className="ellipsis text-10px app-layout-support-assistant-text">

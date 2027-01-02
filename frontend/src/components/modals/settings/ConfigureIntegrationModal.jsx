@@ -1,9 +1,13 @@
-import { Button, Form, Input, Modal, Select, Toggle } from '@/components/elements'
-import { cn } from '@/utils/helpers/cn'
+import { useState } from 'react'
+import { Segmented } from 'antd'
+import { useDispatch } from 'react-redux'
 import { Eye, EyeOff } from 'lucide-react'
+import { Button, Form, Input, Modal, Select, Toggle } from '@/components/elements'
+import { updateIntegrationConfig } from '@/redux/slices/platformSlice'
 import { getIntegrationFieldLabels } from '@/utils/entities/integrationUtils'
 
 const SECRET_KEYS = new Set([
+  'apiKey',
   'keySecret',
   'webhookSecret',
   'accessToken',
@@ -12,139 +16,106 @@ const SECRET_KEYS = new Set([
   'clientSecret',
 ])
 
+// Shown above the other fields with their own controls
+const SPECIAL_KEYS = ['mode', 'autoCapture', 'provider']
+
 const FIELD_LABELS = getIntegrationFieldLabels()
 
-export function ConfigureIntegrationModal({
-  configTarget,
-  setConfigTarget,
-  draftConfig,
-  setDraftConfig,
-  draftEnabled,
-  setDraftEnabled,
-  revealedKeys,
-  setRevealedKeys,
-  handleSaveConfig,
-}) {
+/** Fields that older saved integrations may not have yet. */
+const EXTRA_FIELDS = {
+  'int-razorpay': {
+    mode: 'Test',
+    autoCapture: true,
+    keyId: '',
+    keySecret: '',
+    webhookSecret: '',
+    merchantName: 'AskEva Ticketing Cloud',
+    webhookCallbackUrl: 'https://api.askeva.app/webhooks/razorpay',
+    backendApiUrl: 'https://api.askeva.app/billing/razorpay',
+  },
+  'int-whatsapp': {
+    provider: 'Meta Cloud API',
+    countryCode: '+91',
+    apiBaseUrl: 'https://graph.facebook.com/v21.0',
+    phoneNumberId: '',
+    businessAccountId: '',
+    defaultTemplate: 'subscription_update',
+    accessToken: '',
+    webhookVerifyToken: '',
+  },
+}
+
+function SecretInput({ label, ...props }) {
+  const [shown, setShown] = useState(false)
   return (
-    <Modal
-      open={Boolean(configTarget)}
-      onClose={() => setConfigTarget(null)}
-      title={`Configure ${configTarget?.name || ''}`}
-      description={configTarget?.purpose}
-      size="lg"
-    >
-      {configTarget && (
-        <Form onSubmit={handleSaveConfig} className="stack-md">
-          <div className="grid-1 gap-4 border-bottom-light pb-2 align-center platform-integrations-enabled-grid">
-            <div>
-              <div className="text-small text-semibold mb-1-5-body">
-                Enabled <span className="text-faint normal">(optional)</span>
-              </div>
-              <Toggle checked={draftEnabled} onChange={setDraftEnabled} />
-            </div>
+    <Input
+      {...props}
+      label={label}
+      type={shown ? 'text' : 'password'}
+      autoComplete="new-password"
+      rightSlot={
+        <Button variant="plain" className="text-faint hover-body clickable" onClick={() => setShown(!shown)} aria-label={`${shown ? 'Hide' : 'Show'} ${label}`}>
+          {shown ? <EyeOff className="icon-md" /> : <Eye className="icon-md" />}
+        </Button>
+      }
+    />
+  )
+}
 
-            {configTarget.id === 'int-razorpay' && (
-              <div>
-                <div className="text-small text-semibold mb-1-5-body">
-                  Mode <span className="text-faint normal">(optional)</span>
-                </div>
-                <div className="rounded-3-border overflow-hidden inline-flex">
-                  {['Test', 'Live'].map((m) => (
-                    <Button
-                      key={m}
-                      variant="plain"
-                      onClick={() => setDraftConfig((prev) => ({ ...prev, mode: m }))}
-                      className={cn(
-                        'text-small text-semibold clickable smooth platform-integrations-draft-config-button',
-                        draftConfig.mode === m
-                          ? 'border-secondary text-primary-dark bg-primary-50'
-                          : 'text-secondary bg-surface hover-bg-surface-muted'
-                      )}
-                    >
-                      {m}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
+function ConfigureForm({ item, onClose }) {
+  const dispatch = useDispatch()
+  const [enabled, setEnabled] = useState(item.configured ? Boolean(item.enabled) : true)
+  const [config, setConfig] = useState({ ...EXTRA_FIELDS[item.id], ...item.config })
+  const set = (key, value) => setConfig((prev) => ({ ...prev, [key]: value }))
 
-            {configTarget.id === 'int-whatsapp' && (
-              <Select
-                label="Provider (optional)"
-                value={draftConfig.provider || 'Meta Cloud API'}
-                onChange={(e) => setDraftConfig((prev) => ({ ...prev, provider: e.target.value }))}
-                options={[
-                  { value: 'Meta Cloud API', label: 'Meta Cloud API' },
-                  { value: 'Gupshup', label: 'Gupshup' },
-                  { value: 'WATI', label: 'WATI' },
-                ]}
-              />
-            )}
-          </div>
+  const handleSubmit = () => {
+    dispatch(updateIntegrationConfig(item.id, config, enabled))
+    onClose()
+  }
 
-          {configTarget.id === 'int-razorpay' && (
-            <div>
-              <div className="text-small text-semibold mb-1-5-body">
-                Auto-Capture <span className="text-faint normal">(optional)</span>
-              </div>
-              <Toggle
-                checked={Boolean(draftConfig.autoCapture)}
-                onChange={(val) => setDraftConfig((prev) => ({ ...prev, autoCapture: val }))}
-              />
-            </div>
-          )}
+  return (
+    <Form onSubmit={handleSubmit} className="stack-md">
+      <div className="integration-switches">
+        <Toggle checked={enabled} onChange={setEnabled} label="Turned on" />
+        {'autoCapture' in config && (
+          <Toggle checked={Boolean(config.autoCapture)} onChange={(value) => set('autoCapture', value)} label="Auto-capture payments" />
+        )}
+        {'mode' in config && (
+          <Segmented value={config.mode} onChange={(value) => set('mode', value)} options={['Test', 'Live']} aria-label="Mode" />
+        )}
+      </div>
 
-          <div className="grid-1 gap-4 form-grid-wide">
-            {Object.entries(draftConfig)
-              .filter(([key]) => !['mode', 'autoCapture', 'provider'].includes(key))
-              .map(([key, val]) => {
-                const isSecret = SECRET_KEYS.has(key)
-                const shown = Boolean(revealedKeys[key])
-                return (
-                  <div key={key}>
-                    <label className="text-small block text-semibold mb-1-5-body">
-                      {FIELD_LABELS[key] || key}{' '}
-                      <span className="text-faint normal">(optional)</span>
-                    </label>
-                    <div className="anchor">
-                      <Input
-                        bare
-                        type={isSecret && !shown ? 'password' : 'text'}
-                        value={val ?? ''}
-                        onChange={(e) =>
-                          setDraftConfig((prev) => ({ ...prev, [key]: e.target.value }))
-                        }
-                        placeholder={`Enter ${FIELD_LABELS[key] || key}...`}
-                        className="full-width platform-integrations-draft-config-input"
-                      />
-                      {isSecret && (
-                        <Button
-                          variant="plain"
-                          onClick={() =>
-                            setRevealedKeys((prev) => ({ ...prev, [key]: !prev[key] }))
-                          }
-                          className="hover-body text-faint clickable top-2-5 absolute platform-integrations-toggle-secret-visibility-button"
-                          aria-label="Toggle secret visibility"
-                        >
-                          {shown ? <EyeOff className="icon-md" /> : <Eye className="icon-md" />}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-          </div>
+      <div className="grid-1 gap-4 form-grid">
+        {item.id === 'int-whatsapp' && (
+          <Select
+            label="Provider"
+            value={config.provider}
+            onChange={(e) => set('provider', e.target.value)}
+            options={['Meta Cloud API', 'Gupshup', 'WATI']}
+          />
+        )}
+        {Object.keys(config)
+          .filter((key) => !SPECIAL_KEYS.includes(key) || (key === 'provider' && item.id !== 'int-whatsapp'))
+          .map((key) => {
+            const label = FIELD_LABELS[key] || key
+            const Control = SECRET_KEYS.has(key) ? SecretInput : Input
+            return <Control key={key} label={label} value={config[key] ?? ''} onChange={(e) => set(key, e.target.value)} placeholder={`Enter ${label}`} />
+          })}
+      </div>
 
-          <div className="justify-end flex-gap-2 pt-3-border-top-light">
-            <Button variant="secondary" type="button" onClick={() => setConfigTarget(null)}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit">
-              Save {configTarget.name}
-            </Button>
-          </div>
-        </Form>
-      )}
+      <div className="justify-end flex-gap-2">
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="submit">Save</Button>
+      </div>
+    </Form>
+  )
+}
+
+/** Connection settings of one integration. Open while `item` is set. */
+export function ConfigureIntegrationModal({ item, onClose }) {
+  return (
+    <Modal open={Boolean(item)} onClose={onClose} title={`Configure ${item?.name || ''}`} description={item?.purpose} size="lg">
+      {item && <ConfigureForm item={item} onClose={onClose} />}
     </Modal>
   )
 }

@@ -1,7 +1,21 @@
 import { useMemo, useState } from 'react'
-import { Clock, DollarSign, Download, Eye, FileText, Plus, Search, Settings, Trash2, TrendingUp } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import {
+  CheckCircle2,
+  Clock,
+  DollarSign,
+  Download,
+  Eye,
+  FileText,
+  Plus,
+  Send,
+  Settings,
+  Trash2,
+  TrendingUp,
+  Wallet,
+  XCircle,
+} from 'lucide-react'
 import { CompanySettingsModal } from '@/components/modals/finance/CompanySettingsModal'
-import { TaxInvoiceModal } from '@/components/modals/finance/TaxInvoiceModal'
 import {
   loadCompanyProformaSettings,
   loadSavedProformas,
@@ -9,12 +23,25 @@ import {
   saveCompanyProformaSettings,
   saveProformasList,
 } from '@/components/tabs/ProformaInvoiceStudio'
-import { Badge, Button, Input, Select, Table } from '@/components/elements'
+import { Button, RowActions, StatCard, Table, Tabs } from '@/components/elements'
+import { RecordPaymentModal } from '@/components/modals/subscriptionmanagement/RecordPaymentModal'
+import { RejectReasonModal } from '@/components/modals/subscriptionmanagement/RejectReasonModal'
+import { ViewInvoiceModal } from '@/components/modals/subscriptionmanagement/ViewInvoiceModal'
+import { ViewPaymentModal } from '@/components/modals/subscriptionmanagement/ViewPaymentModal'
+import { BILLING_COLUMNS, BillingTable, INVOICE_PAYMENT_COLUMN } from '@/components/tabs/BillingTable'
+import { usePlatformBilling } from '@/hooks/useCompanyBilling'
 import { useDispatch, useSelector } from 'react-redux'
+import {
+  approvePaymentVerification,
+  generateAndSendPlanInvoice,
+  rejectPaymentVerification,
+} from '@/redux/slices/platformSlice'
 import { addToast } from '@/redux/slices/toastsSlice'
-import { exportToCsv, formatINR } from '@/utils/helpers/formatters'
+import { getNextInvoiceNumber } from '@/utils/entities/billingUtils'
+import { exportToCsv, formatDate, formatINR } from '@/utils/helpers/formatters'
 
-const PAGE_SIZE = 6
+const TAB_KEYS = ['ready', 'invoices', 'payments', 'proformas']
+const ACTION_CELL = { headerClassName: 'text-right data-cell', className: 'text-right nowrap data-cell' }
 
 export default function PlatformFinancePage() {
   const dispatch = useDispatch()
@@ -22,11 +49,18 @@ export default function PlatformFinancePage() {
   const plans = useSelector((s) => s.platform.plans)
   const invoices = useSelector((s) => s.platform.invoices)
 
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [page, setPage] = useState(1)
+  const billing = usePlatformBilling()
+  const readyRequests = billing.requests.filter((req) => req.state === 'invoice_ready')
+  const paymentsToReview = billing.payments.filter((payment) => payment.needsReview).length
+
+  const [params, setParams] = useSearchParams()
+  const activeTab = TAB_KEYS.includes(params.get('tab')) ? params.get('tab') : 'invoices'
+  const setActiveTab = (tab) => setParams({ tab }, { replace: true })
   const [viewInvoice, setViewInvoice] = useState(null)
-  const [activeTab, setActiveTab] = useState('invoices') // 'invoices' | 'proformas'
+  const [invoiceRequest, setInvoiceRequest] = useState(null)
+  const [recordTarget, setRecordTarget] = useState(null)
+  const [viewedPayment, setViewedPayment] = useState(null)
+  const [rejectTarget, setRejectTarget] = useState(null)
   const [companySettingsOpen, setCompanySettingsOpen] = useState(false)
   const [companySettings, setCompanySettings] = useState(() => loadCompanyProformaSettings())
   const [proformas, setProformas] = useState(() => loadSavedProformas())
@@ -41,7 +75,7 @@ export default function PlatformFinancePage() {
     }, 0)
     const paidList = invoices.filter((i) => i.status === 'Paid')
     const collected = paidList.reduce((sum, i) => sum + (Number(i.amount) || 0), 0)
-    const pendingList = invoices.filter((i) => i.status === 'Pending')
+    const pendingList = billing.invoices.filter((i) => i.canPay || i.status === 'Under Verification')
     const pendingAmount = pendingList.reduce((sum, i) => sum + (Number(i.amount) || 0), 0)
     const proformaTotal = proformas.reduce((sum, p) => sum + (Number(p.total) || 0), 0)
     return {
@@ -52,49 +86,93 @@ export default function PlatformFinancePage() {
       pendingCount: pendingList.length,
       proformaPendingAmount: pendingAmount + proformaTotal,
     }
-  }, [tenants, plans, invoices, proformas])
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return invoices.filter((inv) => {
-      if (
-        inv.status === 'Trial' ||
-        inv.cycle === '14-Day Trial' ||
-        String(inv.id || '').startsWith('TRIAL-')
-      ) {
-        return false
-      }
-      if (statusFilter !== 'all' && inv.status !== statusFilter) return false
-      if (!q) return true
-      return (
-        inv.id.toLowerCase().includes(q) ||
-        inv.business.toLowerCase().includes(q) ||
-        inv.plan.toLowerCase().includes(q) ||
-        (inv.transactionRef || '').toLowerCase().includes(q)
-      )
-    })
-  }, [invoices, search, statusFilter])
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const safePage = Math.min(page, totalPages)
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+  }, [tenants, plans, invoices, billing, proformas])
 
   const handleExport = () => {
     exportToCsv(
       'askeva-platform-billing.csv',
-      filtered.map((i) => ({
-        InvoiceNumber: i.id,
+      billing.invoices.map((i) => ({
+        InvoiceNumber: i.number,
         Business: i.business,
         Plan: i.plan,
         Cycle: i.cycle,
         Amount: i.amount,
-        PaymentDate: i.date,
-        DueDate: i.dueDate || '—',
-        TransactionRef: i.transactionRef || '—',
+        IssuedDate: formatDate(i.date),
+        DueDate: formatDate(i.dueDate),
+        TransactionRef: i.payment?.reference || '—',
+        PaymentDate: formatDate(i.payment?.date),
         Status: i.status,
       }))
     )
-    dispatch(addToast({ title: 'Exported CSV', message: `${filtered.length} invoice(s) downloaded.`, type: 'success' }))
+    dispatch(addToast({ title: 'Exported CSV', message: `${billing.invoices.length} invoice(s) downloaded.`, type: 'success' }))
+  }
+
+  const verifyPayment = (payment) => {
+    const res = dispatch(approvePaymentVerification(payment.id))
+    if (res.ok) setViewedPayment(null)
+    else dispatch(addToast({ title: 'Payment not verified', message: res.error, type: 'error' }))
+  }
+  const rejectPayment = (payment) => {
+    setViewedPayment(null)
+    setRejectTarget(payment)
+  }
+
+  const sendInvoice = (doc) => {
+    const res = dispatch(generateAndSendPlanInvoice(invoiceRequest.id, {
+      invoiceNumber: doc.proformaNumber,
+      amount: Number(doc.taxable),
+      taxRate: Number(doc.taxPercent) || 0,
+      dueDate: doc.dueDate,
+      notes: doc.note || '',
+      document: {
+        date: doc.date,
+        heading: doc.heading,
+        customerName: doc.customerName,
+        attention: doc.attention,
+        billingAddress: doc.billingAddress,
+        items: doc.items,
+        discount: doc.discount,
+        taxName: doc.taxName,
+        taxPercent: doc.taxPercent,
+        companyOverride: doc.companyOverride,
+      },
+    }))
+    if (!res.ok) {
+      dispatch(addToast({ title: 'Invoice not sent', message: res.error, type: 'error' }))
+      return false
+    }
+    setInvoiceRequest(null)
+    setActiveTab('invoices')
+  }
+
+  const nextNumber = getNextInvoiceNumber([...invoices, ...proformas.map((saved) => ({ id: saved.proformaNumber }))])
+
+  if (invoiceRequest) {
+    const tenant = tenants.find((t) => t.id === invoiceRequest.tenantId)
+    return (
+      <ProformaBuilderPage
+        companySettings={companySettings}
+        tenants={tenants}
+        initialProforma={
+          proformas.find((saved) => saved.id === `pi-${invoiceRequest.id}`) || {
+            id: `pi-${invoiceRequest.id}`,
+            proformaNumber: nextNumber,
+            heading: invoiceRequest.type,
+            projectTenantId: invoiceRequest.tenantId,
+            customerName: invoiceRequest.business,
+            attention: invoiceRequest.owner,
+            customerEmail: tenant?.ownerEmail || '',
+            billingAddress: tenant?.location || '',
+            items: [{ description: `${invoiceRequest.plan} plan (${invoiceRequest.cycle})`, amount: invoiceRequest.amount }],
+            note: invoiceRequest.notes || '',
+            status: 'Draft',
+          }
+        }
+        onBack={() => setInvoiceRequest(null)}
+        onSaved={(nextList) => setProformas(nextList)}
+        onSendProforma={sendInvoice}
+      />
+    )
   }
 
   if (proformaOpen) {
@@ -103,6 +181,7 @@ export default function PlatformFinancePage() {
         companySettings={companySettings}
         tenants={tenants}
         initialProforma={editingProforma}
+        nextNumber={nextNumber}
         onBack={() => {
           setProformaOpen(false)
           setEditingProforma(null)
@@ -116,16 +195,11 @@ export default function PlatformFinancePage() {
     <div className="stack-xl">
       <div className="stack-column-gap-4 between page-header">
         <div>
-          <div className="text-small text-muted mb-1">
-            Super Admin <span className="text-pale dot-separator">/</span> Plans &amp; Billing{' '}
-            <span className="text-pale dot-separator">/</span>{' '}
-            <span className="medium text-title">Invoices &amp; Payments</span>
-          </div>
           <h1 className="page-title">
             Invoices &amp; Payments
           </h1>
           <p className="text-body text-muted mt-0-5">
-            ASKEVA platform revenue, verified subscription invoices, and payment ledger
+            Generate invoices for approved plans and renewals, then verify or record their payments
           </p>
         </div>
 
@@ -156,80 +230,144 @@ export default function PlatformFinancePage() {
 
       {/* 4 Revenue Summary Cards */}
       <div className="grid-1 gap-4 stat-grid">
-        <div className="stack-xs p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="row-top between">
-            <span className="text-small text-semibold text-secondary">Current MRR</span>
-            <span className="row text-success-600 size-9-justify-center bg-success-50 rounded-3 platform-finance-label">
-              <DollarSign className="icon-md" />
-            </span>
-          </div>
-          <div className="bold-tabular-strong text-3xl">{formatINR(stats.mrr)}</div>
-          <div className="text-small text-muted">Active recurring revenue</div>
-        </div>
-
-        <div className="stack-xs p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="row-top between">
-            <span className="text-small text-semibold text-secondary">Projected ARR</span>
-            <span className="row size-9-justify-center rounded-3 text-sky-600 platform-finance-label-2">
-              <TrendingUp className="icon-md" />
-            </span>
-          </div>
-          <div className="bold-tabular-strong text-3xl">{formatINR(stats.arr)}</div>
-          <div className="text-small text-muted">Annualized run rate</div>
-        </div>
-
-        <div className="stack-xs p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="row-top between">
-            <span className="text-small text-semibold text-secondary">Collected Revenue</span>
-            <span className="row text-success-600 size-9-justify-center bg-success-50 rounded-3 platform-finance-label">
-              <FileText className="icon-md" />
-            </span>
-          </div>
-          <div className="bold-tabular-strong text-3xl">{formatINR(stats.collected)}</div>
-          <div className="text-small text-muted">{stats.paidCount} paid invoices</div>
-        </div>
-
-        <div className="stack-xs p-5-bg-surface-shadow rounded-4-border-80">
-          <div className="row-top between">
-            <span className="text-small text-semibold text-secondary">Proforma / Pending</span>
-            <span className="row size-9-justify-center rounded-3 bg-warning-50 text-warning-600 platform-finance-label-3">
-              <Clock className="icon-md" />
-            </span>
-          </div>
-          <div className="bold-tabular-strong text-3xl">
-            {formatINR(stats.proformaPendingAmount)}
-          </div>
-          <div className="text-small text-muted">{stats.pendingCount} awaiting payment</div>
-        </div>
+        <StatCard title="Current MRR" value={stats.mrr} icon={<DollarSign className="icon-lg" />} tone="emerald" subtitle="Active recurring revenue" formatter={formatINR} />
+        <StatCard title="Projected ARR" value={stats.arr} icon={<TrendingUp className="icon-lg" />} tone="sky" subtitle="Annualized run rate" index={1} formatter={formatINR} />
+        <StatCard title="Collected Revenue" value={stats.collected} icon={<FileText className="icon-lg" />} tone="green" subtitle={`${stats.paidCount} paid invoices`} index={2} formatter={formatINR} />
+        <StatCard title="Proforma / Pending" value={stats.proformaPendingAmount} icon={<Clock className="icon-lg" />} tone="amber" subtitle={`${stats.pendingCount} awaiting payment`} index={3} formatter={formatINR} />
       </div>
 
-      {/* Tabs: Subscription Invoices vs Proforma Invoices */}
-      <div className="row border-bottom gap-6">
-        <Button
-          variant="plain"
-          onClick={() => setActiveTab('invoices')}
-          className={`platform-finance-active-tab-button ${
-            activeTab === 'invoices'
-              ? 'tab-current'
-              : 'tab-idle'
-          }`}
-        >
-          Subscription Invoices ({filtered.length})
-        </Button>
-        <Button
-          variant="plain"
-          onClick={() => setActiveTab('proformas')}
-          className={`platform-finance-active-tab-button ${
-            activeTab === 'proformas'
-              ? 'tab-current'
-              : 'tab-idle'
-          }`}
-        >
-          Proforma Invoices ({proformas.length})
-        </Button>
-      </div>
+      <Tabs
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { key: 'ready', label: 'Ready to Invoice', count: readyRequests.length },
+          { key: 'invoices', label: 'Invoices', count: billing.invoices.length },
+          { key: 'payments', label: paymentsToReview ? `Payments (${paymentsToReview} to verify)` : 'Payments', count: billing.payments.length },
+          { key: 'proformas', label: 'Saved Proformas', count: proformas.length },
+        ]}
+      />
 
-      {activeTab === 'proformas' ? (
+      {activeTab === 'ready' && (
+        <BillingTable
+          key="ready"
+          rows={readyRequests}
+          searchKeys={['business', 'owner', 'plan']}
+          searchPlaceholder="Search business, owner or plan"
+          emptyText="Nothing to invoice. Approved plan requests you move here and plan renewals are listed here."
+          columns={[
+            BILLING_COLUMNS.business,
+            { key: 'type', label: 'Request Type', headerClassName: 'data-cell', className: 'data-cell' },
+            BILLING_COLUMNS.plan,
+            BILLING_COLUMNS.cycle,
+            BILLING_COLUMNS.amount,
+            { ...BILLING_COLUMNS.date, key: 'approvedAt', label: 'Approved On', render: (row) => formatDate(row.approvedAt) },
+            BILLING_COLUMNS.status,
+            {
+              ...ACTION_CELL,
+              key: 'action',
+              label: 'Action',
+              render: (row) => (
+                <Button size="sm" leftIcon={<Send className="icon-sm" />} onClick={() => setInvoiceRequest(row)}>
+                  Generate Invoice
+                </Button>
+              ),
+            },
+          ]}
+        />
+      )}
+
+      {activeTab === 'invoices' && (
+        <BillingTable
+          key="invoices"
+          rows={billing.invoices}
+          searchKeys={['number', 'business', 'plan']}
+          searchPlaceholder="Search invoice, business or plan"
+          emptyText="No invoices yet."
+          columns={[
+            { ...BILLING_COLUMNS.invoiceNumber, key: 'number', render: (row) => row.number },
+            BILLING_COLUMNS.business,
+            BILLING_COLUMNS.plan,
+            BILLING_COLUMNS.cycle,
+            BILLING_COLUMNS.amount,
+            { ...BILLING_COLUMNS.date, label: 'Issued' },
+            { ...BILLING_COLUMNS.date, key: 'dueDate', label: 'Due', render: (row) => formatDate(row.dueDate) },
+            INVOICE_PAYMENT_COLUMN,
+            BILLING_COLUMNS.status,
+            {
+              ...ACTION_CELL,
+              key: 'action',
+              label: 'Actions',
+              render: (row) => (
+                <RowActions
+                  name={row.number}
+                  actions={[
+                    {
+                      label: 'View Invoice',
+                      icon: Eye,
+                      tone: 'sky',
+                      onClick: () => setViewInvoice(row),
+                    },
+                    row.payment?.needsReview && {
+                      label: 'Verify Payment',
+                      icon: CheckCircle2,
+                      onClick: () => setViewedPayment(row.payment),
+                    },
+                    row.canPay && {
+                      label: 'Record Payment',
+                      icon: Wallet,
+                      tone: 'amber',
+                      onClick: () => setRecordTarget(row),
+                    },
+                  ]}
+                />
+              ),
+            },
+          ]}
+        />
+      )}
+
+      {activeTab === 'payments' && (
+        <BillingTable
+          key="payments"
+          rows={[...billing.payments].sort((a, b) => b.needsReview - a.needsReview)}
+          searchKeys={['reference', 'business', 'invoiceNumber', 'plan']}
+          searchPlaceholder="Search reference, business or invoice"
+          emptyText="No payments yet."
+          columns={[
+            {
+              key: 'reference',
+              label: 'Transaction Ref',
+              headerClassName: 'data-cell',
+              className: 'mono-strong data-cell nowrap',
+              render: (row) => row.reference || <span className="text-faint">—</span>,
+            },
+            BILLING_COLUMNS.business,
+            BILLING_COLUMNS.invoiceNumber,
+            BILLING_COLUMNS.plan,
+            BILLING_COLUMNS.cycle,
+            BILLING_COLUMNS.amount,
+            { ...BILLING_COLUMNS.date, label: 'Paid On' },
+            BILLING_COLUMNS.status,
+            {
+              ...ACTION_CELL,
+              key: 'action',
+              label: 'Actions',
+              render: (row) => (
+                <RowActions
+                  name={row.reference || row.business}
+                  actions={[
+                    { label: 'View Payment', icon: Eye, tone: 'sky', onClick: () => setViewedPayment(row) },
+                    row.needsReview && { label: 'Verify & Activate', icon: CheckCircle2, onClick: () => verifyPayment(row) },
+                    row.needsReview && { label: 'Reject Payment', icon: XCircle, tone: 'rose', onClick: () => rejectPayment(row) },
+                  ]}
+                />
+              ),
+            },
+          ]}
+        />
+      )}
+
+      {activeTab === 'proformas' && (
         <div className="table-card">
           <div className="table-scroll">
             <Table
@@ -311,144 +449,6 @@ export default function PlatformFinancePage() {
             />
           </div>
         </div>
-      ) : (
-        <>
-          {/* Filters */}
-      <div className="row toolbar-box gap-3 wrap">
-        <div className="fill-space anchor search-box">
-          <Search className="icon-md text-faint pointer-events-none absolute-left-3 top-2-5" />
-          <Input
-            bare
-            size="small"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search invoice, business, plan, or transaction ref..."
-            className="full-width-pl-9"
-          />
-        </div>
-        <Select
-          bare
-          size="small"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value)
-            setPage(1)
-          }}
-        >
-          <option value="all">All Statuses</option>
-          <option value="Paid">Paid</option>
-          <option value="Pending">Pending</option>
-        </Select>
-      </div>
-
-      {/* Invoices Table */}
-      <div className="table-card">
-        <div className="table-scroll">
-          <Table
-            columns={[
-              {
-                key: 'invoice',
-                label: 'Invoice #',
-                headerClassName: 'data-cell',
-                className: 'nowrap text-semibold data-cell text-strong-2',
-                render: (inv) => inv.id,
-              },
-              {
-                key: 'business',
-                label: 'Business',
-                headerClassName: 'data-cell',
-                className: 'medium data-cell text-title',
-                render: (inv) => inv.business,
-              },
-              {
-                key: 'plan_cycle',
-                label: <>Plan &amp; Cycle</>,
-                headerClassName: 'data-cell',
-                className: 'nowrap data-cell',
-                render: (inv) => <>{inv.plan} ({inv.cycle})</>,
-              },
-              {
-                key: 'amount',
-                label: 'Amount',
-                headerClassName: 'data-cell',
-                className: 'bold-tabular-strong nowrap data-cell',
-                render: (inv) => formatINR(inv.amount),
-              },
-              {
-                key: 'payment_due_date',
-                label: 'Payment / Due Date',
-                headerClassName: 'data-cell',
-                className: 'nowrap data-cell-secondary',
-                render: (inv) => (
-                  <><div>Paid: {inv.date}</div>
-                  {inv.dueDate && <div className="text-faint">Due: {inv.dueDate}</div>}</>
-                ),
-              },
-              {
-                key: 'transaction_ref',
-                label: 'Transaction Ref',
-                headerClassName: 'data-cell',
-                className: 'nowrap data-cell-secondary code-text',
-                render: (inv) => inv.transactionRef || '—',
-              },
-              {
-                key: 'status',
-                label: 'Status',
-                headerClassName: 'data-cell',
-                className: 'nowrap data-cell',
-                render: (inv) => (
-                  <Badge tone={inv.status === 'Paid' ? 'emerald' : inv.status === 'Trial' ? 'sky' : 'amber'}>
-                    {inv.status}
-                  </Badge>
-                ),
-              },
-              {
-                key: 'action',
-                label: 'Action',
-                headerClassName: 'text-right data-cell',
-                className: 'text-right nowrap data-cell',
-                render: (inv) => (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    leftIcon={<Eye className="icon-sm" />}
-                    onClick={() => setViewInvoice(inv)}
-                  >
-                    View Invoice
-                  </Button>
-                ),
-              },
-            ]}
-            data={paged}
-            rowKey="id"
-            emptyText="No billing records found."
-            headerRowClassName="text-small-semibold-body-2 askeva-table-head"
-            className="text-small"
-          />
-        </div>
-
-        <div className="row text-small text-muted between p-3x5 table-footer">
-          <span>Showing {paged.length} of {filtered.length} invoice(s)</span>
-          <div className="row gap-2">
-            <Button variant="secondary" size="sm" disabled={safePage <= 1} onClick={() => setPage((p) => p - 1)}>
-              Previous
-            </Button>
-            <span className="medium text-body-2">Page {safePage} of {totalPages}</span>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={safePage >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      </div>
-        </>
       )}
 
       {/* Company Settings Modal */}
@@ -462,17 +462,30 @@ export default function PlatformFinancePage() {
         }}
       />
 
-      {/* View Tax Invoice Modal */}
-      <TaxInvoiceModal
-        open={Boolean(viewInvoice)}
-        onClose={() => setViewInvoice(null)}
-        invoice={viewInvoice}
-        tenant={
-          viewInvoice
-            ? tenants.find((t) => t.id === viewInvoice.tenantId || t.name === viewInvoice.business)
-            : null
+      <RecordPaymentModal invoice={recordTarget} onClose={() => setRecordTarget(null)} />
+      <ViewPaymentModal
+        payment={viewedPayment}
+        showBusiness
+        onClose={() => setViewedPayment(null)}
+        actions={
+          viewedPayment?.needsReview && (
+            <>
+              <Button variant="danger-outline" onClick={() => rejectPayment(viewedPayment)}>Reject</Button>
+              <Button onClick={() => verifyPayment(viewedPayment)}>Verify &amp; Activate</Button>
+            </>
+          )
         }
       />
+      <RejectReasonModal
+        open={Boolean(rejectTarget)}
+        title="Reject Payment"
+        confirmLabel="Reject Payment"
+        placeholder="e.g., The reference does not match the bank statement"
+        onReject={(reason) => dispatch(rejectPaymentVerification(rejectTarget.id, reason))}
+        onClose={() => setRejectTarget(null)}
+      />
+
+      <ViewInvoiceModal invoice={viewInvoice} onClose={() => setViewInvoice(null)} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import dayjs from 'dayjs'
 import {
   CANNED_REPLY_CATEGORIES,
   CLASSIFICATION_OPTIONS,
@@ -59,4 +60,9 @@ export function getClassificationOptions() {
 
 export function getCountryCodes() {
   return COUNTRY_CODES
+}
+
+/** Tickets a business created this calendar month. The plan's ticket limit is checked against this. */
+export function countTicketsThisMonth(tickets, companyId) {
+  return tickets.filter((t) => t.companyId === companyId && dayjs(t.createdAt).isSame(dayjs(), 'month')).length
 }
